@@ -43,7 +43,7 @@ export function tabNameFor(date: Date = new Date()): string {
     month: "2-digit",
     year: "numeric",
   }).formatToParts(date);
-  const g = (t: string) => p.find((x) => x.type === t)!.value;
+  const g = (t: string) => p.find((x) => x.type === t)?.value ?? "";
   const be = (Number(g("year")) + 543) % 100;
   return `${g("day")}${g("month")}${String(be).padStart(2, "0")}`;
 }
@@ -128,15 +128,15 @@ export function resolveCode(accounts: MasterAccount[], code: string): MasterAcco
 }
 
 export type ParsedCommand =
-  | { kind: "withdraw"; row: number; time?: string; amount: number }
-  | { kind: "transfer"; fromCode: string; toCode: string; time?: string; amount: number }
+  | { kind: "withdraw"; row: number; time?: string | undefined; amount: number }
+  | { kind: "transfer"; fromCode: string; toCode: string; time?: string | undefined; amount: number }
   | { kind: "error"; message: string };
 
 const timeOf = (t?: string) => {
   if (!t) return undefined;
   const m = t.match(/^(\d{1,2})[.:](\d{2})$/);
   if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
-  return `${m[1].padStart(2, "0")}:${m[2]}`;
+  return `${(m[1] ?? "").padStart(2, "0")}:${m[2]}`;
 };
 
 /**
@@ -145,29 +145,30 @@ const timeOf = (t?: string) => {
  */
 export function parseCommand(input: string): ParsedCommand {
   const parts = input.trim().split(/\s+/).filter(Boolean);
+  const P = (i: number) => parts[i] ?? "";
   if (!parts.length) return { kind: "error", message: "กรุณาพิมพ์คำสั่ง" };
-  const u = parts[0].match(/^[Uu](\d+)$/);
+  const u = P(0).match(/^[Uu](\d+)$/);
   if (u) {
     const rest = parts.slice(1);
     let time: string | undefined;
     let amtStr: string | undefined;
     if (rest.length === 2) {
-      const t = timeOf(rest[0]);
+      const t = timeOf((rest[0] ?? ""));
       if (t === null) return { kind: "error", message: "รูปแบบเวลาไม่ถูกต้อง (เช่น 02.54)" };
       time = t;
-      amtStr = rest[1];
-    } else if (rest.length === 1) amtStr = rest[0];
+      amtStr = (rest[1] ?? "");
+    } else if (rest.length === 1) amtStr = (rest[0] ?? "");
     else return { kind: "error", message: "รูปแบบ: U34 02.54 1000" };
     const amount = toNum(amtStr);
     if (amount <= 0) return { kind: "error", message: "จำนวนเงินไม่ถูกต้อง" };
     return { kind: "withdraw", row: Number(u[1]), time, amount };
   }
-  if (parts.length >= 3 && /^\d{4}$/.test(parts[0]) && /^\d{4}$/.test(parts[2])) {
-    const amount = toNum(parts[1]);
+  if (parts.length >= 3 && /^\d{4}$/.test(P(0)) && /^\d{4}$/.test(P(2))) {
+    const amount = toNum(P(1));
     if (amount <= 0) return { kind: "error", message: "จำนวนเงินไม่ถูกต้อง" };
     const t = timeOf(parts[3]);
     if (t === null) return { kind: "error", message: "รูปแบบเวลาไม่ถูกต้อง" };
-    return { kind: "transfer", fromCode: parts[0], toCode: parts[2], amount, time: t };
+    return { kind: "transfer", fromCode: P(0), toCode: P(2), amount, time: t };
   }
   return { kind: "error", message: "ไม่รู้จักคำสั่ง — ใช้ U34 02.54 1000 หรือ 3955 10000 0992" };
 }
