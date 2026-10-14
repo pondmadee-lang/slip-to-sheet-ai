@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bangkokTime, matchAccount, parseCommand, resolveCode, tabNameFor, toNum, type LedgerTx, type MasterAccount } from "./ledger";
+import { bangkokTime, matchAccount, normalizeBank, parseCommand, resolveCode, tabNameFor, toNum, type LedgerTx, type MasterAccount } from "./ledger";
 import * as sheets from "./sheets.server";
 
 const isDateTab = (t: string) => /^\d{6}$/.test(t);
@@ -64,9 +64,11 @@ export async function loadState() {
         }))
         .filter((t) => t.time || t.from || t.to)
     : [];
+  // Column C holds "[BANK] REF:<ref>" (older rows: "REF:<ref>"); index by the REF part.
   const refs = new Set<string>();
-  for (const t of transactions) refs.add(t.note.trim());
-  for (const r of prevNotes ?? []) if (r[0]) refs.add(String(r[0]).trim());
+  const addRef = (v: string) => { const m = v.match(/REF:\S+/); if (m) refs.add(m[0]); };
+  for (const t of transactions) addRef(t.note);
+  for (const r of prevNotes ?? []) if (r[0]) addRef(String(r[0]));
   return { today, hasToday, source, accounts, transactions, refs, sheets: s };
 }
 
@@ -79,6 +81,7 @@ export const SaveInput = z.object({
   time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
   author: z.string().min(1).max(60),
   reference: z.string().max(80).optional(),
+  slipBank: z.string().max(40).optional(),
 });
 
 export async function save(input: z.infer<typeof SaveInput>) {
@@ -95,7 +98,8 @@ export async function save(input: z.infer<typeof SaveInput>) {
   const row = last + 1;
   const time = input.time ?? bangkokTime();
   const fee = input.fee ? -Math.abs(input.fee) : "-";
-  const note = input.reference ? `REF:${input.reference}` : "";
+  const bankTag = input.slipBank ? `[${normalizeBank(input.slipBank)}] ` : "";
+  const note = input.reference ? `${bankTag}REF:${input.reference}` : bankTag.trim();
   const values =
     input.kind === "withdraw"
       ? [input.author, time, note, input.from, "กดเงิน", "", -input.amount, "", "", "", fee, "สำเร็จ"]
@@ -108,8 +112,8 @@ export async function save(input: z.infer<typeof SaveInput>) {
 export async function scanImage(image: string) {
   const { readSlip } = await import("./ai.server");
   const [slip, st] = await Promise.all([readSlip(image), loadState()]);
-  const from = matchAccount(st.accounts, { number: slip.from_account, name: slip.from_name, bank: slip.from_bank });
-  const to = matchAccount(st.accounts, { number: slip.to_account, name: slip.to_name, bank: slip.to_bank });
+  const from = matchAccount(st.accounts, { number: slip.from_account, name: slip.from_name, bank: slip.from_bank, issuer: slip.from_bank });
+  const to = matchAccount(st.accounts, { number: slip.to_account, name: slip.to_name, bank: slip.to_bank, issuer: slip.from_bank });
   const ref = slip.reference?.trim();
   let duplicate: string | null = null;
   if (ref && st.refs.has(`REF:${ref}`)) duplicate = "เลขอ้างอิงนี้ถูกบันทึกไปแล้ว";

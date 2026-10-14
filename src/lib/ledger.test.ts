@@ -37,3 +37,13 @@ describe("slip mapping by bank", () => {
     expect(matchAccount(banks, { number: "xxx-x-xx321-0".replace("321-0", "3210"), bank: "กรุงไทย" })?.row).toBe(40);
   });
 });
+
+describe("mask format follows the sender's bank", () => {
+  const banks = [acc(2, "สุกัญญา KBANK 2211233640"), acc(34, "ธเนศ SCB 1852306624")];
+  it("SCB slip to KBANK shows the KBANK account's last 4 (3640)", () => {
+    expect(matchAccount(banks, { number: "xxx-xxx-3640", bank: "KBANK", issuer: "SCB" })?.row).toBe(2);
+  });
+  it("KBANK slip to SCB shows the SCB account's digits 6-9 (0662)", () => {
+    expect(matchAccount(banks, { number: "xxx-x-x0662-x", bank: "SCB", issuer: "KBANK" })?.row).toBe(34);
+  });
+});

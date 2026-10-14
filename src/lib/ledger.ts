@@ -80,27 +80,29 @@ export function normalizeBank(s: string | null | undefined): string {
 }
 
 /**
- * The 4 digits a bank shows on its slips for an account number.
- * KBANK masks as xxx-x-x####-x (digits 6–9); SCB/KTB and others show the last 4.
+ * The 4 digits shown on a slip for an account. Depends on the bank that ISSUED the slip
+ * (the sender's bank): KBANK (K PLUS) masks every 10-digit account as xxx-x-x####-x (digits 6–9),
+ * SCB/KTB and others show the last 4. `issuer` defaults to the account's own bank.
  */
-export function slipKeyFor(bank: string, number: string): string {
+export function slipKeyFor(bank: string, number: string, issuer?: string | null): string {
   const d = number.replace(/\D/g, "");
   if (d.length < 4) return "";
-  if (normalizeBank(bank) === "KBANK" && d.length === 10) return d.slice(5, 9);
+  if (normalizeBank(issuer || bank) === "KBANK" && d.length === 10) return d.slice(5, 9);
   return d.slice(-4);
 }
 
 /**
  * Match an account seen on a slip (possibly masked, e.g. "xxx-x-x3364-x") to a master account.
- * Order: full number → bank slip key / mapping code → visible digits inside number → name+bank.
+ * `issuer` = the sender's bank (decides the mask format for both sides of the slip).
  */
 export function matchAccount(
   accounts: MasterAccount[],
-  input: { number?: string | null; name?: string | null; bank?: string | null },
+  input: { number?: string | null; name?: string | null; bank?: string | null; issuer?: string | null },
 ): MasterAccount | null {
   const raw = (input.number ?? "").replace(/[^0-9xX*]/g, "");
   const digits = raw.replace(/[^0-9]/g, "");
   const bank = normalizeBank(input.bank);
+  const issuer = input.issuer ? normalizeBank(input.issuer) : bank;
   const sameBank = (a: MasterAccount) => !bank || bank === "PROMPTPAY" || a.bank === bank;
 
   if (digits.length >= 10) {
@@ -111,7 +113,9 @@ export function matchAccount(
   const runs = raw.split(/[xX*]+/).filter((r) => r.length >= 4);
   for (const run of runs) {
     if (run.length === 4) {
-      const byKey = accounts.filter((a) => sameBank(a) && (a.code === run || slipKeyFor(a.bank, a.number) === run));
+      const byIssuer = accounts.filter((a) => sameBank(a) && slipKeyFor(a.bank, a.number, issuer) === run);
+      if (byIssuer.length === 1) return byIssuer[0] ?? null;
+      const byKey = accounts.filter((a) => sameBank(a) && a.code === run);
       if (byKey.length === 1) return byKey[0] ?? null;
     }
     const byCode = accounts.filter((a) => a.code && run.includes(a.code) && sameBank(a));

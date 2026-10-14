@@ -65,6 +65,7 @@ async function handle(msg: any) {
       fee: s.fee || undefined,
       time: s.time && /^\d{2}:\d{2}$/.test(s.time) ? s.time : undefined,
       reference: s.reference?.trim() || undefined,
+      slipBank: s.from_bank || undefined,
       author,
     });
     return reply(chat, `✅ บันทึกแล้ว แท็บ ${saved.tab} แถว ${saved.row}\n\n${info}`, msg.message_id);
