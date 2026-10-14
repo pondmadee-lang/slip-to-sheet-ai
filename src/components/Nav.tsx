@@ -1,4 +1,7 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { Lock } from "lucide-react";
+import { lockSite } from "@/lib/gate.functions";
 
 const items = [
   { to: "/", label: "หน้าหลัก" },
@@ -9,6 +12,9 @@ const items = [
 ] as const;
 
 export function Nav() {
+  const lock = useServerFn(lockSite);
+  const router = useRouter();
+  const out = async () => { await lock(); await router.invalidate(); await router.navigate({ to: "/unlock" }); };
   return (
     <nav className="mb-6 flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1 text-sm">
       {items.map((i) => (
@@ -16,6 +22,7 @@ export function Nav() {
           {i.label}
         </Link>
       ))}
+      <button onClick={out} className="ml-auto flex items-center gap-1 rounded-lg px-3 py-1.5 text-muted-foreground hover:text-foreground"><Lock size={14} />ล็อก</button>
     </nav>
   );
 }
