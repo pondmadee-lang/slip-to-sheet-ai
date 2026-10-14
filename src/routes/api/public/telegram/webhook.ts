@@ -44,7 +44,7 @@ async function downloadAsDataUrl(fileId: string) {
 
 async function handle(msg: any) {
   const chat = msg.chat.id as number;
-  const author = (msg.from?.first_name || msg.from?.username || "บอท").slice(0, 60);
+  const author = "บอท";
   const L = await import("@/lib/ledger.server");
 
   const photoId = msg.photo?.length ? msg.photo[msg.photo.length - 1].file_id : msg.document?.mime_type?.startsWith("image/") ? msg.document.file_id : null;
