@@ -15,7 +15,7 @@ export async function loadState() {
   const prev = dated.filter((t) => tabOrder(t) < tabOrder(today)).pop();
   const ranges = [s.rng(source, "U2:AH400"), s.rng("Slip Account Mapping", "A2:G400"), s.rng(source, "A2:L800")];
   if (prev) ranges.push(s.rng(prev, "C2:C800"));
-  const [uRows, mapRows, txRows, prevNotes] = await s.batchGet(ranges);
+  const [uRows = [], mapRows = [], txRows = [], prevNotes] = await s.batchGet(ranges);
 
   const codes = new Map<string, string>();
   for (const r of mapRows) if (r[0] && r[1]) codes.set(r[1].trim(), String(r[0]).trim());
@@ -87,7 +87,7 @@ export async function save(input: z.infer<typeof SaveInput>) {
     throw new Error("สลิปซ้ำ: เลขอ้างอิงนี้ถูกบันทึกแล้ว");
   const s = st.sheets;
   const created = await s.ensureTab(st.today);
-  const [rows] = await s.batchGet([s.rng(st.today, "A1:L800")]);
+  const [rows = []] = await s.batchGet([s.rng(st.today, "A1:L800")]);
   let last = 1;
   rows.forEach((r, i) => {
     if ([0, 1, 3, 6, 7, 9].some((c) => (r[c] ?? "").toString().trim())) last = i + 1;

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { matchAccount, parseCommand, resolveCode, tabNameFor, type MasterAccount } from "./ledger";
 
 const acc = (row: number, name: string, code?: string): MasterAccount => {
-  const [, bank, number] = name.split(" ");
+  const [, bank = "", number = ""] = name.split(" ");
   return { row, name, bank, number, code, carry: 0, received: 0, cashIn: 0, moved: 0, withdrawn: 0, fee: 0, outstanding: 0, deposits: "", withdrawals: "", net: 0, status: "", group: "" };
 };
 const list = [acc(2, "สุกัญญา KBANK 2211233640", "3364"), acc(34, "ธเนศ SCB 1852306624")];

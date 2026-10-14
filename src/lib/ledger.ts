@@ -5,7 +5,7 @@ export type MasterAccount = {
   name: string; // e.g. "สุกัญญา KBANK 2211233640"
   bank: string;
   number: string;
-  code?: string; // 4-digit code from "Slip Account Mapping"
+  code?: string | undefined; // 4-digit code from "Slip Account Mapping"
   carry: number;
   received: number;
   cashIn: number;

@@ -58,7 +58,7 @@ export async function readSlip(dataUrl: string): Promise<SlipData> {
         ],
       },
     ],
-    onError: ({ error }) => {
+    onError: ({ error }: { error: unknown }) => {
       failure = error;
     },
     providerOptions: {
