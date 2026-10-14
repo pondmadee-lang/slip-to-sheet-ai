@@ -1,0 +1,132 @@
+// Server-only sheet maintenance: account add/edit/delete, monthly summary, formula error scan/fix.
+import * as s from "./sheets.server";
+import { normalizeBank, slipKeyFor, tabNameFor } from "./ledger";
+import { summarizeMonth, type MonthTx } from "./monthly";
+import { findFormulaErrors, type FormulaIssue } from "./formulas";
+
+const MASTER = "ต้นฉบับ";
+const MAP_TAB = "Slip Account Mapping";
+// Columns U..AH: row 2 holds array formulas; these columns are typed by hand per account row.
+const MANUAL = ["U", "W", "Y", "AD", "AE", "AG"] as const;
+const LAST = 534;
+
+async function targetTabs() {
+  const tabs = (await s.listTabs()).map((t) => t.title);
+  const today = tabNameFor();
+  return [MASTER, ...(tabs.includes(today) ? [today] : [])];
+}
+
+async function batchWrite(data: { range: string; values: (string | number)[][] }[]) {
+  if (!data.length) return;
+  await s.sheetsFetch(`/values:batchUpdate`, {
+    method: "POST",
+    body: JSON.stringify({ valueInputOption: "USER_ENTERED", data }),
+  });
+}
+const a1 = (tab: string, r: string) => `'${tab.replace(/'/g, "''")}'!${r}`;
+
+async function readU(tab: string) {
+  const [rows = []] = await s.batchGet([s.rng(tab, `U2:U${LAST}`)]);
+  return rows.map((r) => (r[0] ?? "").trim());
+}
+
+export async function addAccount(i: { person: string; bank: string; number: string; code?: string | undefined }) {
+  const bank = normalizeBank(i.bank);
+  const num = i.number.replace(/\D/g, "");
+  const name = [i.person.trim(), bank, num].filter(Boolean).join(" ");
+  const tabs = await targetTabs();
+  const writes: { range: string; values: string[][] }[] = [];
+  let masterRow = 0;
+  for (const tab of tabs) {
+    const u = await readU(tab);
+    if (u.includes(name)) throw new Error(`มีบัญชี "${name}" อยู่แล้วในแท็บ ${tab}`);
+    let idx = u.length;
+    while (idx > 0 && !u[idx - 1]) idx--;
+    const row = idx + 2;
+    if (tab === MASTER) masterRow = row;
+    writes.push({ range: a1(tab, `U${row}`), values: [[name]] });
+  }
+  const [map = []] = await s.batchGet([s.rng(MAP_TAB, "A2:B600")]);
+  let m = map.length;
+  while (m > 0 && !(map[m - 1]?.[1] ?? "").trim()) m--;
+  const code = i.code || (num ? slipKeyFor(bank, num) : "");
+  writes.push({ range: a1(MAP_TAB, `A${m + 2}:G${m + 2}`), values: [[code, name, bank, num, "", "", String(masterRow)]] });
+  await batchWrite(writes);
+  return { name, row: masterRow };
+}
+
+/** Shift hand-typed U-row cells so formulas in row 2 stay intact. */
+async function rewriteManual(tab: string, edit: (rows: string[][]) => string[][]) {
+  const ranges = MANUAL.map((c) => s.rng(tab, `${c}2:${c}${LAST}`));
+  const qs = ranges.map((r) => `ranges=${r}`).join("&");
+  const d = await s.sheetsFetch<any>(`/values:batchGet?${qs}&valueRenderOption=FORMULA`);
+  const cols: string[][] = (d.valueRanges ?? []).map((v: any) => (v.values ?? []).map((r: any[]) => String(r[0] ?? "")));
+  const n = Math.max(...cols.map((c) => c.length));
+  const rows = Array.from({ length: n }, (_, r) => cols.map((c) => c[r] ?? ""));
+  const next = edit(rows);
+  while (next.length < n) next.push(MANUAL.map(() => ""));
+  await batchWrite(MANUAL.map((c, ci) => ({ range: a1(tab, `${c}2:${c}${n + 1}`), values: next.map((r) => [r[ci] ?? ""]) })));
+}
+
+export async function deleteAccount(name: string) {
+  for (const tab of await targetTabs()) {
+    await rewriteManual(tab, (rows) => rows.filter((r) => r[0]?.trim() !== name));
+  }
+  const [map = []] = await s.batchGet([s.rng(MAP_TAB, "A2:B600")]);
+  const idx = map.findIndex((r) => (r[1] ?? "").trim() === name);
+  if (idx >= 0) await batchWrite([{ range: a1(MAP_TAB, `A${idx + 2}:G${idx + 2}`), values: [["", "", "", "", "", "", ""]] }]);
+  return { ok: true };
+}
+
+export async function renameAccount(oldName: string, i: { person: string; bank: string; number: string }) {
+  const bank = normalizeBank(i.bank);
+  const num = i.number.replace(/\D/g, "");
+  const name = [i.person.trim(), bank, num].filter(Boolean).join(" ");
+  const writes: { range: string; values: string[][] }[] = [];
+  for (const tab of await targetTabs()) {
+    const u = await readU(tab);
+    const idx = u.indexOf(oldName);
+    if (idx >= 0) writes.push({ range: a1(tab, `U${idx + 2}`), values: [[name]] });
+  }
+  const [map = []] = await s.batchGet([s.rng(MAP_TAB, "A2:B600")]);
+  const mi = map.findIndex((r) => (r[1] ?? "").trim() === oldName);
+  if (mi >= 0) writes.push({ range: a1(MAP_TAB, `B${mi + 2}:D${mi + 2}`), values: [[name, bank, num]] });
+  await batchWrite(writes);
+  return { name };
+}
+
+const isDateTab = (t: string) => /^\d{6}$/.test(t);
+
+export async function monthly(month: string) {
+  const tabs = (await s.listTabs()).map((t) => t.title).filter(isDateTab);
+  const months = [...new Set(tabs.map((t) => t.slice(2)))].sort((a, b) => Number(b.slice(2) + b.slice(0, 2)) - Number(a.slice(2) + a.slice(0, 2)));
+  const pick = month || months[0] || "";
+  const days = tabs.filter((t) => t.slice(2) === pick).sort();
+  const data = days.length ? await s.batchGet(days.map((t) => s.rng(t, "A2:L800"))) : [];
+  const txs: MonthTx[] = [];
+  days.forEach((day, di) => {
+    for (const r of data[di] ?? []) txs.push({ day, from: r[3] ?? "", fromType: r[4] ?? "", out: r[6] ?? "", to: r[7] ?? "", toType: r[8] ?? "", in: r[9] ?? "", fee: r[10] ?? "", status: r[11] ?? "" });
+  });
+  return { month: pick, months, ...summarizeMonth(txs) };
+}
+
+export async function scanFormulas(): Promise<{ tabs: string[]; issues: FormulaIssue[] }> {
+  const all = (await s.listTabs()).map((t) => t.title);
+  const m = tabNameFor().slice(2);
+  const tabs = [MASTER, ...all.filter((t) => isDateTab(t) && t.slice(2) === m)];
+  const ranges = tabs.map((t) => s.rng(t, "A1:AH600"));
+  const qs = ranges.map((r) => `ranges=${r}`).join("&");
+  const [f, v] = await Promise.all([
+    s.sheetsFetch<any>(`/values:batchGet?${qs}&valueRenderOption=FORMULA`),
+    s.sheetsFetch<any>(`/values:batchGet?${qs}`),
+  ]);
+  const grid = (d: any, i: number): string[][] => (d.valueRanges?.[i]?.values ?? []).map((r: any[]) => r.map((x) => String(x ?? "")));
+  const master = grid(f, 0);
+  const issues = tabs.flatMap((tab, i) => findFormulaErrors(tab, grid(f, i), grid(v, i), i === 0 ? null : master));
+  return { tabs, issues };
+}
+
+export async function fixFormulas(fixes: { tab: string; cell: string; formula: string }[]) {
+  await batchWrite(fixes.map((x) => ({ range: a1(x.tab, x.cell), values: [[x.formula]] })));
+  return { fixed: fixes.length };
+}

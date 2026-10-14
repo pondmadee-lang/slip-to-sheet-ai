@@ -1,0 +1,136 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Loader2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { getDashboard } from "@/lib/slip.functions";
+import { addAccount, deleteAccount, updateAccount } from "@/lib/admin.functions";
+import { fmtBaht, type MasterAccount } from "@/lib/ledger";
+import { Nav } from "@/components/Nav";
+
+const dashQuery = queryOptions({ queryKey: ["dashboard"], queryFn: () => getDashboard(), staleTime: 60_000, retry: false });
+
+export const Route = createFileRoute("/accounts")({
+  head: () => ({
+    meta: [
+      { title: "จัดการบัญชี — ตารางเทพ" },
+      { name: "description", content: "เพิ่ม แก้ไข และลบบัญชีในคอลัมน์ U ของแท็บต้นฉบับและแท็บวันนี้ โดยไม่ต้องเปิดชีต" },
+      { property: "og:title", content: "จัดการบัญชี — ตารางเทพ" },
+      { property: "og:description", content: "เพิ่ม แก้ไข ลบบัญชีในตารางเทพจากหน้าเว็บ" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  loader: ({ context }) => context.queryClient.ensureQueryData(dashQuery),
+  component: AccountsPage,
+});
+
+const BANKS = ["KBANK", "SCB", "KTB"] as const;
+const inp = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring";
+const personOf = (a: MasterAccount) => a.name.replace(/\s+(KBANK|SCB|KTB|BBL|GSB|TTB|BAY|KKP|UOB)(\s+\d+)?\s*$/i, "").trim();
+
+function AccountsPage() {
+  const { data } = useSuspenseQuery(dashQuery);
+  const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ queryKey: ["dashboard"] });
+  const [q, setQ] = useState("");
+  const [bank, setBank] = useState("ทั้งหมด");
+  const [editing, setEditing] = useState<MasterAccount | null>(null);
+  const [adding, setAdding] = useState(false);
+  const usedToday = useMemo(() => new Set(data.transactions.flatMap((t) => [t.from, t.to])), [data.transactions]);
+  const list = data.accounts.filter((a) => (bank === "ทั้งหมด" || a.bank === bank) && (!q || a.name.toLowerCase().includes(q.toLowerCase())));
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
+      <Nav />
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-bold">จัดการบัญชี</h1>
+          <p className="mt-1 text-sm text-muted-foreground">แก้ในแท็บ ต้นฉบับ{data.hasToday ? ` และ ${data.today}` : ""} พร้อมกัน · {data.accounts.length} บัญชี</p>
+        </div>
+        <button onClick={() => { setAdding(true); setEditing(null); }} className="flex h-10 items-center gap-1 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground"><Plus size={16} />เพิ่มบัญชี</button>
+      </div>
+
+      {(adding || editing) && <AccountForm key={editing?.name ?? "new"} account={editing} onClose={() => { setAdding(false); setEditing(null); }} onDone={refresh} />}
+
+      <section className="rounded-2xl border border-border bg-card p-4">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="flex flex-1 items-center gap-2 rounded-lg border border-input px-3"><Search size={14} className="text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อหรือเลขบัญชี" className="h-9 flex-1 bg-transparent text-sm outline-none" /></div>
+          {["ทั้งหมด", ...BANKS].map((b) => (
+            <button key={b} onClick={() => setBank(b)} className={`rounded-full border px-3 py-1 text-xs ${bank === b ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{b}</button>
+          ))}
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">แถว</th><th>บัญชี</th><th>ธนาคาร</th><th>เลขบัญชี</th><th>รหัส</th><th className="text-right">สุทธิ</th><th /></tr></thead>
+            <tbody>
+              {list.map((a) => (
+                <tr key={a.row} className="border-t border-border">
+                  <td className="py-2 font-mono text-muted-foreground">U{a.row}</td>
+                  <td>{personOf(a)}</td>
+                  <td>{a.bank}</td>
+                  <td className="font-mono">{a.number || "—"}</td>
+                  <td className="font-mono">{a.code || "—"}</td>
+                  <td className={`text-right font-mono ${a.net < 0 ? "text-destructive" : ""}`}>{fmtBaht(a.net)}</td>
+                  <td className="whitespace-nowrap pl-2 text-right">
+                    <button onClick={() => { setEditing(a); setAdding(false); }} aria-label="แก้ไข" className="rounded p-1.5 hover:bg-accent"><Pencil size={14} /></button>
+                    <DeleteButton account={a} usedToday={usedToday.has(a.name)} onDone={refresh} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function AccountForm({ account, onClose, onDone }: { account: MasterAccount | null; onClose: () => void; onDone: () => void }) {
+  const add = useServerFn(addAccount);
+  const upd = useServerFn(updateAccount);
+  const [person, setPerson] = useState(account ? personOf(account) : "");
+  const [bank, setBank] = useState<(typeof BANKS)[number]>((BANKS as readonly string[]).includes(account?.bank ?? "") ? (account!.bank as (typeof BANKS)[number]) : "KBANK");
+  const [number, setNumber] = useState(account?.number ?? "");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const preview = [person.trim(), bank, number.replace(/\D/g, "")].filter(Boolean).join(" ");
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      if (account) { await upd({ data: { oldName: account.name, person, bank, number } }); toast.success("แก้ไขบัญชีแล้ว", { description: preview }); }
+      else { const r = await add({ data: { person, bank, number, code: code || undefined } }); toast.success("เพิ่มบัญชีแล้ว", { description: `${r.name} · แถว U${r.row}` }); }
+      onDone(); onClose();
+    } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
+  };
+  return (
+    <form onSubmit={submit} className="mb-4 rounded-2xl border border-primary/40 bg-card p-4">
+      <div className="mb-3 flex items-center justify-between"><h2 className="font-display font-semibold">{account ? "แก้ไขบัญชี" : "เพิ่มบัญชีใหม่"}</h2><button type="button" onClick={onClose} aria-label="ปิด"><X size={16} /></button></div>
+      <div className="grid gap-2 sm:grid-cols-4">
+        <input required value={person} onChange={(e) => setPerson(e.target.value)} placeholder="ชื่อ" className={inp} />
+        <select value={bank} onChange={(e) => setBank(e.target.value as (typeof BANKS)[number])} className={inp}>{BANKS.map((b) => <option key={b}>{b}</option>)}</select>
+        <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="เลขบัญชี" inputMode="numeric" className={`${inp} font-mono`} />
+        {!account && <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="รหัส 4 ตัว (ไม่บังคับ)" className={`${inp} font-mono`} />}
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">จะบันทึกเป็น: <span className="font-mono text-foreground">{preview || "—"}</span></p>
+        <button disabled={busy || !person.trim()} className="flex h-10 items-center gap-1 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={14} className="animate-spin" />}บันทึก</button>
+      </div>
+    </form>
+  );
+}
+
+function DeleteButton({ account, usedToday, onDone }: { account: MasterAccount; usedToday: boolean; onDone: () => void }) {
+  const del = useServerFn(deleteAccount);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    const msg = `ลบบัญชี "${account.name}" ออกจากชีต?${usedToday ? "\n\n⚠️ บัญชีนี้มีรายการวันนี้อยู่ ยอดของรายการเหล่านั้นจะไม่ถูกนับในบัญชีใดเลย" : ""}`;
+    if (!window.confirm(msg)) return;
+    setBusy(true);
+    try { await del({ data: { name: account.name } }); toast.success("ลบบัญชีแล้ว", { description: account.name }); onDone(); }
+    catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+  };
+  return <button onClick={run} disabled={busy} aria-label="ลบ" className="rounded p-1.5 text-destructive hover:bg-destructive/15">{busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}</button>;
+}

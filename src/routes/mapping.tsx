@@ -1,9 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
+import { Nav } from "@/components/Nav";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Check, FlaskConical, Loader2, Search } from "lucide-react";
+import { Check, FlaskConical, Loader2, Search } from "lucide-react";
 import { getDashboard, saveMapping } from "@/lib/slip.functions";
 import { matchAccount, slipKeyFor, type MasterAccount } from "@/lib/ledger";
 
@@ -45,7 +46,7 @@ function MappingPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
-      <Link to="/" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft size={14} /> กลับหน้าหลัก</Link>
+      <Nav />
       <h1 className="font-display text-3xl font-bold">Slip Mapping</h1>
       <p className="mt-1 text-sm text-muted-foreground">ขึ้นกับธนาคารที่โอน: สลิปจาก KBANK แสดงเลขตำแหน่งที่ 6–9 (xxx-x-x####-x) ทั้งผู้โอนและผู้รับ · สลิปจาก SCB / KTB แสดง 4 ตัวท้าย</p>
 

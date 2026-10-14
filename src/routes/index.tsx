@@ -1,21 +1,24 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Camera, Check, Loader2, RefreshCw, ScanLine, Terminal, Upload, X, AlertTriangle } from "lucide-react";
-import { getDashboard, runCommand, saveTransaction, scanSlip } from "@/lib/slip.functions";
-import { fmtBaht, toNum, type MasterAccount } from "@/lib/ledger";
+import { Check, Loader2, RefreshCw, Terminal, AlertTriangle } from "lucide-react";
+import { Nav } from "@/components/Nav";
+import { getDashboard, runCommand } from "@/lib/slip.functions";
+import { fmtBaht, type MasterAccount } from "@/lib/ledger";
 
 const dashQuery = queryOptions({ queryKey: ["dashboard"], queryFn: () => getDashboard(), staleTime: 60_000, retry: false });
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "ตารางเทพ — สแกนสลิปและบันทึกรายการ" },
-      { name: "description", content: "สแกนสลิปโอนเงินทุกธนาคารไทยด้วย AI และบันทึกลง Google Sheet ตารางเทพอัตโนมัติ" },
-      { property: "og:title", content: "ตารางเทพ — สแกนสลิปและบันทึกรายการ" },
-      { property: "og:description", content: "สแกนสลิป จับคู่บัญชี และบันทึกรายการประจำวันอัตโนมัติ" },
+      { title: "ตารางเทพ — ภาพรวมบัญชีวันนี้" },
+      { name: "description", content: "ภาพรวมยอดบัญชี รายการวันนี้ และคำสั่งด่วนของตารางเทพ" },
+      { property: "og:title", content: "ตารางเทพ — ภาพรวมบัญชีวันนี้" },
+      { property: "og:description", content: "ยอดบัญชีและรายการวันนี้จากตารางเทพ" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   loader: ({ context }) => context.queryClient.ensureQueryData(dashQuery),
@@ -52,6 +55,7 @@ function Page() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6">
+      <Nav />
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-primary">Slip Ledger</p>
@@ -62,7 +66,6 @@ function Page() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Link to="/mapping" className="h-9 rounded-lg border border-border bg-card px-3 text-sm leading-9 hover:bg-accent">Slip Mapping</Link>
           <label className="text-xs text-muted-foreground">ผู้ทำรายการ</label>
           <input value={operator} onChange={(e) => setOperator(e.target.value)} className="h-9 w-28 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
           <button onClick={refresh} className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-card hover:bg-accent" aria-label="รีเฟรช"><RefreshCw size={16} /></button>
@@ -78,7 +81,7 @@ function Page() {
       <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
         <div className="space-y-6">
           <CommandBar operator={operator} onDone={refresh} />
-          <Scanner operator={operator} accounts={data.accounts} onDone={refresh} />
+          <p className="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">สแกนสลิปได้ทางบอต Telegram @SlipOcrwingclubBot — ส่งรูปสลิปเข้าแชต ระบบจะอ่านและบันทึกลงแท็บวันนี้ให้</p>
         </div>
         <Transactions items={data.transactions} />
       </div>
@@ -134,139 +137,6 @@ function CommandBar({ operator, onDone }: { operator: string; onDone: () => void
       </form>
       <p className="mt-2 text-xs text-muted-foreground">U34 02.54 1000 = กดเงินจากบัญชีแถว U34 · 3955 10000 0992 [hh.mm] = ย้ายเงินด้วยรหัส 4 ตัว</p>
     </Panel>
-  );
-}
-
-async function toDataUrl(file: File): Promise<string> {
-  const img = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-  return c.toDataURL("image/jpeg", 0.88);
-}
-
-type Draft = { from: string; to: string; amount: string; fee: string; time: string; reference: string; kind: "transfer" | "withdraw" };
-
-function Scanner({ operator, accounts, onDone }: { operator: string; accounts: MasterAccount[]; onDone: () => void }) {
-  const scan = useServerFn(scanSlip);
-  const save = useServerFn(saveTransaction);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const camRef = useRef<HTMLInputElement>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [drag, setDrag] = useState(false);
-  const [busy, setBusy] = useState<"scan" | "save" | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [raw, setRaw] = useState<any>(null);
-  const [dup, setDup] = useState<string | null>(null);
-
-  const handle = async (file?: File) => {
-    if (!file || !file.type.startsWith("image/")) { toast.error("กรุณาเลือกไฟล์รูปภาพ"); return; }
-    setDraft(null); setDup(null);
-    const url = await toDataUrl(file);
-    setPreview(url); setBusy("scan");
-    try {
-      const r = await scan({ data: { image: url } });
-      if (!r.slip.is_slip) { toast.error("รูปนี้ไม่ใช่สลิปโอนเงิน"); return; }
-      setRaw(r.slip); setDup(r.duplicate);
-      setDraft({
-        kind: "transfer",
-        from: r.fromName ?? r.slip.from_name ?? "",
-        to: r.toName ?? r.slip.to_name ?? "",
-        amount: String(r.slip.amount ?? ""),
-        fee: r.slip.fee ? String(r.slip.fee) : "",
-        time: r.slip.time ?? "",
-        reference: r.slip.reference ?? "",
-      });
-    } catch (e: any) { toast.error(e.message); } finally { setBusy(null); }
-  };
-
-  const reset = () => { setPreview(null); setDraft(null); setRaw(null); setDup(null); };
-
-  const confirm = async () => {
-    if (!draft) return;
-    setBusy("save");
-    try {
-      const r = await save({ data: {
-        kind: draft.kind, from: draft.from, to: draft.kind === "transfer" ? draft.to : undefined,
-        amount: toNum(draft.amount), fee: draft.fee ? toNum(draft.fee) : undefined,
-        time: /^\d{2}:\d{2}$/.test(draft.time) ? draft.time : undefined,
-        reference: draft.reference || undefined, slipBank: raw?.from_bank || undefined, author: operator || "บอท",
-      } });
-      toast.success("บันทึกสลิปสำเร็จ", { description: `แท็บ ${r.tab} แถว ${r.row}` });
-      reset(); onDone();
-    } catch (e: any) { toast.error(e.message); } finally { setBusy(null); }
-  };
-
-  const names = accounts.map((a) => a.name);
-  const set = (k: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setDraft((d) => d && { ...d, [k]: e.target.value });
-  const known = (n: string) => names.includes(n);
-
-  return (
-    <Panel title="สแกนสลิป AI" icon={<ScanLine size={18} />} right={preview && <button onClick={reset} className="text-muted-foreground hover:text-foreground" aria-label="ล้าง"><X size={18} /></button>}>
-      <datalist id="acc">{names.map((n) => <option key={n} value={n} />)}</datalist>
-      {!preview ? (
-        <div
-          onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
-          onDragLeave={() => setDrag(false)}
-          onDrop={(e) => { e.preventDefault(); setDrag(false); handle(e.dataTransfer.files[0]); }}
-          className={`grid place-items-center rounded-xl border-2 border-dashed px-4 py-10 text-center transition ${drag ? "border-primary bg-accent" : "border-border"}`}
-        >
-          <Upload className="mb-3 text-primary" />
-          <p className="font-medium">ลากสลิปมาวางที่นี่</p>
-          <p className="mb-4 text-xs text-muted-foreground">รองรับ KBANK · SCB · KTB · BBL · GSB · TTB · กรุงศรี · พร้อมเพย์</p>
-          <div className="flex gap-2">
-            <button onClick={() => fileRef.current?.click()} className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">เลือกรูป</button>
-            <button onClick={() => camRef.current?.click()} className="flex items-center gap-1 rounded-lg border border-border px-4 py-2 text-sm"><Camera size={16} />ถ่ายรูป</button>
-          </div>
-          <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => handle(e.target.files?.[0])} />
-          <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => handle(e.target.files?.[0])} />
-        </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-[160px_1fr]">
-          <img src={preview} alt="สลิป" className="max-h-72 w-full rounded-xl border border-border object-contain" />
-          <div>
-            {busy === "scan" && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="animate-spin" size={16} />กำลังอ่านสลิป…</p>}
-            {draft && (
-              <div className="space-y-3">
-                {dup && <p className="flex items-center gap-2 rounded-lg bg-destructive/15 px-3 py-2 text-sm text-destructive"><AlertTriangle size={16} />สลิปซ้ำ: {dup}</p>}
-                <div className="flex gap-1 rounded-lg bg-secondary p-1 text-sm">
-                  {(["transfer", "withdraw"] as const).map((k) => (
-                    <button key={k} onClick={() => setDraft({ ...draft, kind: k })} className={`flex-1 rounded-md py-1.5 ${draft.kind === k ? "bg-primary text-primary-foreground" : ""}`}>{k === "transfer" ? "ย้ายเงิน" : "กดเงิน"}</button>
-                  ))}
-                </div>
-                <Field label={`บัญชีต้นทาง ${raw?.from_bank ?? ""} ${raw?.from_account ?? ""}`} ok={known(draft.from)}><input list="acc" value={draft.from} onChange={set("from")} className={inp} /></Field>
-                {draft.kind === "transfer" && <Field label={`บัญชีปลายทาง ${raw?.to_bank ?? ""} ${raw?.to_account ?? ""}`} ok={known(draft.to)}><input list="acc" value={draft.to} onChange={set("to")} className={inp} /></Field>}
-                <div className="grid grid-cols-3 gap-2">
-                  <Field label="จำนวนเงิน"><input value={draft.amount} onChange={set("amount")} inputMode="decimal" className={`${inp} font-mono`} /></Field>
-                  <Field label="ค่าธรรมเนียม"><input value={draft.fee} onChange={set("fee")} inputMode="decimal" className={`${inp} font-mono`} /></Field>
-                  <Field label="เวลา"><input value={draft.time} onChange={set("time")} placeholder="HH:MM" className={`${inp} font-mono`} /></Field>
-                </div>
-                <Field label="เลขอ้างอิง"><input value={draft.reference} onChange={set("reference")} className={`${inp} font-mono text-xs`} /></Field>
-                <button onClick={confirm} disabled={busy === "save" || !draft.from || toNum(draft.amount) <= 0} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary font-medium text-primary-foreground disabled:opacity-50">
-                  {busy === "save" ? <Loader2 className="animate-spin" size={18} /> : <Check size={18} />} บันทึกลงชีต
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </Panel>
-  );
-}
-
-const inp = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring";
-
-function Field({ label, ok, children }: { label: string; ok?: boolean; children: React.ReactNode }) {
-  return (
-    <label className="block">
-      <span className="mb-1 flex items-center gap-1 text-xs text-muted-foreground">
-        {label}
-        {ok === true && <span className="text-success">· จับคู่แล้ว</span>}
-        {ok === false && <span className="text-destructive">· ไม่พบใน Master</span>}
-      </span>
-      {children}
-    </label>
   );
 }
 
