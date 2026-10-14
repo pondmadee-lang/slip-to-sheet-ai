@@ -3,8 +3,8 @@ export const SPREADSHEET_ID = "1ZmPRwVJA_G_XgIYHXZkO86mWIrjcsTNc0v2nX60qAKI";
 const GATEWAY = "https://connector-gateway.lovable.dev/google_sheets/v4";
 
 function headers() {
-  const lk = process.env.LOVABLE_API_KEY;
-  const sk = process.env.GOOGLE_SHEETS_API_KEY;
+  const lk = process.env['LOVABLE_API_KEY'];
+  const sk = process.env['GOOGLE_SHEETS_API_KEY'];
   if (!lk || !sk) throw new Error("ยังไม่ได้เชื่อมต่อ Google Sheets");
   return {
     Authorization: `Bearer ${lk}`,
