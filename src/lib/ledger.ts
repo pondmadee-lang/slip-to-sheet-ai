@@ -1,0 +1,176 @@
+// Pure, browser-safe helpers: date tab names, account matching, command parsing.
+
+export type MasterAccount = {
+  row: number; // sheet row in column U
+  name: string; // e.g. "สุกัญญา KBANK 2211233640"
+  bank: string;
+  number: string;
+  code?: string; // 4-digit code from "Slip Account Mapping"
+  carry: number;
+  received: number;
+  cashIn: number;
+  moved: number;
+  withdrawn: number;
+  fee: number;
+  outstanding: number;
+  deposits: string;
+  withdrawals: string;
+  net: number;
+  status: string;
+  group: string;
+};
+
+export type LedgerTx = {
+  row: number;
+  author: string;
+  time: string;
+  note: string;
+  from: string;
+  fromType: string;
+  out: string;
+  to: string;
+  toType: string;
+  in: string;
+  fee: string;
+  status: string;
+};
+
+/** Bangkok date → ววดดปป (Buddhist year, last 2 digits). */
+export function tabNameFor(date: Date = new Date()): string {
+  const p = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Bangkok",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).formatToParts(date);
+  const g = (t: string) => p.find((x) => x.type === t)!.value;
+  const be = (Number(g("year")) + 543) % 100;
+  return `${g("day")}${g("month")}${String(be).padStart(2, "0")}`;
+}
+
+export function bangkokTime(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Bangkok",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date);
+}
+
+export const toNum = (v: unknown) => {
+  const n = Number(String(v ?? "").replace(/[,\s฿]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+};
+
+const BANK_ALIASES: Record<string, string[]> = {
+  KBANK: ["KBANK", "กสิกร", "KASIKORN", "K PLUS", "K+"],
+  SCB: ["SCB", "ไทยพาณิชย์", "SIAM COMMERCIAL"],
+  KTB: ["KTB", "กรุงไทย", "KRUNGTHAI", "KRUNG THAI"],
+  BBL: ["BBL", "กรุงเทพ", "BANGKOK BANK"],
+  GSB: ["GSB", "ออมสิน", "MYMO"],
+  TTB: ["TTB", "ทหารไทย", "ธนชาต", "TMB"],
+  BAY: ["BAY", "กรุงศรี", "KRUNGSRI"],
+  PROMPTPAY: ["PROMPTPAY", "พร้อมเพย์"],
+};
+
+export function normalizeBank(s: string | null | undefined): string {
+  const u = (s ?? "").toUpperCase();
+  for (const [k, list] of Object.entries(BANK_ALIASES)) if (list.some((a) => u.includes(a.toUpperCase()))) return k;
+  return u.trim();
+}
+
+/**
+ * Match an account seen on a slip (possibly masked, e.g. "xxx-x-x3364-x") to a master account.
+ * Order: full number → mapping code → unique visible digits (≥4) inside number → name+bank.
+ */
+export function matchAccount(
+  accounts: MasterAccount[],
+  input: { number?: string | null; name?: string | null; bank?: string | null },
+): MasterAccount | null {
+  const raw = (input.number ?? "").replace(/[^0-9xX*]/g, "");
+  const digits = raw.replace(/[^0-9]/g, "");
+  const bank = normalizeBank(input.bank);
+  const sameBank = (a: MasterAccount) => !bank || bank === "PROMPTPAY" || a.bank === bank;
+
+  if (digits.length >= 10) {
+    const hit = accounts.find((a) => a.number === digits);
+    if (hit) return hit;
+  }
+  // visible digit runs on masked numbers
+  const runs = raw.split(/[xX*]+/).filter((r) => r.length >= 4);
+  for (const run of runs) {
+    const byCode = accounts.filter((a) => a.code && run.includes(a.code) && sameBank(a));
+    if (byCode.length === 1) return byCode[0];
+    const byNum = accounts.filter((a) => a.number.includes(run) && sameBank(a));
+    if (byNum.length === 1) return byNum[0];
+  }
+  if (digits.length === 4) {
+    const c = accounts.filter((a) => a.code === digits);
+    if (c.length === 1) return c[0];
+  }
+  const first = (input.name ?? "")
+    .replace(/^(นาย|นางสาว|นาง|น\.ส\.|MR\.?|MRS\.?|MS\.?)\s*/i, "")
+    .trim()
+    .split(/\s+/)[0];
+  if (first && first.length >= 2) {
+    const n = accounts.filter((a) => a.name.startsWith(first) && sameBank(a));
+    if (n.length === 1) return n[0];
+  }
+  return null;
+}
+
+/** Resolve a 4-digit code: mapping code first, else unique last-4 of account number. */
+export function resolveCode(accounts: MasterAccount[], code: string): MasterAccount | null {
+  const c = accounts.filter((a) => a.code === code);
+  if (c.length === 1) return c[0];
+  const l = accounts.filter((a) => a.number.endsWith(code));
+  return l.length === 1 ? l[0] : null;
+}
+
+export type ParsedCommand =
+  | { kind: "withdraw"; row: number; time?: string; amount: number }
+  | { kind: "transfer"; fromCode: string; toCode: string; time?: string; amount: number }
+  | { kind: "error"; message: string };
+
+const timeOf = (t?: string) => {
+  if (!t) return undefined;
+  const m = t.match(/^(\d{1,2})[.:](\d{2})$/);
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return `${m[1].padStart(2, "0")}:${m[2]}`;
+};
+
+/**
+ * `U34 02.54 1000`        → กดเงิน 1,000 จากบัญชีแถว U34 เวลา 02:54
+ * `3955 10000 0992 [hh.mm]` → ย้ายเงิน 10,000 จากรหัส 3955 ไป 0992
+ */
+export function parseCommand(input: string): ParsedCommand {
+  const parts = input.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return { kind: "error", message: "กรุณาพิมพ์คำสั่ง" };
+  const u = parts[0].match(/^[Uu](\d+)$/);
+  if (u) {
+    const rest = parts.slice(1);
+    let time: string | undefined;
+    let amtStr: string | undefined;
+    if (rest.length === 2) {
+      const t = timeOf(rest[0]);
+      if (t === null) return { kind: "error", message: "รูปแบบเวลาไม่ถูกต้อง (เช่น 02.54)" };
+      time = t;
+      amtStr = rest[1];
+    } else if (rest.length === 1) amtStr = rest[0];
+    else return { kind: "error", message: "รูปแบบ: U34 02.54 1000" };
+    const amount = toNum(amtStr);
+    if (amount <= 0) return { kind: "error", message: "จำนวนเงินไม่ถูกต้อง" };
+    return { kind: "withdraw", row: Number(u[1]), time, amount };
+  }
+  if (parts.length >= 3 && /^\d{4}$/.test(parts[0]) && /^\d{4}$/.test(parts[2])) {
+    const amount = toNum(parts[1]);
+    if (amount <= 0) return { kind: "error", message: "จำนวนเงินไม่ถูกต้อง" };
+    const t = timeOf(parts[3]);
+    if (t === null) return { kind: "error", message: "รูปแบบเวลาไม่ถูกต้อง" };
+    return { kind: "transfer", fromCode: parts[0], toCode: parts[2], amount, time: t };
+  }
+  return { kind: "error", message: "ไม่รู้จักคำสั่ง — ใช้ U34 02.54 1000 หรือ 3955 10000 0992" };
+}
+
+export const fmtBaht = (n: number) =>
+  n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
