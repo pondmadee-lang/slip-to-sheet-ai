@@ -30,14 +30,18 @@ function FormulasPage() {
   const qc = useQueryClient();
   const fix = useServerFn(fixFormulas);
   const [busy, setBusy] = useState<string | null>(null);
-  const fixable = data.issues.filter((i) => i.suggestion);
+  const fixable = data.issues.filter((i) => i.suggestion || i.blockers.length);
 
   const apply = async (items: FormulaIssue[], key: string) => {
-    const msg = items.length === 1 ? `ใส่สูตรนี้ที่ ${items[0]!.tab}!${items[0]!.cell}?\n\n${items[0]!.suggestion}` : `ซ่อม ${items.length} ช่องตามสูตรที่แนะนำ?`;
+    const clears = items.flatMap((i) => i.blockers.map((cell) => ({ tab: i.tab, cell })));
+    const fixes = items.filter((i) => i.suggestion).map((i) => ({ tab: i.tab, cell: i.cell, formula: i.suggestion! }));
+    const msg = items.length === 1 && fixes.length
+      ? `ใส่สูตรนี้ที่ ${items[0]!.tab}!${items[0]!.cell}?\n\n${items[0]!.suggestion}`
+      : `ซ่อม ${items.length} จุด${clears.length ? ` (ล้างค่าที่พิมพ์ทับ ${clears.length} ช่อง ให้สูตรคำนวณแทน)` : ""}?`;
     if (!window.confirm(msg)) return;
     setBusy(key);
     try {
-      const r = await fix({ data: { fixes: items.map((i) => ({ tab: i.tab, cell: i.cell, formula: i.suggestion! })) } });
+      const r = await fix({ data: { fixes, clears } });
       toast.success(`ซ่อมแล้ว ${r.fixed} ช่อง`);
       await qc.invalidateQueries({ queryKey: ["formulas"] });
     } catch (e: any) { toast.error(e.message); } finally { setBusy(null); }
@@ -67,12 +71,13 @@ function FormulasPage() {
               <li key={key} className="rounded-2xl border border-border bg-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-mono text-sm"><span className="text-primary">{i.tab}</span>!{i.cell} <span className="ml-2 rounded bg-destructive/15 px-1.5 text-xs text-destructive">{i.error}</span></p>
-                  {i.suggestion ? (
+                  {i.suggestion || i.blockers.length ? (
                     <button onClick={() => apply([i], key)} disabled={!!busy} className="flex h-8 items-center gap-1 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground disabled:opacity-50">{busy === key ? <Loader2 size={12} className="animate-spin" /> : <Wrench size={12} />}ซ่อม</button>
                   ) : <span className="text-xs text-muted-foreground">ไม่มีสูตรตัวอย่างให้เทียบ ต้องแก้เอง</span>}
                 </div>
                 <p className="mt-2 break-all font-mono text-xs text-muted-foreground">ตอนนี้: {i.formula}</p>
                 {i.suggestion && <p className="mt-1 break-all font-mono text-xs text-success">ควรเป็น ({i.source}): {i.suggestion}</p>}
+                {i.blockers.length > 0 && <p className="mt-1 text-xs text-primary">มีค่าที่พิมพ์ทับในพื้นที่ของสูตร {i.blockers.length} ช่อง ({i.blockers.slice(0, 4).join(", ")}{i.blockers.length > 4 ? "…" : ""}) — กดซ่อมเพื่อล้างค่าเหล่านี้ ให้สูตรคำนวณแทน</p>}
               </li>
             );
           })}

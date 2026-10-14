@@ -24,5 +24,7 @@ export const scanFormulas = createServerFn({ method: "GET" }).handler(async () =
 
 export const fixFormulas = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
-    z.object({ fixes: z.array(z.object({ tab: z.string().max(60), cell: z.string().regex(/^[A-Z]{1,3}\d+$/), formula: z.string().startsWith("=").max(5000) })).min(1).max(500) }).parse(d))
-  .handler(async ({ data }) => (await A()).fixFormulas(data.fixes));
+    z.object({ fixes: z.array(z.object({ tab: z.string().max(60), cell: z.string().regex(/^[A-Z]{1,3}\d+$/), formula: z.string().startsWith("=").max(5000) })).max(500),
+      clears: z.array(z.object({ tab: z.string().max(60), cell: z.string().regex(/^[A-Z]{1,3}\d+$/) })).max(2000).default([]),
+    }).refine((v) => v.fixes.length + v.clears.length > 0).parse(d))
+  .handler(async ({ data }) => (await A()).fixFormulas(data.fixes, data.clears));

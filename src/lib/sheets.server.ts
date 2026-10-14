@@ -80,9 +80,17 @@ export async function ensureTab(title: string) {
   return true;
 }
 
+/** Write a daily-tab row A..L, skipping column J (filled by the row-2 ARRAYFORMULA; typing into it breaks the spill). */
 export async function writeRow(tab: string, row: number, values: (string | number)[]) {
-  await sheetsFetch(`/values/${rng(tab, `A${row}:L${row}`)}?valueInputOption=USER_ENTERED`, {
-    method: "PUT",
-    body: JSON.stringify({ values: [values] }),
+  const t = `'${tab.replace(/'/g, "''")}'`;
+  await sheetsFetch(`/values:batchUpdate`, {
+    method: "POST",
+    body: JSON.stringify({
+      valueInputOption: "USER_ENTERED",
+      data: [
+        { range: `${t}!A${row}:I${row}`, values: [values.slice(0, 9)] },
+        { range: `${t}!K${row}:L${row}`, values: [values.slice(10, 12)] },
+      ],
+    }),
   });
 }

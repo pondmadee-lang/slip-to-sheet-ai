@@ -1,6 +1,6 @@
 // Pure helpers to find erroring formula cells and propose a repaired formula.
 export const ERRORS = ["#REF!", "#VALUE!", "#DIV/0!", "#N/A", "#NAME?", "#ERROR!", "#NUM!", "#NULL!"];
-export type FormulaIssue = { tab: string; cell: string; error: string; formula: string; suggestion: string | null; source: string | null };
+export type FormulaIssue = { tab: string; cell: string; error: string; formula: string; suggestion: string | null; source: string | null; blockers: string[] };
 
 export function colName(i: number): string {
   let s = "";
@@ -39,7 +39,16 @@ export function findFormulaErrors(tab: string, formulas: string[][], values: str
         }
       }
     }
-    out.push({ tab, cell, error: v ?? "", formula: f, suggestion, source });
+    // ARRAYFORMULA #REF! usually means typed values sit in its output area and block the spill.
+    const blockers: string[] = [];
+    if (/ARRAYFORMULA|MAP\(/i.test(f) && (v ?? "").startsWith("#REF!")) {
+      for (let rr = r + 1; rr < formulas.length; rr++) {
+        const x = formulas[rr]?.[c];
+        if (x && !x.startsWith("=")) blockers.push(`${colName(c)}${rr + 1}`);
+      }
+      if (blockers.length && suggestion === null) source = "ค่าที่พิมพ์ทับ";
+    }
+    out.push({ tab, cell, error: v ?? "", formula: f, suggestion, source, blockers });
   }));
   return out;
 }
