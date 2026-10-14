@@ -47,7 +47,7 @@ export async function readSlip(dataUrl: string): Promise<SlipData> {
   });
   let failure: unknown;
   const result = streamText({
-    model: provider.responses("openai/gpt-6-astra"),
+    model: provider.responses("openai/gpt-5-mini"),
     instructions: PROMPT,
     messages: [
       {
