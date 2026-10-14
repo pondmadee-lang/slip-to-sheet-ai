@@ -1,0 +1,102 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+const GW = "https://connector-gateway.lovable.dev/telegram";
+
+async function secretFor(key: string) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`telegram-webhook:${key}`));
+  return btoa(String.fromCharCode(...new Uint8Array(d))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function hdr() {
+  return {
+    Authorization: `Bearer ${process.env.LOVABLE_API_KEY}`,
+    "X-Connection-Api-Key": process.env.TELEGRAM_API_KEY!,
+  };
+}
+
+async function tg(method: string, body: object) {
+  const r = await fetch(`${GW}/${method}`, {
+    method: "POST",
+    headers: { ...hdr(), "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) console.error(`Telegram ${method} ${r.status}: ${await r.text()}`);
+  return r.ok ? r.json() : null;
+}
+
+const reply = (chat_id: number, text: string, reply_to?: number) =>
+  tg("sendMessage", { chat_id, text, parse_mode: "HTML", reply_parameters: reply_to ? { message_id: reply_to } : undefined });
+
+const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c]!);
+
+async function downloadAsDataUrl(fileId: string) {
+  const f: any = await tg("getFile", { file_id: fileId });
+  const path = f?.result?.file_path;
+  if (!path) throw new Error("ดาวน์โหลดรูปไม่สำเร็จ");
+  const r = await fetch(`${GW}/file/${path}`, { headers: hdr() });
+  if (!r.ok) throw new Error("ดาวน์โหลดรูปไม่สำเร็จ");
+  const buf = new Uint8Array(await r.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  const mime = path.endsWith(".png") ? "image/png" : path.endsWith(".webp") ? "image/webp" : "image/jpeg";
+  return `data:${mime};base64,${btoa(bin)}`;
+}
+
+async function handle(msg: any) {
+  const chat = msg.chat.id as number;
+  const author = (msg.from?.first_name || msg.from?.username || "บอท").slice(0, 60);
+  const L = await import("@/lib/ledger.server");
+
+  const photoId = msg.photo?.length ? msg.photo[msg.photo.length - 1].file_id : msg.document?.mime_type?.startsWith("image/") ? msg.document.file_id : null;
+  if (photoId) {
+    await tg("sendChatAction", { chat_id: chat, action: "typing" });
+    const image = await downloadAsDataUrl(photoId);
+    const r = await L.scanImage(image);
+    const s = r.slip;
+    if (!s.is_slip) return reply(chat, "❌ รูปนี้ไม่ใช่สลิปโอนเงิน", msg.message_id);
+    const info = `💸 <b>${(s.amount ?? 0).toLocaleString("th-TH", { minimumFractionDigits: 2 })} ฿</b> · ${s.time ?? "-"}\nจาก: ${esc(r.fromName ?? `${s.from_bank ?? ""} ${s.from_name ?? ""} ${s.from_account ?? ""}`)}${r.fromName ? " ✅" : " ⚠️"}\nถึง: ${esc(r.toName ?? `${s.to_bank ?? ""} ${s.to_name ?? ""} ${s.to_account ?? ""}`)}${r.toName ? " ✅" : " ⚠️"}\nอ้างอิง: <code>${esc(s.reference ?? "-")}</code>`;
+    if (r.duplicate) return reply(chat, `⛔ สลิปซ้ำ — ${esc(r.duplicate)}\n\n${info}`, msg.message_id);
+    if (!r.fromName || !s.amount) return reply(chat, `⚠️ จับคู่บัญชีต้นทางไม่ได้ ยังไม่บันทึก\nกรุณาบันทึกผ่านหน้าเว็บ\n\n${info}`, msg.message_id);
+    const saved = await L.save({
+      kind: "transfer",
+      from: r.fromName,
+      to: r.toName ?? `${s.to_name ?? ""} ${s.to_bank ?? ""} ${s.to_account ?? ""}`.trim(),
+      amount: s.amount,
+      fee: s.fee || undefined,
+      time: s.time && /^\d{2}:\d{2}$/.test(s.time) ? s.time : undefined,
+      reference: s.reference?.trim() || undefined,
+      author,
+    });
+    return reply(chat, `✅ บันทึกแล้ว แท็บ ${saved.tab} แถว ${saved.row}\n\n${info}`, msg.message_id);
+  }
+
+  const text = (msg.text ?? "").trim();
+  if (!text) return;
+  if (text.startsWith("/start") || text.startsWith("/help"))
+    return reply(chat, "ส่งรูปสลิปมาได้เลย ระบบจะอ่านและบันทึกลงตารางเทพให้อัตโนมัติ\n\nคำสั่งด่วน:\n<code>U34 02.54 1000</code> กดเงิน\n<code>3955 10000 0992</code> ย้ายเงิน");
+  const r = await L.executeCommand(text, author);
+  return reply(chat, `✅ ${esc(r.summary)}\nแท็บ ${r.tab} แถว ${r.row}`, msg.message_id);
+}
+
+export const Route = createFileRoute("/api/public/telegram/webhook")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const key = process.env.TELEGRAM_API_KEY;
+        if (!key) return new Response("not configured", { status: 500 });
+        if ((request.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "") !== (await secretFor(key)))
+          return new Response("Unauthorized", { status: 401 });
+        const update: any = await request.json();
+        const msg = update.message;
+        if (!msg?.chat?.id) return Response.json({ ok: true });
+        try {
+          await handle(msg);
+        } catch (e: any) {
+          console.error(e);
+          await reply(msg.chat.id, `❌ ${esc(String(e?.message ?? e)).slice(0, 400)}`, msg.message_id);
+        }
+        return Response.json({ ok: true });
+      },
+    },
+  },
+});
