@@ -47,7 +47,7 @@ export async function readSlip(dataUrl: string): Promise<SlipData> {
   });
   let failure: unknown;
   const result = streamText({
-    model: provider.chat("google/gemini-2.5-flash"),
+    model: provider.chat("google/gemini-3.1-flash-lite"),
     system: PROMPT,
     messages: [
       {
