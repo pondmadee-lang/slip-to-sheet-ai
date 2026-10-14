@@ -7,7 +7,7 @@ import { Camera, Check, Loader2, RefreshCw, ScanLine, Terminal, Upload, X, Alert
 import { getDashboard, runCommand, saveTransaction, scanSlip } from "@/lib/slip.functions";
 import { fmtBaht, toNum, type MasterAccount } from "@/lib/ledger";
 
-const dashQuery = queryOptions({ queryKey: ["dashboard"], queryFn: () => getDashboard(), staleTime: 30_000 });
+const dashQuery = queryOptions({ queryKey: ["dashboard"], queryFn: () => getDashboard(), staleTime: 60_000, retry: false });
 
 export const Route = createFileRoute("/")({
   head: () => ({
