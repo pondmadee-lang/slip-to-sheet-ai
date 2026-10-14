@@ -89,7 +89,7 @@ function CodeEditor({ account }: { account: MasterAccount }) {
   const [busy, setBusy] = useState(false);
   const changed = v !== (account.code ?? "");
   const submit = async () => {
-    if (v && !/^\d{4}$/.test(v)) return toast.error("รหัสต้องเป็นตัวเลข 4 หลัก");
+    if (v && !/^\d{4}$/.test(v)) { toast.error("รหัสต้องเป็นตัวเลข 4 หลัก"); return; }
     setBusy(true);
     try {
       await save({ data: { name: account.name, code: v } });
