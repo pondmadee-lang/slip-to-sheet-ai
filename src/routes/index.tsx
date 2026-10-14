@@ -24,7 +24,7 @@ export const Route = createFileRoute("/")({
     <div className="mx-auto max-w-lg p-10 text-center">
       <AlertTriangle className="mx-auto mb-3 text-destructive" />
       <p className="font-display text-lg">โหลดข้อมูลจากชีตไม่สำเร็จ</p>
-      <p className="mt-2 text-sm text-muted-foreground">{error.message}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{(error as Error).message}</p>
     </div>
   ),
 });
@@ -160,7 +160,7 @@ function Scanner({ operator, accounts, onDone }: { operator: string; accounts: M
   const [dup, setDup] = useState<string | null>(null);
 
   const handle = async (file?: File) => {
-    if (!file || !file.type.startsWith("image/")) return toast.error("กรุณาเลือกไฟล์รูปภาพ");
+    if (!file || !file.type.startsWith("image/")) { toast.error("กรุณาเลือกไฟล์รูปภาพ"); return; }
     setDraft(null); setDup(null);
     const url = await toDataUrl(file);
     setPreview(url); setBusy("scan");

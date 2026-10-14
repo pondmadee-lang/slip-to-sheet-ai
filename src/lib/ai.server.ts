@@ -37,7 +37,7 @@ Copy account numbers exactly as printed including masking like xxx-x-x3364-x. Na
 Use null for anything not visible. No markdown.`;
 
 export async function readSlip(dataUrl: string): Promise<SlipData> {
-  const key = process.env.LOVABLE_API_KEY;
+  const key = process.env['LOVABLE_API_KEY'];
   if (!key) throw new Error("AI ยังไม่พร้อมใช้งาน");
   const provider = createOpenAI({
     baseURL: "https://ai.gateway.lovable.dev/v1",
