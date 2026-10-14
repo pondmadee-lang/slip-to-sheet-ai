@@ -31,4 +31,8 @@ describe("formula repair", () => {
     const r = findFormulaErrors("151069", [["=#REF!+1"]], [["#REF!"]], [["=A2+1"]]);
     expect(r[0]?.suggestion).toBe("=A2+1");
   });
+  it("flags typed values below an ARRAYFORMULA #REF! as blockers", () => {
+    const r = findFormulaErrors("151069", [["=ARRAYFORMULA(-G2:G9)"], ["10000"], [""]], [["#REF!"], ["10000"], [""]], null);
+    expect(r[0]?.blockers).toEqual(["A2"]);
+  });
 });
