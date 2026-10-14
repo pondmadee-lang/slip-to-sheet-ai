@@ -100,13 +100,13 @@ export function matchAccount(
   const runs = raw.split(/[xX*]+/).filter((r) => r.length >= 4);
   for (const run of runs) {
     const byCode = accounts.filter((a) => a.code && run.includes(a.code) && sameBank(a));
-    if (byCode.length === 1) return byCode[0];
+    if (byCode.length === 1) return byCode[0] ?? null;
     const byNum = accounts.filter((a) => a.number.includes(run) && sameBank(a));
-    if (byNum.length === 1) return byNum[0];
+    if (byNum.length === 1) return byNum[0] ?? null;
   }
   if (digits.length === 4) {
     const c = accounts.filter((a) => a.code === digits);
-    if (c.length === 1) return c[0];
+    if (c.length === 1) return c[0] ?? null;
   }
   const first = (input.name ?? "")
     .replace(/^(นาย|นางสาว|นาง|น\.ส\.|MR\.?|MRS\.?|MS\.?)\s*/i, "")
@@ -114,7 +114,7 @@ export function matchAccount(
     .split(/\s+/)[0];
   if (first && first.length >= 2) {
     const n = accounts.filter((a) => a.name.startsWith(first) && sameBank(a));
-    if (n.length === 1) return n[0];
+    if (n.length === 1) return n[0] ?? null;
   }
   return null;
 }
@@ -122,9 +122,9 @@ export function matchAccount(
 /** Resolve a 4-digit code: mapping code first, else unique last-4 of account number. */
 export function resolveCode(accounts: MasterAccount[], code: string): MasterAccount | null {
   const c = accounts.filter((a) => a.code === code);
-  if (c.length === 1) return c[0];
+  if (c.length === 1) return c[0] ?? null;
   const l = accounts.filter((a) => a.number.endsWith(code));
-  return l.length === 1 ? l[0] : null;
+  return l.length === 1 ? (l[0] ?? null) : null;
 }
 
 export type ParsedCommand =
