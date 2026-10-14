@@ -23,6 +23,7 @@ export const saveTransaction = createServerFn({ method: "POST" })
       time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
       author: z.string().min(1).max(60),
       reference: z.string().max(80).optional(),
+      slipBank: z.string().max(40).optional(),
     }).parse(d),
   )
   .handler(async ({ data }) => (await L()).save(data));

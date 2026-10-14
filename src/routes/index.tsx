@@ -191,7 +191,7 @@ function Scanner({ operator, accounts, onDone }: { operator: string; accounts: M
         kind: draft.kind, from: draft.from, to: draft.kind === "transfer" ? draft.to : undefined,
         amount: toNum(draft.amount), fee: draft.fee ? toNum(draft.fee) : undefined,
         time: /^\d{2}:\d{2}$/.test(draft.time) ? draft.time : undefined,
-        reference: draft.reference || undefined, author: operator || "บอท",
+        reference: draft.reference || undefined, slipBank: raw?.from_bank || undefined, author: operator || "บอท",
       } });
       toast.success("บันทึกสลิปสำเร็จ", { description: `แท็บ ${r.tab} แถว ${r.row}` });
       reset(); onDone();

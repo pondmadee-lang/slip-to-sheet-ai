@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bangkokTime, matchAccount, parseCommand, resolveCode, tabNameFor, toNum, type LedgerTx, type MasterAccount } from "./ledger";
+import { bangkokTime, matchAccount, normalizeBank, parseCommand, resolveCode, tabNameFor, toNum, type LedgerTx, type MasterAccount } from "./ledger";
 import * as sheets from "./sheets.server";
 
 const isDateTab = (t: string) => /^\d{6}$/.test(t);
@@ -112,8 +112,8 @@ export async function save(input: z.infer<typeof SaveInput>) {
 export async function scanImage(image: string) {
   const { readSlip } = await import("./ai.server");
   const [slip, st] = await Promise.all([readSlip(image), loadState()]);
-  const from = matchAccount(st.accounts, { number: slip.from_account, name: slip.from_name, bank: slip.from_bank });
-  const to = matchAccount(st.accounts, { number: slip.to_account, name: slip.to_name, bank: slip.to_bank });
+  const from = matchAccount(st.accounts, { number: slip.from_account, name: slip.from_name, bank: slip.from_bank, issuer: slip.from_bank });
+  const to = matchAccount(st.accounts, { number: slip.to_account, name: slip.to_name, bank: slip.to_bank, issuer: slip.from_bank });
   const ref = slip.reference?.trim();
   let duplicate: string | null = null;
   if (ref && st.refs.has(`REF:${ref}`)) duplicate = "เลขอ้างอิงนี้ถูกบันทึกไปแล้ว";
