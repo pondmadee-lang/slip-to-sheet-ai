@@ -14,6 +14,7 @@ import { Route as AccountsRouteImport } from './routes/accounts'
 import { Route as FormulasRouteImport } from './routes/formulas'
 import { Route as MappingRouteImport } from './routes/mapping'
 import { Route as MonthlyRouteImport } from './routes/monthly'
+import { Route as UnlockRouteImport } from './routes/unlock'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram/webhook'
 
 const IndexRoute = IndexRouteImport.update({
@@ -41,6 +42,11 @@ const MonthlyRoute = MonthlyRouteImport.update({
   path: '/monthly',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UnlockRoute = UnlockRouteImport.update({
+  id: '/unlock',
+  path: '/unlock',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTelegramWebhookRoute =
   ApiPublicTelegramWebhookRouteImport.update({
     id: '/api/public/telegram/webhook',
@@ -54,6 +60,7 @@ export interface FileRoutesByFullPath {
   '/formulas': typeof FormulasRoute
   '/mapping': typeof MappingRoute
   '/monthly': typeof MonthlyRoute
+  '/unlock': typeof UnlockRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
 export interface FileRoutesByTo {
@@ -62,6 +69,7 @@ export interface FileRoutesByTo {
   '/formulas': typeof FormulasRoute
   '/mapping': typeof MappingRoute
   '/monthly': typeof MonthlyRoute
+  '/unlock': typeof UnlockRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
 export interface FileRoutesById {
@@ -71,6 +79,7 @@ export interface FileRoutesById {
   '/formulas': typeof FormulasRoute
   '/mapping': typeof MappingRoute
   '/monthly': typeof MonthlyRoute
+  '/unlock': typeof UnlockRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
 export interface FileRouteTypes {
@@ -81,6 +90,7 @@ export interface FileRouteTypes {
     | '/formulas'
     | '/mapping'
     | '/monthly'
+    | '/unlock'
     | '/api/public/telegram/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -89,6 +99,7 @@ export interface FileRouteTypes {
     | '/formulas'
     | '/mapping'
     | '/monthly'
+    | '/unlock'
     | '/api/public/telegram/webhook'
   id:
     | '__root__'
@@ -97,6 +108,7 @@ export interface FileRouteTypes {
     | '/formulas'
     | '/mapping'
     | '/monthly'
+    | '/unlock'
     | '/api/public/telegram/webhook'
   fileRoutesById: FileRoutesById
 }
@@ -106,6 +118,7 @@ export interface RootRouteChildren {
   FormulasRoute: typeof FormulasRoute
   MappingRoute: typeof MappingRoute
   MonthlyRoute: typeof MonthlyRoute
+  UnlockRoute: typeof UnlockRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
 }
 
@@ -146,6 +159,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MonthlyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/unlock': {
+      id: '/unlock'
+      path: '/unlock'
+      fullPath: '/unlock'
+      preLoaderRoute: typeof UnlockRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/telegram/webhook': {
       id: '/api/public/telegram/webhook'
       path: '/api/public/telegram/webhook'
@@ -162,6 +182,7 @@ const rootRouteChildren: RootRouteChildren = {
   FormulasRoute: FormulasRoute,
   MappingRoute: MappingRoute,
   MonthlyRoute: MonthlyRoute,
+  UnlockRoute: UnlockRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
 }
 export const routeTree = rootRouteImport
