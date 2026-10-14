@@ -47,8 +47,8 @@ export async function readSlip(dataUrl: string): Promise<SlipData> {
   });
   let failure: unknown;
   const result = streamText({
-    model: provider.responses("openai/gpt-5-mini"),
-    instructions: PROMPT,
+    model: provider.chat("google/gemini-2.5-flash"),
+    system: PROMPT,
     messages: [
       {
         role: "user",
@@ -60,15 +60,6 @@ export async function readSlip(dataUrl: string): Promise<SlipData> {
     ],
     onError: ({ error }: { error: unknown }) => {
       failure = error;
-    },
-    providerOptions: {
-      openai: {
-        forceReasoning: true,
-        reasoningEffort: "low",
-        reasoningSummary: "auto",
-        store: false,
-        include: ["reasoning.encrypted_content"],
-      },
     },
   } as any);
   const text = await result.text;
