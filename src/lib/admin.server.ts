@@ -127,9 +127,9 @@ export async function scanFormulas(): Promise<{ tabs: string[]; issues: FormulaI
 }
 
 export async function fixFormulas(fixes: { tab: string; cell: string; formula: string }[], clears: { tab: string; cell: string }[] = []) {
-  await batchWrite([
-    ...fixes.map((x) => ({ range: a1(x.tab, x.cell), values: [[x.formula]] })),
-    ...clears.map((x) => ({ range: a1(x.tab, x.cell), values: [[""]] })),
-  ]);
+  await batchWrite(fixes.map((x) => ({ range: a1(x.tab, x.cell), values: [[x.formula]] })));
+  // Writing "" leaves an empty-string value that still blocks a spill; batchClear truly empties cells.
+  if (clears.length)
+    await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: clears.map((x) => a1(x.tab, x.cell)) }) });
   return { fixed: fixes.length + clears.length };
 }
