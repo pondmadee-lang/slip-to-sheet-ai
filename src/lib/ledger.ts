@@ -80,8 +80,19 @@ export function normalizeBank(s: string | null | undefined): string {
 }
 
 /**
+ * The 4 digits a bank shows on its slips for an account number.
+ * KBANK masks as xxx-x-x####-x (digits 6–9); SCB/KTB and others show the last 4.
+ */
+export function slipKeyFor(bank: string, number: string): string {
+  const d = number.replace(/\D/g, "");
+  if (d.length < 4) return "";
+  if (normalizeBank(bank) === "KBANK" && d.length === 10) return d.slice(5, 9);
+  return d.slice(-4);
+}
+
+/**
  * Match an account seen on a slip (possibly masked, e.g. "xxx-x-x3364-x") to a master account.
- * Order: full number → mapping code → unique visible digits (≥4) inside number → name+bank.
+ * Order: full number → bank slip key / mapping code → visible digits inside number → name+bank.
  */
 export function matchAccount(
   accounts: MasterAccount[],
@@ -99,6 +110,10 @@ export function matchAccount(
   // visible digit runs on masked numbers
   const runs = raw.split(/[xX*]+/).filter((r) => r.length >= 4);
   for (const run of runs) {
+    if (run.length === 4) {
+      const byKey = accounts.filter((a) => sameBank(a) && (a.code === run || slipKeyFor(a.bank, a.number) === run));
+      if (byKey.length === 1) return byKey[0] ?? null;
+    }
     const byCode = accounts.filter((a) => a.code && run.includes(a.code) && sameBank(a));
     if (byCode.length === 1) return byCode[0] ?? null;
     const byNum = accounts.filter((a) => a.number.includes(run) && sameBank(a));

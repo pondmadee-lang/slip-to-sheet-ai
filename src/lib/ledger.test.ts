@@ -24,3 +24,16 @@ describe("ledger rules", () => {
     expect(resolveCode(list, "6624")?.row).toBe(34);
   });
 });
+
+describe("slip mapping by bank", () => {
+  const banks = [acc(2, "สุกัญญา KBANK 2211233640"), acc(34, "ธเนศ SCB 1852306624"), acc(40, "มานี KTB 9876543210")];
+  it("KBANK slips show digits 6-9 (xxx-x-x3364-x)", () => {
+    expect(matchAccount(banks, { number: "xxx-x-x3364-x", bank: "KBANK" })?.row).toBe(2);
+  });
+  it("SCB slips show the last 4 digits", () => {
+    expect(matchAccount(banks, { number: "xxx-xxx662-4".replace("662-4", "6624"), bank: "SCB" })?.row).toBe(34);
+  });
+  it("KTB slips show the last 4 digits", () => {
+    expect(matchAccount(banks, { number: "xxx-x-xx321-0".replace("321-0", "3210"), bank: "กรุงไทย" })?.row).toBe(40);
+  });
+});

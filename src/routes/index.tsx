@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -62,6 +62,7 @@ function Page() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Link to="/mapping" className="h-9 rounded-lg border border-border bg-card px-3 text-sm leading-9 hover:bg-accent">Slip Mapping</Link>
           <label className="text-xs text-muted-foreground">ผู้ทำรายการ</label>
           <input value={operator} onChange={(e) => setOperator(e.target.value)} className="h-9 w-28 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
           <button onClick={refresh} className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-card hover:bg-accent" aria-label="รีเฟรช"><RefreshCw size={16} /></button>

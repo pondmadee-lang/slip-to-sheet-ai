@@ -30,3 +30,18 @@ export const saveTransaction = createServerFn({ method: "POST" })
 export const runCommand = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ command: z.string().max(100), author: z.string().min(1).max(60) }).parse(d))
   .handler(async ({ data }) => (await L()).executeCommand(data.command, data.author));
+
+export const saveMapping = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ name: z.string().min(1).max(200), code: z.string().regex(/^\d{4}$|^$/) }).parse(d))
+  .handler(async ({ data }) => {
+    const s = await import("./sheets.server");
+    const tab = "Slip Account Mapping";
+    const [rows = []] = await s.batchGet([s.rng(tab, "A2:B400")]);
+    let idx = rows.findIndex((r) => (r[1] ?? "").trim() === data.name);
+    if (idx < 0) idx = rows.length;
+    await s.sheetsFetch(`/values/${s.rng(tab, `A${idx + 2}:B${idx + 2}`)}?valueInputOption=RAW`, {
+      method: "PUT",
+      body: JSON.stringify({ values: [[data.code, data.code ? data.name : ""]] }),
+    });
+    return { ok: true };
+  });
