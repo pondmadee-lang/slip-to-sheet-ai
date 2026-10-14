@@ -16,3 +16,5 @@
 - Column C of daily tabs holds `[BANK] REF:<ref>` (sender bank + slip ref); dedupe matches the `REF:` part.
 - Slip scanning happens only through the Telegram bot; the web app is for sheet maintenance (accounts, monthly summary, formula repair).
 - Sheet maintenance lives in `src/lib/admin.server.ts`; account edits rewrite only hand-typed U-block columns (U, W, Y, AD, AE, AG) because row 2 holds the array formulas for the block.
+- Web app is behind a shared-password gate (`src/lib/gate.functions.ts`): every web server function uses `requireUnlocked` middleware and the root route redirects to `/unlock`; the Telegram webhook is not gated because it verifies Telegram's secret token itself.
+- Never write column J of daily tabs (row-2 ARRAYFORMULA spills there); clear cells with values:batchClear, not "", because empty strings still block a spill.

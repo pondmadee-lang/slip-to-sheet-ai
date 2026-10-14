@@ -36,3 +36,16 @@ describe("formula repair", () => {
     expect(r[0]?.blockers).toEqual(["A2"]);
   });
 });
+
+import { checkToday } from "./checks";
+describe("today checks", () => {
+  const base = { row: 3, author: "บอท", time: "10:00", note: "", fromType: "ย้ายเงิน", out: "-100", toType: "รับเงิน", in: "100", fee: "", status: "สำเร็จ" };
+  const acc = (name: string, net = 0) => ({ row: 2, name, bank: "SCB", number: "", carry: 0, received: 0, cashIn: 0, moved: 0, withdrawn: 0, fee: 0, outstanding: 0, deposits: "", withdrawals: "", net, status: "", group: "" });
+  it("flags a destination account missing from column U", () => {
+    const w = checkToday([acc("A")], [{ ...base, from: "A", to: "ZZ" }]);
+    expect(w.some((x) => x.level === "error" && x.row === 3)).toBe(true);
+  });
+  it("flags a negative account balance", () => {
+    expect(checkToday([acc("A", -5)], []).length).toBe(1);
+  });
+});

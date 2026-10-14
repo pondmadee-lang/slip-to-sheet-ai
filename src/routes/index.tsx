@@ -3,10 +3,12 @@ import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-
 import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Check, Loader2, RefreshCw, Terminal, AlertTriangle } from "lucide-react";
+import { Check, Loader2, Pencil, RefreshCw, Terminal, Trash2, AlertTriangle } from "lucide-react";
+import { deleteTx, updateTx } from "@/lib/admin.functions";
+import { checkToday } from "@/lib/checks";
 import { Nav } from "@/components/Nav";
 import { getDashboard, runCommand } from "@/lib/slip.functions";
-import { fmtBaht, type MasterAccount } from "@/lib/ledger";
+import { fmtBaht, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
 
 const dashQuery = queryOptions({ queryKey: ["dashboard"], queryFn: () => getDashboard(), staleTime: 60_000, retry: false });
 
@@ -78,12 +80,14 @@ function Page() {
         <Stat label="ออกวันนี้" value={totals.out} />
       </section>
 
+      <Checks accounts={data.accounts} items={data.transactions} />
+
       <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
         <div className="space-y-6">
           <CommandBar operator={operator} onDone={refresh} />
           <p className="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">สแกนสลิปได้ทางบอต Telegram @SlipOcrwingclubBot — ส่งรูปสลิปเข้าแชต ระบบจะอ่านและบันทึกลงแท็บวันนี้ให้</p>
         </div>
-        <Transactions items={data.transactions} />
+        <Transactions items={data.transactions} accounts={data.accounts} onDone={refresh} />
       </div>
 
       <Accounts accounts={data.accounts} />
@@ -140,22 +144,42 @@ function CommandBar({ operator, onDone }: { operator: string; onDone: () => void
   );
 }
 
-function Transactions({ items }: { items: Awaited<ReturnType<typeof getDashboard>>["transactions"] }) {
+function Checks({ accounts, items }: { accounts: MasterAccount[]; items: LedgerTx[] }) {
+  const w = useMemo(() => checkToday(accounts, items), [accounts, items]);
+  if (!w.length) return <p className="mb-6 flex items-center gap-2 rounded-2xl border border-success/40 bg-success/10 p-3 text-sm text-success"><Check size={16} />ตรวจแล้ว ไม่พบยอดผิดปกติในวันนี้</p>;
+  return (
+    <section className="mb-6 rounded-2xl border border-destructive/40 bg-destructive/10 p-4">
+      <h2 className="mb-2 flex items-center gap-2 font-display font-semibold text-destructive"><AlertTriangle size={16} />พบ {w.length} จุดที่ควรตรวจ</h2>
+      <ul className="max-h-48 space-y-1 overflow-y-auto text-sm">{w.map((x, i) => <li key={i} className={x.level === "error" ? "text-destructive" : "text-foreground/80"}>• {x.text}</li>)}</ul>
+    </section>
+  );
+}
+
+function Transactions({ items, accounts, onDone }: { items: LedgerTx[]; accounts: MasterAccount[]; onDone: () => void }) {
   const [open, setOpen] = useState<number | null>(null);
+  const [edit, setEdit] = useState<number | null>(null);
+  const del = useServerFn(deleteTx);
+  const remove = async (t: LedgerTx) => {
+    if (!window.confirm(`ลบรายการแถว ${t.row} (${t.time} ${t.from}${t.to ? " → " + t.to : ""} ${t.out})?`)) return;
+    try { await del({ data: { row: t.row } }); toast.success(`ลบรายการแถว ${t.row} แล้ว`); onDone(); } catch (e: any) { toast.error(e.message); }
+  };
   return (
     <Panel title="รายการวันนี้" icon={<Check size={18} />} right={<span className="text-xs text-muted-foreground">{items.length} รายการ</span>}>
+      <datalist id="acc">{accounts.map((a) => <option key={a.row} value={a.name} />)}</datalist>
       {items.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">ยังไม่มีรายการวันนี้</p> : (
         <ul className="max-h-[560px] space-y-2 overflow-y-auto pr-1">
           {[...items].reverse().map((t) => (
-            <li key={t.row}>
-              <button onClick={() => setOpen(open === t.row ? null : t.row)} className="w-full rounded-xl border border-border bg-background/50 p-3 text-left hover:bg-accent">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs text-muted-foreground">{t.time} · แถว {t.row}</span>
-                  <span className={`rounded-full px-2 py-0.5 text-xs ${t.status === "สำเร็จ" ? "bg-success/15 text-success" : "bg-secondary"}`}>{t.status || "—"}</span>
-                </div>
-                <p className="mt-1 truncate text-sm"><span className="text-primary">{t.fromType}</span> {t.from}{t.to && <> → {t.to}</>}</p>
-                <p className="font-mono text-sm">{t.out || t.in}</p>
-                {open === t.row && (
+            <li key={t.row} className="rounded-xl border border-border bg-background/50 p-3">
+              {edit === t.row ? <TxEditor t={t} onClose={() => setEdit(null)} onDone={onDone} /> : (<>
+                <button onClick={() => setOpen(open === t.row ? null : t.row)} className="w-full text-left">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs text-muted-foreground">{t.time} · แถว {t.row}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-xs ${t.status === "สำเร็จ" ? "bg-success/15 text-success" : "bg-secondary"}`}>{t.status || "—"}</span>
+                  </div>
+                  <p className="mt-1 truncate text-sm"><span className="text-primary">{t.fromType}</span> {t.from}{t.to && <> → {t.to}</>}</p>
+                  <p className="font-mono text-sm">{t.out || t.in}</p>
+                </button>
+                {open === t.row && (<>
                   <dl className="mt-2 grid grid-cols-2 gap-1 border-t border-border pt-2 text-xs text-muted-foreground">
                     <dt>ผู้ทำรายการ</dt><dd>{t.author}</dd>
                     <dt>เงินออก</dt><dd className="font-mono">{t.out || "-"}</dd>
@@ -163,13 +187,54 @@ function Transactions({ items }: { items: Awaited<ReturnType<typeof getDashboard
                     <dt>ค่าธรรมเนียม</dt><dd className="font-mono">{t.fee || "-"}</dd>
                     {t.note && <><dt>หมายเหตุ</dt><dd className="font-mono break-all">{t.note}</dd></>}
                   </dl>
-                )}
-              </button>
+                  <div className="mt-2 flex gap-2">
+                    <button onClick={() => setEdit(t.row)} className="flex items-center gap-1 rounded-lg border border-border px-3 py-1 text-xs hover:bg-accent"><Pencil size={12} />แก้ไข</button>
+                    <button onClick={() => remove(t)} className="flex items-center gap-1 rounded-lg border border-destructive/40 px-3 py-1 text-xs text-destructive hover:bg-destructive/15"><Trash2 size={12} />ลบ</button>
+                  </div>
+                </>)}
+              </>)}
             </li>
           ))}
         </ul>
       )}
     </Panel>
+  );
+}
+
+const inp = "h-9 w-full rounded-lg border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring";
+function TxEditor({ t, onClose, onDone }: { t: LedgerTx; onClose: () => void; onDone: () => void }) {
+  const upd = useServerFn(updateTx);
+  const [kind, setKind] = useState<"transfer" | "withdraw">(t.fromType === "กดเงิน" ? "withdraw" : "transfer");
+  const [from, setFrom] = useState(t.from);
+  const [to, setTo] = useState(t.to);
+  const [amount, setAmount] = useState(String(Math.abs(toNum(t.out))));
+  const [fee, setFee] = useState(t.fee && t.fee !== "-" ? String(Math.abs(toNum(t.fee))) : "");
+  const [time, setTime] = useState(t.time);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      await upd({ data: { row: t.row, kind, from, to: kind === "transfer" ? to : undefined, amount: toNum(amount), fee: fee ? toNum(fee) : undefined, time, author: t.author || "บอท" } });
+      toast.success(`แก้รายการแถว ${t.row} แล้ว`); onClose(); onDone();
+    } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="space-y-2 text-sm">
+      <div className="flex gap-1 rounded-lg bg-secondary p-1">
+        {(["transfer", "withdraw"] as const).map((k) => <button key={k} onClick={() => setKind(k)} className={`flex-1 rounded-md py-1 ${kind === k ? "bg-primary text-primary-foreground" : ""}`}>{k === "transfer" ? "ย้ายเงิน" : "กดเงิน"}</button>)}
+      </div>
+      <input list="acc" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="บัญชีต้นทาง" className={inp} />
+      {kind === "transfer" && <input list="acc" value={to} onChange={(e) => setTo(e.target.value)} placeholder="บัญชีปลายทาง" className={inp} />}
+      <div className="grid grid-cols-3 gap-2">
+        <input value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="จำนวนเงิน" inputMode="decimal" className={`${inp} font-mono`} />
+        <input value={fee} onChange={(e) => setFee(e.target.value)} placeholder="ค่าธรรมเนียม" inputMode="decimal" className={`${inp} font-mono`} />
+        <input value={time} onChange={(e) => setTime(e.target.value)} placeholder="HH:MM" className={`${inp} font-mono`} />
+      </div>
+      <div className="flex justify-end gap-2">
+        <button onClick={onClose} className="rounded-lg border border-border px-3 py-1.5 text-xs">ยกเลิก</button>
+        <button onClick={save} disabled={busy || !from || toNum(amount) <= 0 || !/^\d{2}:\d{2}$/.test(time)} className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={12} className="animate-spin" />}บันทึก</button>
+      </div>
+    </div>
   );
 }
 

@@ -133,3 +133,24 @@ export async function fixFormulas(fixes: { tab: string; cell: string; formula: s
     await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: clears.map((x) => a1(x.tab, x.cell)) }) });
   return { fixed: fixes.length + clears.length };
 }
+
+// ---- Today's transactions -------------------------------------------------
+export async function updateTx(i: { row: number; kind: "transfer" | "withdraw"; from: string; to?: string | undefined; amount: number; fee?: number | undefined; time: string; author: string }) {
+  const tab = tabNameFor();
+  if (i.row < 2) throw new Error("แถวไม่ถูกต้อง");
+  const [cur = []] = await s.batchGet([s.rng(tab, `C${i.row}:C${i.row}`)]);
+  const note = cur[0]?.[0] ?? "";
+  const fee = i.fee ? -Math.abs(i.fee) : "-";
+  const values = i.kind === "withdraw"
+    ? [i.author, i.time, note, i.from, "กดเงิน", "", -i.amount, "", "", "", fee, "สำเร็จ"]
+    : [i.author, i.time, note, i.from, "ย้ายเงิน", "", -i.amount, i.to ?? "", "รับเงิน", "", fee, "สำเร็จ"];
+  await s.writeRow(tab, i.row, values);
+  return { tab, row: i.row };
+}
+
+export async function deleteTx(row: number) {
+  const tab = tabNameFor();
+  if (row < 2) throw new Error("แถวไม่ถูกต้อง");
+  await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [a1(tab, `A${row}:I${row}`), a1(tab, `K${row}:L${row}`)] }) });
+  return { tab, row };
+}

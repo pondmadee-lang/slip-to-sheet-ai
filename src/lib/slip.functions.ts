@@ -1,18 +1,19 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireUnlocked } from "./gate.functions";
 
 const L = () => import("./ledger.server");
 
-export const getDashboard = createServerFn({ method: "GET" }).handler(async () => {
+export const getDashboard = createServerFn({ method: "GET" }).middleware([requireUnlocked]).handler(async () => {
   const st = await (await L()).loadState();
   return { today: st.today, hasToday: st.hasToday, source: st.source, accounts: st.accounts, transactions: st.transactions };
 });
 
-export const runCommand = createServerFn({ method: "POST" })
+export const runCommand = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ command: z.string().max(100), author: z.string().min(1).max(60) }).parse(d))
   .handler(async ({ data }) => (await L()).executeCommand(data.command, data.author));
 
-export const saveMapping = createServerFn({ method: "POST" })
+export const saveMapping = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ name: z.string().min(1).max(200), code: z.string().regex(/^\d{4}$|^$/) }).parse(d))
   .handler(async ({ data }) => {
     const s = await import("./sheets.server");

@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
+import { Download } from "lucide-react";
 import { getMonthly } from "@/lib/admin.functions";
 import { fmtBaht } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
@@ -42,9 +43,12 @@ function MonthlyPage() {
           <h1 className="font-display text-3xl font-bold">สรุปรายเดือน</h1>
           <p className="mt-1 text-sm text-muted-foreground">รวม {data.days.length} วัน · นับเฉพาะรายการสถานะ "สำเร็จ"</p>
         </div>
+        <div className="flex gap-2">
+        <button onClick={() => exportXlsx(data)} className="flex h-10 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent"><Download size={14} />ดาวน์โหลด Excel</button>
         <select value={data.month} onChange={(e) => navigate({ search: { m: e.target.value } })} className="h-10 rounded-lg border border-input bg-card px-3 text-sm">
           {data.months.map((mm) => <option key={mm} value={mm}>{label(mm)}</option>)}
         </select>
+        </div>
       </div>
 
       <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -101,4 +105,18 @@ function MonthlyPage() {
 
 function Stat({ label, value }: { label: string; value: number }) {
   return <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-mono text-xl">{fmtBaht(value)} <span className="text-sm">฿</span></p></div>;
+}
+
+type Monthly = Awaited<ReturnType<typeof getMonthly>>;
+async function exportXlsx(d: Monthly) {
+  const X = await import("xlsx");
+  const wb = X.utils.book_new();
+  const acc = X.utils.aoa_to_sheet([["บัญชี", "รับเงิน", "ย้ายเงิน", "กดเงิน", "ค่าธรรมเนียม", "สุทธิ", "จำนวนรายการ"], ...d.accounts.map((a) => [a.name, a.received, a.moved, a.withdrawn, a.fee, a.net, a.count])]);
+  const days = X.utils.aoa_to_sheet([["วัน", "รับเงิน", "ย้ายเงิน", "กดเงิน", "ค่าธรรมเนียม", "จำนวนรายการ"], ...d.days.map((x) => [`${x.day.slice(0, 2)}/${x.day.slice(2, 4)}/${x.day.slice(4)}`, x.received, x.moved, x.withdrawn, x.fee, x.count])]);
+  const types = X.utils.aoa_to_sheet([["ประเภท", "ยอดรวม"], ["รับเงิน", d.types.received], ["ย้ายเงิน", d.types.moved], ["กดเงิน", d.types.withdrawn], ["ค่าธรรมเนียม", d.types.fee]]);
+  acc["!cols"] = [{ wch: 36 }, ...Array(6).fill({ wch: 14 })];
+  X.utils.book_append_sheet(wb, acc, "รายบัญชี");
+  X.utils.book_append_sheet(wb, types, "แยกประเภท");
+  X.utils.book_append_sheet(wb, days, "รายวัน");
+  X.writeFile(wb, `สรุป-${d.month}.xlsx`);
 }
