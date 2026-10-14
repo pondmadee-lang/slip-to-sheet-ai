@@ -7,7 +7,7 @@ import { ArrowLeft, Check, FlaskConical, Loader2, Search } from "lucide-react";
 import { getDashboard, saveMapping } from "@/lib/slip.functions";
 import { matchAccount, slipKeyFor, type MasterAccount } from "@/lib/ledger";
 
-const dashQuery = queryOptions({ queryKey: ["dashboard"], queryFn: () => getDashboard(), staleTime: 30_000 });
+const dashQuery = queryOptions({ queryKey: ["dashboard"], queryFn: () => getDashboard(), staleTime: 60_000, retry: false });
 
 export const Route = createFileRoute("/mapping")({
   head: () => ({

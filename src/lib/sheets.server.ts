@@ -13,17 +13,43 @@ function headers() {
   };
 }
 
-export async function sheetsFetch<T = any>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${GATEWAY}/spreadsheets/${SPREADSHEET_ID}${path}`, {
-    ...init,
-    headers: { ...headers(), ...(init?.headers ?? {}) },
-  });
-  if (!res.ok) {
-    const body = await res.text();
-    console.error(`Sheets ${res.status}: ${body}`);
-    throw new Error(`Google Sheets error [${res.status}]: ${body.slice(0, 300)}`);
+// Short read cache: Google allows ~60 reads/min, so repeated page loads reuse recent reads.
+const READ_TTL_MS = 20_000;
+const cache = new Map<string, { at: number; data: Promise<unknown> }>();
+
+async function rawFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(`${GATEWAY}/spreadsheets/${SPREADSHEET_ID}${path}`, {
+      ...init,
+      headers: { ...headers(), ...(init?.headers ?? {}) },
+    });
+    if (res.status === 429 && attempt < 2) {
+      const wait = Number(res.headers.get("retry-after")) * 1000 || 3000 * (attempt + 1);
+      await new Promise((r) => setTimeout(r, Math.min(wait, 10_000)));
+      continue;
+    }
+    if (!res.ok) {
+      const body = await res.text();
+      console.error(`Sheets ${res.status}: ${body}`);
+      if (res.status === 429) throw new Error("Google Sheets ถูกเรียกใช้ถี่เกินไป กรุณารอสักครู่แล้วลองใหม่");
+      throw new Error(`Google Sheets error [${res.status}]: ${body.slice(0, 300)}`);
+    }
+    return res.json() as Promise<T>;
   }
-  return res.json() as Promise<T>;
+}
+
+export async function sheetsFetch<T = any>(path: string, init?: RequestInit): Promise<T> {
+  const method = (init?.method ?? "GET").toUpperCase();
+  if (method !== "GET") {
+    cache.clear();
+    return rawFetch<T>(path, init);
+  }
+  const hit = cache.get(path);
+  if (hit && Date.now() - hit.at < READ_TTL_MS) return hit.data as Promise<T>;
+  const data = rawFetch<T>(path, init);
+  cache.set(path, { at: Date.now(), data });
+  data.catch(() => cache.delete(path));
+  return data;
 }
 
 const q = (tab: string) => `'${tab.replace(/'/g, "''")}'`;
