@@ -47,7 +47,7 @@ function MappingPage() {
     <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
       <Link to="/" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft size={14} /> กลับหน้าหลัก</Link>
       <h1 className="font-display text-3xl font-bold">Slip Mapping</h1>
-      <p className="mt-1 text-sm text-muted-foreground">KBANK แสดงเลขตำแหน่งที่ 6–9 (xxx-x-x####-x) · SCB / KTB และอื่นๆ แสดง 4 ตัวท้าย</p>
+      <p className="mt-1 text-sm text-muted-foreground">ขึ้นกับธนาคารที่โอน: สลิปจาก KBANK แสดงเลขตำแหน่งที่ 6–9 (xxx-x-x####-x) ทั้งผู้โอนและผู้รับ · สลิปจาก SCB / KTB แสดง 4 ตัวท้าย</p>
 
       <Simulator accounts={data.accounts} />
 
@@ -111,14 +111,18 @@ function CodeEditor({ account }: { account: MasterAccount }) {
 
 function Simulator({ accounts }: { accounts: MasterAccount[] }) {
   const [bank, setBank] = useState("KBANK");
+  const [issuer, setIssuer] = useState("KBANK");
   const [num, setNum] = useState("");
   const [name, setName] = useState("");
-  const hit = num || name ? matchAccount(accounts, { number: num, bank, name }) : undefined;
+  const hit = num || name ? matchAccount(accounts, { number: num, bank, name, issuer }) : undefined;
   return (
     <section className="mt-6 rounded-2xl border border-border bg-card p-4 sm:p-5">
       <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-semibold"><FlaskConical size={18} className="text-primary" />ทดสอบจับคู่</h2>
-      <div className="grid gap-2 sm:grid-cols-[140px_1fr_1fr]">
-        <select value={bank} onChange={(e) => setBank(e.target.value)} className="h-10 rounded-lg border border-input bg-background px-2 text-sm">
+      <div className="grid gap-2 sm:grid-cols-[150px_140px_1fr_1fr]">
+        <select value={issuer} onChange={(e) => setIssuer(e.target.value)} aria-label="สลิปออกโดยธนาคาร" className="h-10 rounded-lg border border-input bg-background px-2 text-sm">
+          {["KBANK", "SCB", "KTB"].map((b) => <option key={b} value={b}>สลิปจาก {b}</option>)}
+        </select>
+        <select value={bank} aria-label="ธนาคารของบัญชี" onChange={(e) => setBank(e.target.value)} className="h-10 rounded-lg border border-input bg-background px-2 text-sm">
           {["KBANK", "SCB", "KTB", "BBL", "GSB", "TTB", "BAY", "PROMPTPAY"].map((b) => <option key={b}>{b}</option>)}
         </select>
         <input value={num} onChange={(e) => setNum(e.target.value)} placeholder="เลขบนสลิป เช่น xxx-x-x3364-x" className="h-10 rounded-lg border border-input bg-background px-3 font-mono text-sm outline-none focus:ring-2 focus:ring-ring" />
