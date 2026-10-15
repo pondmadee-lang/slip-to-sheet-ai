@@ -50,14 +50,18 @@ async function handle(msg: any) {
   const photoId = msg.photo?.length ? msg.photo[msg.photo.length - 1].file_id : msg.document?.mime_type?.startsWith("image/") ? msg.document.file_id : null;
   if (photoId) {
     await tg("sendChatAction", { chat_id: chat, action: "typing" });
-    const image = await downloadAsDataUrl(photoId);
-    const r = await L.scanImage(image);
+    const mid = String(msg.message_id);
+    let r: Awaited<ReturnType<typeof L.scanImage>>;
+    try { r = await L.scanImage(await downloadAsDataUrl(photoId)); }
+    catch (e: any) { await L.logSlip({ msgId: mid, result: "อ่านไม่สำเร็จ", ref: "", amount: "", row: "", note: String(e?.message ?? e) }); throw e; }
     const s = r.slip;
-    if (!s.is_slip) return reply(chat, "❌ รูปนี้ไม่ใช่สลิปโอนเงิน", msg.message_id);
+    const log = (result: string, row = "", note = "") => L.logSlip({ msgId: mid, result, ref: s.reference?.trim() ?? "", amount: String(s.amount ?? ""), row, note });
+    if (!s.is_slip) { await log("ไม่ใช่สลิป"); return reply(chat, "❌ รูปนี้ไม่ใช่สลิปโอนเงิน", msg.message_id); }
     const info = `💸 <b>${(s.amount ?? 0).toLocaleString("th-TH", { minimumFractionDigits: 2 })} ฿</b> · ${s.time ?? "-"}\nจาก: ${esc(r.fromName ?? `${s.from_bank ?? ""} ${s.from_name ?? ""} ${s.from_account ?? ""}`)}${r.fromName ? " ✅" : " ⚠️"}\nถึง: ${esc(r.toName ?? `${s.to_bank ?? ""} ${s.to_name ?? ""} ${s.to_account ?? ""}`)}${r.toName ? " ✅" : " ⚠️"}\nอ้างอิง: <code>${esc(s.reference ?? "-")}</code>`;
-    if (r.duplicate) return reply(chat, `⛔ สลิปซ้ำ — ${esc(r.duplicate)}\n\n${info}`, msg.message_id);
-    if (!r.fromName || !s.amount) return reply(chat, `⚠️ จับคู่บัญชีต้นทางไม่ได้ ยังไม่บันทึก\nกรุณาบันทึกผ่านหน้าเว็บ\n\n${info}`, msg.message_id);
-    const saved = await L.save({
+    if (r.duplicate) { await log("ซ้ำ", "", r.duplicate); return reply(chat, `⛔ สลิปซ้ำ — ${esc(r.duplicate)}\n\n${info}`, msg.message_id); }
+    if (!r.fromName || !s.amount) { await log("จับคู่ไม่ได้", "", `${s.from_bank ?? ""} ${s.from_name ?? ""} ${s.from_account ?? ""} → ${s.to_name ?? ""} ${s.time ?? ""}`); return reply(chat, `⚠️ จับคู่บัญชีต้นทางไม่ได้ ยังไม่บันทึก\nกรุณาบันทึกผ่านหน้าเว็บ\n\n${info}`, msg.message_id); }
+    let saved: Awaited<ReturnType<typeof L.save>>;
+    try { saved = await L.save({
       kind: "transfer",
       from: r.fromName,
       to: r.toName ?? `${s.to_name ?? ""} ${s.to_bank ?? ""} ${s.to_account ?? ""}`.trim(),
@@ -67,7 +71,8 @@ async function handle(msg: any) {
       reference: s.reference?.trim() || undefined,
       slipBank: s.from_bank || undefined,
       author,
-    });
+    }); } catch (e: any) { await log("บันทึกไม่สำเร็จ", "", String(e?.message ?? e)); throw e; }
+    await log(saved.status === "รอตรวจ" ? "รอตรวจ" : "บันทึก", String(saved.row), `${r.fromName} → ${r.toName ?? ""}`);
     return reply(chat, saved.status === "รอตรวจ" ? `⚠️ บันทึกเป็น "รอตรวจ" แท็บ ${saved.tab} แถว ${saved.row} — ไม่พบใน dropdown: ${saved.missing.join(", ")}\n\n${info}` : `✅ บันทึกแล้ว แท็บ ${saved.tab} แถว ${saved.row}\n\n${info}`, msg.message_id);
   }
 

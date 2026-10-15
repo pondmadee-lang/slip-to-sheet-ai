@@ -66,3 +66,7 @@ export const getDaySummary = createServerFn({ method: "GET" }).middleware([requi
 export const clearDepWd = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ kind: z.enum(["deposit", "withdraw", "both"]), tab: z.string().min(1).max(20) }).parse(d))
   .handler(async ({ data }) => (await A()).clearDepWd(data.kind, data.tab));
+
+export const findMissingSlips = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => z.object({ tab: z.string().max(20).optional() }).parse(d ?? {}))
+  .handler(async ({ data }) => (await import("./ledger.server")).findMissing(data.tab));

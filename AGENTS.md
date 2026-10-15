@@ -20,3 +20,4 @@
 - Never write column J of daily tabs (row-2 ARRAYFORMULA spills there); clear cells with values:batchClear, not "", because empty strings still block a spill.
 - Daily tabs are named DD/MM/YY (Buddhist year); use `dg`/`isDailyTab` from `ledger.ts` (legacy DDMMYY still accepted) and `rng` encodes "/" so ranges stay valid in URL paths.
 - Slip matching takes each account's last 5 digits: KBANK-issued slips show the first 4 of them, other issuers the last 4 (both parties); quick commands always use the last 4.
+- Every photo the Telegram bot receives is appended to the "Slip Log" tab (via logSlip); the web 'missing slips' check compares that log with daily-tab REFs, because Telegram offers no chat history to bots.
