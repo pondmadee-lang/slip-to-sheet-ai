@@ -165,7 +165,7 @@ export async function carryForward() {
   if (!prev) throw new Error("ไม่พบแท็บวันก่อนหน้า");
   const [p = [], t = []] = await s.batchGet([s.rng(prev, `U2:AF${LAST}`), s.rng(today, `U2:U${LAST}`)]);
   const net = new Map<string, string>();
-  for (const r of p) if ((r[0] ?? "").trim()) net.set(r[0].trim(), String(r[11] ?? "").replace(/,/g, ""));
+  for (const r of p) if ((r[0] ?? "").trim()) net.set(String(r[0]).trim(), String(r[11] ?? "").replace(/,/g, ""));
   let matched = 0;
   const missing: string[] = [];
   const values = t.map((r) => {
