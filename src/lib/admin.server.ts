@@ -179,3 +179,18 @@ export async function carryForward() {
   if (values.length) await batchWrite([{ range: a1(today, `W2:W${values.length + 1}`), values }]);
   return { from: prev, to: today, matched, missing };
 }
+
+/** Write per-account totals into today's AD (deposits, +) or AE (withdrawals, −); replaces the whole column. */
+export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: string; amount: number }[]) {
+  const today = tabNameFor();
+  const tabs = (await s.listTabs()).map((t) => t.title);
+  if (!tabs.includes(today)) throw new Error(`ยังไม่มีแท็บวันนี้ (${today})`);
+  const col = kind === "deposit" ? "AD" : "AE";
+  const sign = kind === "deposit" ? 1 : -1;
+  const by = new Map(totals.map((t) => [t.name, t.amount]));
+  const u = await readU(today);
+  let written = 0;
+  const values = u.map((n) => { const v = by.get(n); if (v === undefined) return [""]; written++; return [sign * v]; });
+  if (values.length) await batchWrite([{ range: a1(today, `${col}2:${col}${values.length + 1}`), values }]);
+  return { tab: today, col, written, missing: totals.filter((t) => !u.includes(t.name)).map((t) => t.name) };
+}
