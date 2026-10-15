@@ -194,3 +194,11 @@ export function parseCommand(input: string): ParsedCommand {
 
 export const fmtBaht = (n: number) =>
   n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Latest daily tab (ววดดปป) strictly before `today`, or null. */
+export function previousDailyTab(tabs: string[], today: string): string | null {
+  const key = (t: string) => t.slice(4, 6) + t.slice(2, 4) + t.slice(0, 2);
+  const k = key(today);
+  const prev = tabs.filter((t) => /^\d{6}$/.test(t) && key(t) < k).sort((a, b) => key(b).localeCompare(key(a)));
+  return prev[0] ?? null;
+}

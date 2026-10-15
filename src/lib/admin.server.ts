@@ -154,3 +154,28 @@ export async function deleteTx(row: number) {
   await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [a1(tab, `A${row}:I${row}`), a1(tab, `K${row}:L${row}`)] }) });
   return { tab, row };
 }
+
+/** Copy previous day's net (AF) into today's opening balance (W), matched by account name. */
+export async function carryForward() {
+  const { previousDailyTab } = await import("./ledger");
+  const tabs = (await s.listTabs()).map((t) => t.title);
+  const today = tabNameFor();
+  if (!tabs.includes(today)) throw new Error(`ยังไม่มีแท็บวันนี้ (${today})`);
+  const prev = previousDailyTab(tabs, today);
+  if (!prev) throw new Error("ไม่พบแท็บวันก่อนหน้า");
+  const [p = [], t = []] = await s.batchGet([s.rng(prev, `U2:AF${LAST}`), s.rng(today, `U2:U${LAST}`)]);
+  const net = new Map<string, string>();
+  for (const r of p) if ((r[0] ?? "").trim()) net.set(String(r[0]).trim(), String(r[11] ?? "").replace(/,/g, ""));
+  let matched = 0;
+  const missing: string[] = [];
+  const values = t.map((r) => {
+    const n = (r[0] ?? "").trim();
+    if (!n) return [""];
+    const v = net.get(n);
+    if (v === undefined || v === "") { missing.push(n); return [""]; }
+    matched++;
+    return [v];
+  });
+  if (values.length) await batchWrite([{ range: a1(today, `W2:W${values.length + 1}`), values }]);
+  return { from: prev, to: today, matched, missing };
+}
