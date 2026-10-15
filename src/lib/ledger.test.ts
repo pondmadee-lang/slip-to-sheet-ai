@@ -69,3 +69,28 @@ test("nextDailyTab rolls over month end", () => {
   expect(_next(["301069", "311069", "ต้นฉบับ"], "151069")).toBe("01/11/69");
   expect(_next(["151069"], "151069")).toBe("16/10/69");
 });
+
+describe("5-digit slip mapping + quick commands", () => {
+  const banks = [acc(2, "สุกัญญา KBANK 2211233640"), acc(34, "ธเนศ SCB 1852306624"), acc(50, "ออม GSB 020123456789")];
+  it("KBANK slip to GSB uses first 4 of last 5 (5678)", () => {
+    expect(matchAccount(banks, { number: "xxx-x-x5678-x", bank: "GSB", issuer: "KBANK" })?.row).toBe(50);
+  });
+  it("SCB slip to GSB uses last 4 (6789)", () => {
+    expect(matchAccount(banks, { number: "xxx-xxx-6789", bank: "GSB", issuer: "SCB" })?.row).toBe(50);
+  });
+  it("commands resolve by last 4 even for KBANK (3640)", () => {
+    expect(resolveCode([acc(2, "สุกัญญา KBANK 2211233640", "3364")], "3640")?.row).toBe(2);
+  });
+  it("W 3955 1000 20 12.00 = withdraw with fee and time", () => {
+    expect(parseCommand("W 3955 1000 20 12.00")).toEqual({ kind: "withdrawCode", code: "3955", amount: 1000, fee: 20, time: "12:00" });
+  });
+  it("W 3955 -1000 12.00 = time, no fee", () => {
+    expect(parseCommand("W 3955 -1000 12.00")).toEqual({ kind: "withdrawCode", code: "3955", amount: 1000, time: "12:00" });
+  });
+  it("-3955 0992 1000 12.00 = transfer", () => {
+    expect(parseCommand("-3955 0992 1000 12.00")).toEqual({ kind: "transfer", fromCode: "3955", toCode: "0992", amount: 1000, time: "12:00" });
+  });
+  it("N ปอน 0992 ซื้อผัดไท 200 = pending expense", () => {
+    expect(parseCommand("N ปอน 0992 ซื้อผัดไท 200")).toEqual({ kind: "pending", author: "ปอน", code: "0992", detail: "ซื้อผัดไท", amount: 200, time: undefined });
+  });
+});

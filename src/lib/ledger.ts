@@ -84,15 +84,17 @@ export function normalizeBank(s: string | null | undefined): string {
 }
 
 /**
- * The 4 digits shown on a slip for an account. Depends on the bank that ISSUED the slip
- * (the sender's bank): KBANK (K PLUS) masks every 10-digit account as xxx-x-x####-x (digits 6–9),
+ * The 4 digits shown on a slip for an account, taken from the account's LAST 5 digits.
+ * Depends on the bank that ISSUED the slip (sender's bank), for both sender and receiver:
+ * KBANK (K PLUS) shows the first 4 of the last 5 (hides the final digit, xxx-x-x####-x);
  * SCB/KTB and others show the last 4. `issuer` defaults to the account's own bank.
  */
 export function slipKeyFor(bank: string, number: string, issuer?: string | null): string {
   const d = number.replace(/\D/g, "");
   if (d.length < 4) return "";
-  if (normalizeBank(issuer || bank) === "KBANK" && d.length === 10) return d.slice(5, 9);
-  return d.slice(-4);
+  if (d.length === 4) return d;
+  const last5 = d.slice(-5);
+  return normalizeBank(issuer || bank) === "KBANK" ? last5.slice(0, 4) : last5.slice(1);
 }
 
 /**
@@ -142,17 +144,20 @@ export function matchAccount(
   return null;
 }
 
-/** Resolve a 4-digit code: mapping code first, else unique last-4 of account number. */
+/** Quick commands always use the account number's last 4 digits (any bank); mapping code is only a fallback. */
 export function resolveCode(accounts: MasterAccount[], code: string): MasterAccount | null {
-  const c = accounts.filter((a) => a.code === code);
-  if (c.length === 1) return c[0] ?? null;
   const l = accounts.filter((a) => a.number.endsWith(code));
-  return l.length === 1 ? (l[0] ?? null) : null;
+  if (l.length === 1) return l[0] ?? null;
+  if (l.length > 1) return null;
+  const c = accounts.filter((a) => a.code === code);
+  return c.length === 1 ? (c[0] ?? null) : null;
 }
 
 export type ParsedCommand =
   | { kind: "withdraw"; row: number; time?: string | undefined; amount: number; fee?: number | undefined }
+  | { kind: "withdrawCode"; code: string; time?: string | undefined; amount: number; fee?: number | undefined }
   | { kind: "transfer"; fromCode: string; toCode: string; time?: string | undefined; amount: number }
+  | { kind: "pending"; author: string; code: string; detail: string; amount: number; time?: string | undefined }
   | { kind: "error"; message: string };
 
 const timeOf = (t?: string) => {
@@ -161,16 +166,50 @@ const timeOf = (t?: string) => {
   if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
   return `${(m[1] ?? "").padStart(2, "0")}:${m[2]}`;
 };
+const isTime = (t?: string) => !!t && /^\d{1,2}[.:]\d{2}$/.test(t) && timeOf(t) !== null;
 
 /**
- * `U34 02.54 1000 [fee]`  → กดเงิน 1,000 จากบัญชีแถว U34 เวลา 02:54 (ค่าธรรมเนียมไม่บังคับ)
- * `U34 1000 [fee]`        → ไม่ระบุเวลา (ใช้เวลาปัจจุบัน)
- * `3955 10000 0992 [hh.mm]` → ย้ายเงิน 10,000 จากรหัส 3955 ไป 0992
+ * `W 3955 1000 [fee] [hh.mm]` → กดเงินจากบัญชี 4 ตัวท้าย 3955 (hh.mm = เวลา)
+ * `-3955 0992 1000 [hh.mm]` / `3955 0992 1000` → ย้ายเงิน (ไม่ลงสลิป)
+ * `N ปอน 0992 ซื้อผัดไท 200 [hh.mm]` → ค่าคงค้างลงช่อง N–S
+ * Legacy: `U34 02.54 1000 [fee]`, `3955 10000 0992 [hh.mm]`
  */
 export function parseCommand(input: string): ParsedCommand {
   const parts = input.trim().split(/\s+/).filter(Boolean);
   const P = (i: number) => parts[i] ?? "";
   if (!parts.length) return { kind: "error", message: "กรุณาพิมพ์คำสั่ง" };
+
+  if (/^[Ww]$/.test(P(0))) {
+    const code = P(1);
+    if (!/^\d{4}$/.test(code)) return { kind: "error", message: "รูปแบบ: W 3955 1000 [ค่าธรรมเนียม] [เวลา]" };
+    const amount = Math.abs(toNum(P(2)));
+    if (!amount) return { kind: "error", message: "จำนวนเงินไม่ถูกต้อง" };
+    const rest = parts.slice(3);
+    if (rest.length > 2) return { kind: "error", message: "รูปแบบ: W 3955 1000 [ค่าธรรมเนียม] [เวลา]" };
+    let time: string | undefined;
+    let fee: number | undefined;
+    const last = rest[rest.length - 1];
+    if (isTime(last)) { time = timeOf(last) ?? undefined; rest.pop(); }
+    if (rest.length > 1) return { kind: "error", message: "รูปแบบ: W 3955 1000 [ค่าธรรมเนียม] [เวลา]" };
+    if (rest[0] !== undefined) {
+      fee = Math.abs(toNum(rest[0]));
+      if (!fee && !/^0+(\.0+)?$/.test(rest[0])) return { kind: "error", message: "ค่าธรรมเนียมไม่ถูกต้อง" };
+    }
+    return { kind: "withdrawCode", code, amount, time, ...(fee ? { fee } : {}) };
+  }
+
+  if (/^[Nn]$/.test(P(0))) {
+    const rest = parts.slice(1);
+    let time: string | undefined;
+    if (isTime(rest[rest.length - 1])) time = timeOf(rest.pop()) ?? undefined;
+    const amtTok = rest.pop();
+    const amount = Math.abs(toNum(amtTok));
+    const [author, code, ...detail] = rest;
+    if (!author || !code || !/^\d{4}$/.test(code) || !detail.length || !amount)
+      return { kind: "error", message: "รูปแบบ: N ปอน 0992 ซื้อผัดไท 200 [เวลา]" };
+    return { kind: "pending", author, code, detail: detail.join(" "), amount, time };
+  }
+
   const u = P(0).match(/^[Uu](\d+)$/);
   if (u) {
     const rest = parts.slice(1);
@@ -191,6 +230,17 @@ export function parseCommand(input: string): ParsedCommand {
     }
     return { kind: "withdraw", row: Number(u[1]), time, amount, ...(fee ? { fee } : {}) };
   }
+
+  // New transfer: [-]from to amount [time]
+  const from = P(0).replace(/^-/, "");
+  if (parts.length >= 3 && parts.length <= 4 && /^\d{4}$/.test(from) && /^\d{4}$/.test(P(1))) {
+    const amount = Math.abs(toNum(P(2)));
+    if (!amount) return { kind: "error", message: "จำนวนเงินไม่ถูกต้อง" };
+    const t = timeOf(parts[3]);
+    if (t === null) return { kind: "error", message: "รูปแบบเวลาไม่ถูกต้อง" };
+    return { kind: "transfer", fromCode: from, toCode: P(1), amount, time: t };
+  }
+  // Legacy transfer: from amount to [time]
   if (parts.length >= 3 && /^\d{4}$/.test(P(0)) && /^\d{4}$/.test(P(2))) {
     const amount = toNum(P(1));
     if (amount <= 0) return { kind: "error", message: "จำนวนเงินไม่ถูกต้อง" };
@@ -198,7 +248,7 @@ export function parseCommand(input: string): ParsedCommand {
     if (t === null) return { kind: "error", message: "รูปแบบเวลาไม่ถูกต้อง" };
     return { kind: "transfer", fromCode: P(0), toCode: P(2), amount, time: t };
   }
-  return { kind: "error", message: "ไม่รู้จักคำสั่ง — ใช้ U34 02.54 1000 หรือ 3955 10000 0992" };
+  return { kind: "error", message: "ไม่รู้จักคำสั่ง — ใช้ W 3955 1000 / -3955 0992 1000 / N ปอน 0992 ซื้อผัดไท 200" };
 }
 
 export const fmtBaht = (n: number) =>
