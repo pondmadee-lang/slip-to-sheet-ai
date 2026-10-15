@@ -341,12 +341,13 @@ function ClearDepWd({ tab }: { tab: string }) {
     finally { setBusy(false); }
   };
   return (
-    <select value="" disabled={busy} onChange={(e) => go(e.target.value as "deposit")} className="h-9 rounded-lg border border-destructive/50 bg-background px-2 text-sm text-destructive">
-      <option value="">{busy ? "กำลังลบ…" : "ลบฝาก/ถอน"}</option>
-      <option value="deposit">ลบยอดฝาก</option>
-      <option value="withdraw">ลบยอดถอน</option>
-      <option value="both">ลบทั้งคู่</option>
-    </select>
+    <div className="flex flex-wrap items-center gap-1">
+      {([["deposit", "ลบฝาก"], ["withdraw", "ลบถอน"], ["both", "ลบทั้งคู่"]] as const).map(([k, l]) => (
+        <button key={k} disabled={busy} onClick={() => go(k)} className="flex h-9 items-center gap-1 rounded-lg border border-destructive/50 bg-background px-3 text-sm text-destructive hover:bg-destructive/10 disabled:opacity-50">
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}{l}
+        </button>
+      ))}
+    </div>
   );
 }
 
