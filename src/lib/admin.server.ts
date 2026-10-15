@@ -148,14 +148,22 @@ export async function updateTx(i: { row: number; kind: "transfer" | "withdraw"; 
   return { tab, row: i.row };
 }
 
-/** Delete a transaction and shift the rows below up (A–I and K–L only; J is the row-2 ARRAYFORMULA spill and follows automatically). */
+/** Delete a transaction and move the rows below up by rewriting their values (A–I, K–L).
+ * Never use deleteRange here: it shrinks the row-2 formula ranges (J, X, Z, AA, AB) and breaks the totals. */
 export async function deleteTx(row: number) {
   const tab = tabNameFor();
   if (row < 2) throw new Error("แถวไม่ถูกต้อง");
-  const sheet = (await s.listTabs()).find((t) => t.title === tab);
-  if (!sheet) throw new Error(`ไม่พบแท็บ ${tab}`);
-  const range = (c0: number, c1: number) => ({ deleteRange: { range: { sheetId: sheet.sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: c0, endColumnIndex: c1 }, shiftDimension: "ROWS" } });
-  await s.sheetsFetch(`:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: [range(0, 9), range(10, 12)] }) });
+  const d = await s.sheetsFetch<any>(`/values/${s.rng(tab, `A${row + 1}:L534`)}?valueRenderOption=FORMULA`);
+  const below: any[][] = d.values ?? [];
+  const n = below.length;
+  const pad = (r: any[]) => Array.from({ length: 12 }, (_, k) => r[k] ?? "");
+  const data = n ? [
+    { range: a1(tab, `A${row}:I${row + n - 1}`), values: below.map((r) => pad(r).slice(0, 9)) },
+    { range: a1(tab, `K${row}:L${row + n - 1}`), values: below.map((r) => pad(r).slice(10, 12)) },
+  ] : [];
+  if (data.length) await s.sheetsFetch(`/values:batchUpdate`, { method: "POST", body: JSON.stringify({ valueInputOption: "USER_ENTERED", data }) });
+  const last = row + n;
+  await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [a1(tab, `A${last}:I${last}`), a1(tab, `K${last}:L${last}`)] }) });
   return { tab, row };
 }
 
