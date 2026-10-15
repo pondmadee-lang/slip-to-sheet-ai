@@ -32,7 +32,7 @@ export const fixFormulas = createServerFn({ method: "POST" }).middleware([requir
 
 export const updateTx = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({
-    row: z.number().int().min(2).max(800), kind: z.enum(["transfer", "withdraw"]),
+    row: z.number().int().min(2).max(800), tab: z.string().max(20).optional(), kind: z.enum(["transfer", "withdraw"]),
     from: z.string().min(1).max(200), to: z.string().max(200).optional(),
     amount: z.number().positive().max(100_000_000), fee: z.number().min(0).max(100_000).optional(),
     time: z.string().regex(/^\d{2}:\d{2}$/), author: z.string().min(1).max(60),
@@ -40,10 +40,12 @@ export const updateTx = createServerFn({ method: "POST" }).middleware([requireUn
   .handler(async ({ data }) => (await A()).updateTx(data));
 
 export const deleteTx = createServerFn({ method: "POST" }).middleware([requireUnlocked])
-  .inputValidator((d: unknown) => z.object({ row: z.number().int().min(2).max(800) }).parse(d))
-  .handler(async ({ data }) => (await A()).deleteTx(data.row));
+  .inputValidator((d: unknown) => z.object({ row: z.number().int().min(2).max(800), tab: z.string().max(20).optional() }).parse(d))
+  .handler(async ({ data }) => (await A()).deleteTx(data.row, data.tab));
 
-export const carryForward = createServerFn({ method: "POST" }).middleware([requireUnlocked]).handler(async () => (await A()).carryForward());
+export const carryForward = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => z.object({ tab: z.string().max(20).optional() }).parse(d ?? {}))
+  .handler(async ({ data }) => (await A()).carryForward(data.tab));
 
 export const writeDepWd = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({

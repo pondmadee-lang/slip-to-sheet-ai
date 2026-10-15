@@ -3,7 +3,7 @@ import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-
 import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Check, Loader2, Pencil, RefreshCw, Terminal, Trash2, AlertTriangle, Download } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Loader2, Pencil, RefreshCw, Terminal, Trash2, AlertTriangle, Download } from "lucide-react";
 import { addNextDay, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
 import { checkToday } from "@/lib/checks";
 import { Nav } from "@/components/Nav";
@@ -11,7 +11,7 @@ import { bankClass } from "@/lib/bankStyle";
 import { getDashboard, runCommand } from "@/lib/slip.functions";
 import { fmtBaht, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
 
-const dashQuery = queryOptions({ queryKey: ["dashboard"], queryFn: () => getDashboard(), staleTime: 60_000, retry: false });
+const dashQuery = (tab = "") => queryOptions({ queryKey: ["dashboard", tab], queryFn: () => getDashboard({ data: { tab } }), staleTime: 60_000, retry: false });
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(dashQuery),
+  loader: ({ context }) => context.queryClient.ensureQueryData(dashQuery()),
   component: Page,
   errorComponent: ({ error }) => (
     <div className="mx-auto max-w-lg p-10 text-center">
@@ -45,10 +45,11 @@ function useOperator() {
 }
 
 function Page() {
-  const { data } = useSuspenseQuery(dashQuery);
+  const [view, setView] = useState("");
+  const { data } = useSuspenseQuery(dashQuery(view));
   const qc = useQueryClient();
   const [operator, setOperator] = useOperator();
-  const refresh = () => qc.invalidateQueries({ queryKey: ["dashboard"] });
+  const refresh = () => (qc.invalidateQueries({ queryKey: ["dashboard"] }), qc.invalidateQueries({ queryKey: ["daySummary"] }));
 
   const totals = useMemo(() => {
     const t = { net: 0, in: 0, out: 0 };
@@ -64,20 +65,28 @@ function Page() {
           <p className="text-xs uppercase tracking-[0.3em] text-primary">Slip Ledger</p>
           <h1 className="font-display text-3xl font-bold sm:text-4xl">ตารางเทพ</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            แท็บวันนี้ <span className="font-mono text-foreground">{data.today}</span>
+            <span className="inline-flex items-center gap-1 align-middle">
+              <button aria-label="วันก่อนหน้า" disabled={data.tabs.indexOf(data.today) <= 0} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) - 1] ?? "")} className="grid h-7 w-7 place-items-center rounded-md border border-border bg-card hover:bg-accent disabled:opacity-40"><ChevronLeft size={14} /></button>
+              <select value={data.today} onChange={(e) => setView(e.target.value)} className="h-7 rounded-md border border-input bg-card px-2 font-mono text-sm text-foreground">
+                {data.tabs.includes(data.today) ? null : <option value={data.today}>{data.today}</option>}
+                {data.tabs.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+              <button aria-label="วันถัดไป" disabled={data.tabs.indexOf(data.today) < 0 || data.tabs.indexOf(data.today) >= data.tabs.length - 1} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) + 1] ?? "")} className="grid h-7 w-7 place-items-center rounded-md border border-border bg-card hover:bg-accent disabled:opacity-40"><ChevronRight size={14} /></button>
+              {data.today !== data.realToday && <button onClick={() => setView("")} className="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">กลับวันนี้</button>}
+            </span>
             {!data.hasToday && <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-xs">ยังไม่มี — จะสร้างจาก ต้นฉบับ เมื่อบันทึกครั้งแรก</span>}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <label className="text-xs text-muted-foreground">ผู้ทำรายการ</label>
           <input value={operator} onChange={(e) => setOperator(e.target.value)} className="h-9 w-28 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
-          <CarryButton onDone={refresh} />
+          <CarryButton tab={data.today} onDone={refresh} />
           <NextDayButton />
           <button onClick={refresh} className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-card hover:bg-accent" aria-label="รีเฟรช"><RefreshCw size={16} /></button>
         </div>
       </header>
 
-      <Suspense fallback={null}><DaySummary /></Suspense>
+      <Suspense fallback={null}><DaySummary tab={data.today} setTab={setView} /></Suspense>
 
       <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Stat label="ยอดสุทธิรวม" value={totals.net} highlight />
@@ -92,7 +101,7 @@ function Page() {
           <CommandBar operator={operator} onDone={refresh} />
           <p className="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">สแกนสลิปได้ทางบอต Telegram @SlipOcrwingclubBot — ส่งรูปสลิปเข้าแชต ระบบจะอ่านและบันทึกลงแท็บวันนี้ให้</p>
         </div>
-        <Transactions items={data.transactions} accounts={data.accounts} onDone={refresh} />
+        <Transactions tab={data.today} items={data.transactions} accounts={data.accounts} onDone={refresh} />
       </div>
 
       <Accounts accounts={data.accounts} />
@@ -160,22 +169,22 @@ function Checks({ accounts, items }: { accounts: MasterAccount[]; items: LedgerT
   );
 }
 
-function Transactions({ items, accounts, onDone }: { items: LedgerTx[]; accounts: MasterAccount[]; onDone: () => void }) {
+function Transactions({ tab, items, accounts, onDone }: { tab: string; items: LedgerTx[]; accounts: MasterAccount[]; onDone: () => void }) {
   const [open, setOpen] = useState<number | null>(null);
   const [edit, setEdit] = useState<number | null>(null);
   const del = useServerFn(deleteTx);
   const remove = async (t: LedgerTx) => {
     if (!window.confirm(`ลบรายการแถว ${t.row} (${t.time} ${t.from}${t.to ? " → " + t.to : ""} ${t.out})?`)) return;
-    try { await del({ data: { row: t.row } }); toast.success(`ลบรายการแถว ${t.row} แล้ว`); onDone(); } catch (e: any) { toast.error(e.message); }
+    try { await del({ data: { row: t.row, tab } }); toast.success(`ลบรายการแถว ${t.row} แล้ว`); onDone(); } catch (e: any) { toast.error(e.message); }
   };
   return (
-    <Panel title="รายการวันนี้" icon={<Check size={18} />} right={<span className="text-xs text-muted-foreground">{items.length} รายการ</span>}>
+    <Panel title={`รายการ ${tab}`} icon={<Check size={18} />} right={<span className="text-xs text-muted-foreground">{items.length} รายการ</span>}>
       <datalist id="acc">{accounts.map((a) => <option key={a.row} value={a.name} />)}</datalist>
       {items.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">ยังไม่มีรายการวันนี้</p> : (
         <ul className="max-h-[560px] space-y-2 overflow-y-auto pr-1">
           {[...items].reverse().map((t) => (
             <li key={t.row} className="rounded-xl border border-border bg-background/50 p-3">
-              {edit === t.row ? <TxEditor t={t} onClose={() => setEdit(null)} onDone={onDone} /> : (<>
+              {edit === t.row ? <TxEditor tab={tab} t={t} onClose={() => setEdit(null)} onDone={onDone} /> : (<>
                 <button onClick={() => setOpen(open === t.row ? null : t.row)} className="w-full text-left">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs text-muted-foreground">{t.time} · แถว {t.row}</span>
@@ -207,7 +216,7 @@ function Transactions({ items, accounts, onDone }: { items: LedgerTx[]; accounts
 }
 
 const inp = "h-9 w-full rounded-lg border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring";
-function TxEditor({ t, onClose, onDone }: { t: LedgerTx; onClose: () => void; onDone: () => void }) {
+function TxEditor({ tab, t, onClose, onDone }: { tab: string; t: LedgerTx; onClose: () => void; onDone: () => void }) {
   const upd = useServerFn(updateTx);
   const [kind, setKind] = useState<"transfer" | "withdraw">(t.fromType === "กดเงิน" ? "withdraw" : "transfer");
   const [from, setFrom] = useState(t.from);
@@ -219,7 +228,7 @@ function TxEditor({ t, onClose, onDone }: { t: LedgerTx; onClose: () => void; on
   const save = async () => {
     setBusy(true);
     try {
-      await upd({ data: { row: t.row, kind, from, to: kind === "transfer" ? to : undefined, amount: toNum(amount), fee: fee ? toNum(fee) : undefined, time, author: t.author || "บอท" } });
+      await upd({ data: { row: t.row, tab, kind, from, to: kind === "transfer" ? to : undefined, amount: toNum(amount), fee: fee ? toNum(fee) : undefined, time, author: t.author || "บอท" } });
       toast.success(`แก้รายการแถว ${t.row} แล้ว`); onClose(); onDone();
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
@@ -281,14 +290,14 @@ function Accounts({ accounts }: { accounts: MasterAccount[] }) {
   );
 }
 
-function CarryButton({ onDone }: { onDone: () => void }) {
+function CarryButton({ tab, onDone }: { tab: string; onDone: () => void }) {
   const run = useServerFn(carryForward);
   const [busy, setBusy] = useState(false);
   const go = async () => {
-    if (!confirm("ดึงยอดสุทธิของวันก่อนหน้ามาใส่ยอดยก (คอลัมน์ W) ของแท็บวันนี้? ค่าเดิมในยอดยกจะถูกแทนที่")) return;
+    if (!confirm(`ดึงยอดสุทธิของวันก่อนหน้ามาใส่ยอดยก (คอลัมน์ W) ของแท็บ ${tab}? ค่าเดิมในยอดยกจะถูกแทนที่`)) return;
     setBusy(true);
     try {
-      const r = await run();
+      const r = await run({ data: { tab } });
       toast.success(`ดึงยอดจาก ${r.from} → ${r.to} สำเร็จ ${r.matched} บัญชี${r.missing.length ? ` · ไม่พบยอด ${r.missing.length} บัญชี` : ""}`);
       onDone();
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
@@ -318,8 +327,7 @@ function NextDayButton() {
   );
 }
 
-function DaySummary() {
-  const [tab, setTab] = useState("");
+function DaySummary({ tab, setTab }: { tab: string; setTab: (t: string) => void }) {
   const { data } = useSuspenseQuery(queryOptions({ queryKey: ["daySummary", tab], queryFn: () => getDaySummary({ data: { tab } }), staleTime: 60_000, retry: false }));
   const tot = data.accounts.reduce((t, a) => ({ in: t.in + a.received, out: t.out + a.moved, cash: t.cash + a.withdrawn, fee: t.fee + a.fee, dep: t.dep + a.deposit, wd: t.wd + a.withdraw }), { in: 0, out: 0, cash: 0, fee: 0, dep: 0, wd: 0 });
   return (
