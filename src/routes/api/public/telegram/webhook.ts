@@ -68,7 +68,7 @@ async function handle(msg: any) {
       slipBank: s.from_bank || undefined,
       author,
     });
-    return reply(chat, `✅ บันทึกแล้ว แท็บ ${saved.tab} แถว ${saved.row}\n\n${info}`, msg.message_id);
+    return reply(chat, saved.status === "รอตรวจ" ? `⚠️ บันทึกเป็น "รอตรวจ" แท็บ ${saved.tab} แถว ${saved.row} — ไม่พบใน dropdown: ${saved.missing.join(", ")}\n\n${info}` : `✅ บันทึกแล้ว แท็บ ${saved.tab} แถว ${saved.row}\n\n${info}`, msg.message_id);
   }
 
   const text = (msg.text ?? "").trim();
