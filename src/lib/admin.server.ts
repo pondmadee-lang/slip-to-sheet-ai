@@ -148,10 +148,14 @@ export async function updateTx(i: { row: number; kind: "transfer" | "withdraw"; 
   return { tab, row: i.row };
 }
 
+/** Delete a transaction and shift the rows below up (A–I and K–L only; J is the row-2 ARRAYFORMULA spill and follows automatically). */
 export async function deleteTx(row: number) {
   const tab = tabNameFor();
   if (row < 2) throw new Error("แถวไม่ถูกต้อง");
-  await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [a1(tab, `A${row}:I${row}`), a1(tab, `K${row}:L${row}`)] }) });
+  const sheet = (await s.listTabs()).find((t) => t.title === tab);
+  if (!sheet) throw new Error(`ไม่พบแท็บ ${tab}`);
+  const range = (c0: number, c1: number) => ({ deleteRange: { range: { sheetId: sheet.sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: c0, endColumnIndex: c1 }, shiftDimension: "ROWS" } });
+  await s.sheetsFetch(`:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: [range(0, 9), range(10, 12)] }) });
   return { tab, row };
 }
 
