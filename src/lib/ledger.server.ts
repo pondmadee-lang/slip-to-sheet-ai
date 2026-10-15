@@ -90,7 +90,12 @@ export async function save(input: z.infer<typeof SaveInput>) {
     throw new Error("สลิปซ้ำ: เลขอ้างอิงนี้ถูกบันทึกแล้ว");
   const s = st.sheets;
   const created = await s.ensureTab(st.today);
-  const [rows = []] = await s.batchGet([s.rng(st.today, "A1:L800")]);
+  const [rows = [], uList = []] = await s.batchGet([s.rng(st.today, "A1:L800"), s.rng(st.today, "U2:U534")]);
+  // Columns D/H have strict dropdowns sourced from U2:U534; a name outside that list is rejected by the sheet.
+  const allowed = new Set(uList.map((r) => (r[0] ?? "").trim()).filter(Boolean));
+  for (const n of [input.from, input.kind === "withdraw" ? undefined : input.to]) {
+    if (n && !allowed.has(n.trim())) throw new Error(`บัญชี "${n}" ไม่อยู่ในรายการ dropdown ของแท็บ ${st.today} (คอลัมน์ U) — เพิ่มบัญชีในหน้า "บัญชี" ก่อน`);
+  }
   let last = 1;
   rows.forEach((r, i) => {
     if ([0, 1, 3, 6, 7, 9].some((c) => (r[c] ?? "").toString().trim())) last = i + 1;
