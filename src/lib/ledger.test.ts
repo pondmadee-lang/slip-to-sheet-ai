@@ -94,3 +94,16 @@ describe("5-digit slip mapping + quick commands", () => {
     expect(parseCommand("N ปอน 0992 ซื้อผัดไท 200")).toEqual({ kind: "pending", author: "ปอน", code: "0992", detail: "ซื้อผัดไท", amount: 200, time: undefined });
   });
 });
+
+describe("bank filter splits colliding KBANK-slip keys", () => {
+  const banks = [acc(2, "จักร์พันธ์ KBANK 1234575770"), acc(3, "จิตชยา BBL 9876575779"), acc(4, "จันทร์ทิรา KTB 1111178646"), acc(5, "วาสนา KTB 2222278642")];
+  it("7577 to BBL picks จิตชยา", () => {
+    expect(matchAccount(banks, { number: "xxx-x-x7577-x", bank: "กรุงเทพ", issuer: "KBANK" })?.row).toBe(3);
+  });
+  it("7577 to KBANK picks จักร์พันธ์", () => {
+    expect(matchAccount(banks, { number: "xxx-x-x7577-x", bank: "KBANK", issuer: "KBANK" })?.row).toBe(2);
+  });
+  it("7864 both KTB stays unresolved (รอตรวจ)", () => {
+    expect(matchAccount(banks, { number: "xxx-x-x7864-x", bank: "KTB", issuer: "KBANK" })).toBeNull();
+  });
+});
