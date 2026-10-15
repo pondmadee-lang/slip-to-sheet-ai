@@ -217,7 +217,7 @@ export async function daySummary(tab: string) {
   const { toNum } = await import("./ledger");
   const [rows = [], blk = []] = await s.batchGet([s.rng(pick, "A2:L800"), s.rng(pick, `U2:AE${LAST}`)]);
   const txs = rows.map((r) => ({ day: pick, from: r[3] ?? "", fromType: r[4] ?? "", out: r[6] ?? "", to: r[7] ?? "", toType: r[8] ?? "", in: r[9] ?? "", fee: r[10] ?? "", status: r[11] ?? "" }));
-  const dw = new Map(blk.filter((r) => (r[0] ?? "").trim()).map((r) => [r[0].trim(), { deposit: Math.abs(toNum(r[9] ?? "")), withdraw: Math.abs(toNum(r[10] ?? "")) }]));
+  const dw = new Map(blk.filter((r) => (r[0] ?? "").trim()).map((r) => [(r[0] ?? "").trim(), { deposit: Math.abs(toNum(r[9] ?? "")), withdraw: Math.abs(toNum(r[10] ?? "")) }]));
   const base = summarizeMonth(txs).accounts.map((a) => ({ ...a, deposit: 0, withdraw: 0, ...dw.get(a.name) }));
   for (const [name, v] of dw) if ((v.deposit || v.withdraw) && !base.some((a) => a.name === name)) base.push({ name, received: 0, moved: 0, withdrawn: 0, fee: 0, net: 0, count: 0, ...v });
   return { tab: pick, tabs, accounts: base };
