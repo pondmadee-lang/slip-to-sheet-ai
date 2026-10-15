@@ -44,3 +44,10 @@ export const deleteTx = createServerFn({ method: "POST" }).middleware([requireUn
   .handler(async ({ data }) => (await A()).deleteTx(data.row));
 
 export const carryForward = createServerFn({ method: "POST" }).middleware([requireUnlocked]).handler(async () => (await A()).carryForward());
+
+export const writeDepWd = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => z.object({
+    kind: z.enum(["deposit", "withdraw"]),
+    totals: z.array(z.object({ name: z.string().min(1).max(200), amount: z.number().min(0).max(1_000_000_000) })).max(600),
+  }).parse(d))
+  .handler(async ({ data }) => (await A()).writeDepWd(data.kind, data.totals));

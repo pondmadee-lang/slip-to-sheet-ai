@@ -8,6 +8,7 @@ const items = [
   { to: "/accounts", label: "บัญชี" },
   { to: "/monthly", label: "สรุปรายเดือน" },
   { to: "/formulas", label: "ตรวจสูตร" },
+  { to: "/import", label: "ดึงฝาก/ถอน" },
   { to: "/mapping", label: "Slip Mapping" },
 ] as const;
 
