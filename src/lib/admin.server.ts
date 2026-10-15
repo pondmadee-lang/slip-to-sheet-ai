@@ -172,7 +172,7 @@ export async function carryForward() {
   const { previousDailyTab } = await import("./ledger");
   const tabs = (await s.listTabs()).map((t) => t.title);
   const today = tabNameFor();
-  if (!tabs.includes(today)) throw new Error(`ยังไม่มีแท็บวันนี้ (${today})`);
+  if (!tabs.includes(today)) throw new Error(`ยังไม่มีแท็บ ${today}`);
   const prev = previousDailyTab(tabs, today);
   if (!prev) throw new Error("ไม่พบแท็บวันก่อนหน้า");
   const [p = [], t = []] = await s.batchGet([s.rng(prev, `U2:AF${LAST}`), s.rng(today, `U2:U${LAST}`)]);
@@ -193,10 +193,10 @@ export async function carryForward() {
 }
 
 /** Write per-account totals into today's AD (deposits, +) or AE (withdrawals, −); replaces the whole column. */
-export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: string; amount: number }[]) {
-  const today = tabNameFor();
+export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: string; amount: number }[], tab?: string) {
+  const today = tab && isDateTab(tab) ? tab : tabNameFor();
   const tabs = (await s.listTabs()).map((t) => t.title);
-  if (!tabs.includes(today)) throw new Error(`ยังไม่มีแท็บวันนี้ (${today})`);
+  if (!tabs.includes(today)) throw new Error(`ยังไม่มีแท็บ ${today}`);
   const col = kind === "deposit" ? "AD" : "AE";
   const sign = kind === "deposit" ? 1 : -1;
   const by = new Map(totals.map((t) => [t.name, t.amount]));
