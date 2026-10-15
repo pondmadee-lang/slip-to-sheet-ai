@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Check, ChevronLeft, ChevronRight, Loader2, Pencil, RefreshCw, Terminal, Trash2, AlertTriangle, Download } from "lucide-react";
-import { addNextDay, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
+import { addNextDay, clearDepWd, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
 import { checkToday } from "@/lib/checks";
 import { Nav } from "@/components/Nav";
 import { bankClass } from "@/lib/bankStyle";
@@ -327,6 +327,29 @@ function NextDayButton() {
   );
 }
 
+function ClearDepWd({ tab }: { tab: string }) {
+  const run = useServerFn(clearDepWd);
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const go = async (kind: "deposit" | "withdraw" | "both") => {
+    if (!kind || !tab) return;
+    const label = kind === "deposit" ? "ยอดฝาก" : kind === "withdraw" ? "ยอดถอน" : "ยอดฝากและถอน";
+    if (!confirm(`ลบ${label}ของทุกบัญชีในแท็บ ${tab}?`)) return;
+    setBusy(true);
+    try { await run({ data: { kind, tab } }); alert(`ลบ${label}ของ ${tab} แล้ว`); qc.invalidateQueries({ queryKey: ["daySummary"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); }
+    catch (e) { alert(e instanceof Error ? e.message : String(e)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <select value="" disabled={busy} onChange={(e) => go(e.target.value as "deposit")} className="h-9 rounded-lg border border-destructive/50 bg-background px-2 text-sm text-destructive">
+      <option value="">{busy ? "กำลังลบ…" : "ลบฝาก/ถอน"}</option>
+      <option value="deposit">ลบยอดฝาก</option>
+      <option value="withdraw">ลบยอดถอน</option>
+      <option value="both">ลบทั้งคู่</option>
+    </select>
+  );
+}
+
 function DaySummary({ tab, setTab }: { tab: string; setTab: (t: string) => void }) {
   const { data } = useSuspenseQuery(queryOptions({ queryKey: ["daySummary", tab], queryFn: () => getDaySummary({ data: { tab } }), staleTime: 60_000, retry: false }));
   const tot = data.accounts.reduce((t, a) => ({ in: t.in + a.received, out: t.out + a.moved, cash: t.cash + a.withdrawn, fee: t.fee + a.fee, dep: t.dep + a.deposit, wd: t.wd + a.withdraw }), { in: 0, out: 0, cash: 0, fee: 0, dep: 0, wd: 0 });
@@ -335,6 +358,7 @@ function DaySummary({ tab, setTab }: { tab: string; setTab: (t: string) => void 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-lg font-semibold">สรุปรายบัญชีของแท็บ</h2>
         <div className="flex items-center gap-2">
+        <ClearDepWd tab={data.tab} />
         <button onClick={() => exportDay(data)} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-background px-3 text-sm hover:bg-accent"><Download size={14} />Excel</button>
         <select value={data.tab} onChange={(e) => setTab(e.target.value)} className="h-9 rounded-lg border border-input bg-background px-3 text-sm">
           {data.tabs.map((t) => <option key={t} value={t}>{t}</option>)}
