@@ -90,7 +90,11 @@ export async function save(input: z.infer<typeof SaveInput>) {
     throw new Error("สลิปซ้ำ: เลขอ้างอิงนี้ถูกบันทึกแล้ว");
   const s = st.sheets;
   const created = await s.ensureTab(st.today);
-  const [rows = []] = await s.batchGet([s.rng(st.today, "A1:L800")]);
+  const [rows = [], uList = []] = await s.batchGet([s.rng(st.today, "A1:L800"), s.rng(st.today, "U2:U534")]);
+  // Columns D/H have strict dropdowns sourced from U2:U534; a name outside that list is rejected by the sheet.
+  const allowed = new Set(uList.map((r) => (r[0] ?? "").trim()).filter(Boolean));
+  const ok = (n?: string) => !n || allowed.has(n.trim());
+  const bad = [input.from, input.kind === "withdraw" ? undefined : input.to].filter((n) => n && !ok(n)) as string[];
   let last = 1;
   rows.forEach((r, i) => {
     if ([0, 1, 3, 6, 7, 9].some((c) => (r[c] ?? "").toString().trim())) last = i + 1;
@@ -99,13 +103,18 @@ export async function save(input: z.infer<typeof SaveInput>) {
   const time = input.time ?? bangkokTime();
   const fee = input.fee ? -Math.abs(input.fee) : "-";
   const bankTag = input.slipBank ? `[${normalizeBank(input.slipBank)}] ` : "";
-  const note = input.reference ? `${bankTag}REF:${input.reference}` : bankTag.trim();
+  const baseNote = input.reference ? `${bankTag}REF:${input.reference}` : bankTag.trim();
+  // Unknown accounts would be rejected by the strict dropdown: leave the cell blank, keep the name in C, mark รอตรวจ.
+  const note = bad.length ? `${baseNote} ไม่พบ: ${bad.join(", ")}`.trim() : baseNote;
+  const status = bad.length ? "รอตรวจ" : "สำเร็จ";
+  const from = ok(input.from) ? input.from : "";
+  const to = ok(input.to) ? input.to ?? "" : "";
   const values =
     input.kind === "withdraw"
-      ? [input.author, time, note, input.from, "กดเงิน", "", -input.amount, "", "", "", fee, "สำเร็จ"]
-      : [input.author, time, note, input.from, "ย้ายเงิน", "", -input.amount, input.to ?? "", "รับเงิน", input.amount, fee, "สำเร็จ"];
+      ? [input.author, time, note, from, "กดเงิน", "", -input.amount, "", "", "", fee, status]
+      : [input.author, time, note, from, "ย้ายเงิน", "", -input.amount, to, "รับเงิน", input.amount, fee, status];
   await s.writeRow(st.today, row, values);
-  return { tab: st.today, row, created };
+  return { tab: st.today, row, created, status, missing: bad };
 }
 
 
