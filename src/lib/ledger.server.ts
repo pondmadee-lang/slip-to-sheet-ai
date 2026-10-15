@@ -133,19 +133,32 @@ export async function scanImage(image: string) {
   return { slip, fromName: from?.name ?? null, toName: to?.name ?? null, duplicate };
 }
 
+/** Resolve a 4-digit command code. Several matches → a placeholder name (not in the dropdown) so save() logs it as รอตรวจ for manual pick. */
+function pick(accounts: MasterAccount[], code: string): string | null {
+  const hit = resolveCode(accounts, code);
+  if (hit) return hit.name;
+  const many = accounts.filter((a) => a.number.endsWith(code));
+  return many.length > 1 ? `ซ้ำ ${code}: ${many.map((a) => a.name).join(" / ")}` : null;
+}
+const isDup = (n: string) => n.startsWith("ซ้ำ ");
+
 export async function executeCommand(command: string, author: string) {
   const cmd = parseCommand(command);
   if (cmd.kind === "error") throw new Error(cmd.message);
   const st = await loadState();
   if (cmd.kind === "withdraw" || cmd.kind === "withdrawCode") {
-    const acc = cmd.kind === "withdraw" ? st.accounts.find((a) => a.row === cmd.row) : resolveCode(st.accounts, cmd.code);
-    if (!acc) throw new Error(cmd.kind === "withdraw" ? `ไม่พบบัญชีที่แถว U${cmd.row}` : `ไม่พบบัญชี 4 ตัวท้าย ${cmd.code} (หรือซ้ำกันหลายบัญชี)`);
+    const accName = cmd.kind === "withdraw" ? st.accounts.find((a) => a.row === cmd.row)?.name : pick(st.accounts, cmd.code);
+    if (!accName) throw new Error(cmd.kind === "withdraw" ? `ไม่พบบัญชีที่แถว U${cmd.row}` : `ไม่พบบัญชี 4 ตัวท้าย ${cmd.code}`);
+    const acc = { name: accName };
     const r = await save({ kind: "withdraw", from: acc.name, amount: cmd.amount, fee: cmd.fee, time: cmd.time, author });
     return { ...r, summary: `กดเงิน ${cmd.amount.toLocaleString()} ฿ จาก ${acc.name}${cmd.fee ? ` ค่าธรรมเนียม ${cmd.fee.toLocaleString()} ฿` : ""}` };
   }
   if (cmd.kind === "pending") {
-    const acc = resolveCode(st.accounts, cmd.code);
-    if (!acc) throw new Error(`ไม่พบบัญชี 4 ตัวท้าย ${cmd.code} (หรือซ้ำกันหลายบัญชี)`);
+    const name = pick(st.accounts, cmd.code);
+    if (!name) throw new Error(`ไม่พบบัญชี 4 ตัวท้าย ${cmd.code}`);
+    const dup = isDup(name);
+    const acc = { name: dup ? "" : name };
+    const detail = dup ? `${cmd.detail} (รอตรวจ ${name})` : cmd.detail;
     const s = st.sheets;
     await s.ensureTab(st.today);
     const [rows = []] = await s.batchGet([s.rng(st.today, "N2:S534")]);
@@ -157,15 +170,16 @@ export async function executeCommand(command: string, author: string) {
       method: "POST",
       body: JSON.stringify({
         valueInputOption: "USER_ENTERED",
-        data: [{ range: `${t}!N${row}:S${row}`, values: [[cmd.author, cmd.time ?? bangkokTime(), acc.name, "อื่นๆ", cmd.detail, -cmd.amount]] }],
+        data: [{ range: `${t}!N${row}:S${row}`, values: [[cmd.author, cmd.time ?? bangkokTime(), acc.name, "อื่นๆ", detail, -cmd.amount]] }],
       }),
     });
-    return { tab: st.today, row, created: false, status: "สำเร็จ", missing: [] as string[], summary: `ค่าคงค้าง ${cmd.amount.toLocaleString()} ฿ ${cmd.detail} — ${acc.name} (โดย ${cmd.author}) ช่อง N–S` };
+    return { tab: st.today, row, created: false, status: dup ? "รอตรวจ" : "สำเร็จ", missing: [] as string[], summary: `ค่าคงค้าง ${cmd.amount.toLocaleString()} ฿ ${detail} — ${acc.name || "รอเลือกบัญชี"} (โดย ${cmd.author}) ช่อง N–S` };
   }
-  const from = resolveCode(st.accounts, cmd.fromCode);
-  const to = resolveCode(st.accounts, cmd.toCode);
-  if (!from) throw new Error(`ไม่พบบัญชีรหัส ${cmd.fromCode}`);
-  if (!to) throw new Error(`ไม่พบบัญชีรหัส ${cmd.toCode}`);
+  const fromName = pick(st.accounts, cmd.fromCode);
+  const toName = pick(st.accounts, cmd.toCode);
+  if (!fromName) throw new Error(`ไม่พบบัญชีรหัส ${cmd.fromCode}`);
+  if (!toName) throw new Error(`ไม่พบบัญชีรหัส ${cmd.toCode}`);
+  const from = { name: fromName }, to = { name: toName };
   const r = await save({ kind: "transfer", from: from.name, to: to.name, amount: cmd.amount, time: cmd.time, author });
   return { ...r, summary: `ย้ายเงิน ${cmd.amount.toLocaleString()} ฿ ${from.name} → ${to.name}` };
 }
