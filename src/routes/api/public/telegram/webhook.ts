@@ -50,10 +50,9 @@ async function handle(msg: any) {
   const photoId = msg.photo?.length ? msg.photo[msg.photo.length - 1].file_id : msg.document?.mime_type?.startsWith("image/") ? msg.document.file_id : null;
   if (photoId) {
     await tg("sendChatAction", { chat_id: chat, action: "typing" });
-    const image = await downloadAsDataUrl(photoId);
     const mid = String(msg.message_id);
     let r: Awaited<ReturnType<typeof L.scanImage>>;
-    try { r = await L.scanImage(image); }
+    try { r = await L.scanImage(await downloadAsDataUrl(photoId)); }
     catch (e: any) { await L.logSlip({ msgId: mid, result: "อ่านไม่สำเร็จ", ref: "", amount: "", row: "", note: String(e?.message ?? e) }); throw e; }
     const s = r.slip;
     const log = (result: string, row = "", note = "") => L.logSlip({ msgId: mid, result, ref: s.reference?.trim() ?? "", amount: String(s.amount ?? ""), row, note });
