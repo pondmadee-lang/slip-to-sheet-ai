@@ -325,9 +325,12 @@ function DaySummary() {
     <section className="mb-6 rounded-xl border border-border bg-card p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-lg font-semibold">สรุปรายบัญชีของแท็บ</h2>
+        <div className="flex items-center gap-2">
+        <button onClick={() => exportDay(data)} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-background px-3 text-sm hover:bg-accent"><Download size={14} />Excel</button>
         <select value={data.tab} onChange={(e) => setTab(e.target.value)} className="h-9 rounded-lg border border-input bg-background px-3 text-sm">
           {data.tabs.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
+        </div>
       </div>
       <div className="max-h-96 overflow-auto">
         <table className="w-full min-w-[720px] text-sm">
@@ -361,4 +364,16 @@ function DaySummary() {
       </div>
     </section>
   );
+}
+
+async function exportDay(d: Awaited<ReturnType<typeof getDaySummary>>) {
+  const X = await import("xlsx");
+  const head = ["บัญชี", "เงินเข้า", "ย้ายออก", "กดเงิน", "ค่าธรรมเนียม", "ฝาก", "ถอน"];
+  const rows = d.accounts.map((a) => [a.name, a.received, a.moved, a.withdrawn, a.fee, a.deposit, a.withdraw]);
+  const sum = (i: number) => rows.reduce((t, r) => t + Number(r[i]), 0);
+  const ws = X.utils.aoa_to_sheet([head, ...rows, ["รวม", sum(1), sum(2), sum(3), sum(4), sum(5), sum(6)]]);
+  ws["!cols"] = [{ wch: 36 }, ...Array(6).fill({ wch: 14 })];
+  const wb = X.utils.book_new();
+  X.utils.book_append_sheet(wb, ws, "สรุปรายบัญชี");
+  X.writeFile(wb, `สรุป-${d.tab.replace(/\//g, "-")}.xlsx`);
 }
