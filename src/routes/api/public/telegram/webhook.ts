@@ -76,6 +76,8 @@ async function handle(msg: any) {
   if (text.startsWith("/start") || text.startsWith("/help"))
     return reply(chat, "ส่งรูปสลิปมาได้เลย ระบบจะอ่านและบันทึกลงตารางเทพให้อัตโนมัติ\n\nคำสั่งด่วน (ใช้ 4 ตัวท้ายเลขบัญชี):\n<code>W 3955 1000 20 12.00</code> กดเงิน (ค่าธรรมเนียม/เวลา ไม่ใส่ก็ได้)\n<code>-3955 0992 1000 12.00</code> ย้ายเงิน ไม่ลงสลิป\n<code>N ปอน 0992 ซื้อผัดไท 200</code> ค่าคงค้าง ลงช่อง N–S");
   const r = await L.executeCommand(text, author);
+  if (r.status === "รอตรวจ")
+    return reply(chat, `⚠️ บันทึกเป็น "รอตรวจ" แท็บ ${r.tab} แถว ${r.row} — 4 ตัวท้ายซ้ำหลายบัญชี กรุณาเลือกบัญชีในชีต\n${esc(r.summary)}`, msg.message_id);
   return reply(chat, `✅ ${esc(r.summary)}\nแท็บ ${r.tab} แถว ${r.row}`, msg.message_id);
 }
 
