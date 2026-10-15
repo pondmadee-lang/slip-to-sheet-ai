@@ -49,7 +49,7 @@ function Page() {
   const { data } = useSuspenseQuery(dashQuery(view));
   const qc = useQueryClient();
   const [operator, setOperator] = useOperator();
-  const refresh = () => qc.invalidateQueries({ queryKey: ["dashboard"] });
+  const refresh = () => (qc.invalidateQueries({ queryKey: ["dashboard"] }), qc.invalidateQueries({ queryKey: ["daySummary"] }));
 
   const totals = useMemo(() => {
     const t = { net: 0, in: 0, out: 0 };
@@ -178,7 +178,7 @@ function Transactions({ tab, items, accounts, onDone }: { tab: string; items: Le
     try { await del({ data: { row: t.row, tab } }); toast.success(`ลบรายการแถว ${t.row} แล้ว`); onDone(); } catch (e: any) { toast.error(e.message); }
   };
   return (
-    <Panel title="รายการวันนี้" icon={<Check size={18} />} right={<span className="text-xs text-muted-foreground">{items.length} รายการ</span>}>
+    <Panel title={`รายการ ${tab}`} icon={<Check size={18} />} right={<span className="text-xs text-muted-foreground">{items.length} รายการ</span>}>
       <datalist id="acc">{accounts.map((a) => <option key={a.row} value={a.name} />)}</datalist>
       {items.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">ยังไม่มีรายการวันนี้</p> : (
         <ul className="max-h-[560px] space-y-2 overflow-y-auto pr-1">
@@ -294,7 +294,7 @@ function CarryButton({ tab, onDone }: { tab: string; onDone: () => void }) {
   const run = useServerFn(carryForward);
   const [busy, setBusy] = useState(false);
   const go = async () => {
-    if (!confirm("ดึงยอดสุทธิของวันก่อนหน้ามาใส่ยอดยก (คอลัมน์ W) ของแท็บ ${tab}? ค่าเดิมในยอดยกจะถูกแทนที่")) return;
+    if (!confirm(`ดึงยอดสุทธิของวันก่อนหน้ามาใส่ยอดยก (คอลัมน์ W) ของแท็บ ${tab}? ค่าเดิมในยอดยกจะถูกแทนที่`)) return;
     setBusy(true);
     try {
       const r = await run({ data: { tab } });
