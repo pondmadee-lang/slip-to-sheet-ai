@@ -111,7 +111,6 @@ function AccountForm({ account, onClose, onDone }: { account: MasterAccount | nu
         <input required value={person} onChange={(e) => setPerson(e.target.value)} placeholder="ชื่อ" className={inp} />
         <select value={bank} onChange={(e) => setBank(e.target.value as (typeof BANKS)[number])} className={inp}>{BANKS.map((b) => <option key={b}>{b}</option>)}</select>
         <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="เลขบัญชี" inputMode="numeric" className={`${inp} font-mono`} />
-        {!account && <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="รหัส 4 ตัว (ไม่บังคับ)" className={`${inp} font-mono`} />}
       </div>
       <div className="mt-3 flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">จะบันทึกเป็น: <span className="font-mono text-foreground">{preview || "—"}</span></p>
