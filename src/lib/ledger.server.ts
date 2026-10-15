@@ -183,3 +183,48 @@ export async function executeCommand(command: string, author: string) {
   const r = await save({ kind: "transfer", from: from.name, to: to.name, amount: cmd.amount, time: cmd.time, author });
   return { ...r, summary: `ย้ายเงิน ${cmd.amount.toLocaleString()} ฿ ${from.name} → ${to.name}` };
 }
+
+// ---- Slip log: every photo the bot receives is appended to "Slip Log" so missed slips can be found later. ----
+const LOG = "Slip Log";
+export type SlipLogEntry = { tab: string; time: string; msgId: string; result: string; ref: string; amount: string; row: string; note: string };
+
+export async function logSlip(e: Omit<SlipLogEntry, "tab" | "time">) {
+  try {
+    const s = sheets;
+    const tabs = await s.listTabs();
+    if (!tabs.some((t) => t.title === LOG)) {
+      await s.sheetsFetch(`:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: [{ addSheet: { properties: { title: LOG } } }] }) });
+      await s.sheetsFetch(`/values/${s.rng(LOG, "A1:H1")}:append?valueInputOption=RAW`, { method: "POST", body: JSON.stringify({ values: [["แท็บ", "เวลารับ", "ข้อความ", "ผล", "เลขอ้างอิง", "ยอด", "แถว", "หมายเหตุ"]] }) });
+    }
+    const values = [[tabNameFor(), bangkokTime(), e.msgId, e.result, e.ref, e.amount, e.row, e.note.slice(0, 300)]];
+    await s.sheetsFetch(`/values/${s.rng(LOG, "A:H")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: "POST", body: JSON.stringify({ values }) });
+  } catch (err) { console.error("slip log failed", err); }
+}
+
+/** Slips the bot received for a tab that are not (or no longer) in the sheet. */
+export async function findMissing(tab?: string) {
+  const day = tab && isDateTab(tab) ? tab : tabNameFor();
+  const s = sheets;
+  const titles = (await s.listTabs()).map((t) => t.title);
+  if (!titles.includes(LOG)) return { tab: day, received: 0, ok: 0, missing: [] as (SlipLogEntry & { reason: string })[] };
+  const [log = [], notes = []] = await s.batchGet([s.rng(LOG, "A2:H5000"), ...(titles.includes(day) ? [s.rng(day, "C2:C800")] : [])]);
+  const refs = new Set<string>();
+  for (const r of notes) { const m = String(r[0] ?? "").match(/REF:(\S+)/); if (m?.[1]) refs.add(m[1]); }
+  // Latest log line per message wins (Telegram may retry).
+  const byMsg = new Map<string, SlipLogEntry>();
+  for (const r of log) {
+    if (r[0] !== day) continue;
+    const e = { tab: r[0] ?? "", time: r[1] ?? "", msgId: r[2] ?? "", result: r[3] ?? "", ref: r[4] ?? "", amount: r[5] ?? "", row: r[6] ?? "", note: r[7] ?? "" };
+    byMsg.set(e.msgId || `${e.time}-${byMsg.size}`, e);
+  }
+  const missing: (SlipLogEntry & { reason: string })[] = [];
+  let ok = 0;
+  for (const e of byMsg.values()) {
+    if (e.result === "ไม่ใช่สลิป" || e.result === "ซ้ำ") continue;
+    if (e.result === "บันทึก" || e.result === "รอตรวจ") {
+      if (e.ref && !refs.has(e.ref)) missing.push({ ...e, reason: "บันทึกแล้วแต่ไม่พบในชีต (อาจถูกลบ)" });
+      else ok++;
+    } else missing.push({ ...e, reason: e.result });
+  }
+  return { tab: day, received: byMsg.size, ok, missing };
+}
