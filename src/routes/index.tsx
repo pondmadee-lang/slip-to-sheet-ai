@@ -353,12 +353,14 @@ function ClearDepWd({ tab }: { tab: string }) {
 
 function DaySummary({ tab, setTab }: { tab: string; setTab: (t: string) => void }) {
   const { data } = useSuspenseQuery(queryOptions({ queryKey: ["daySummary", tab], queryFn: () => getDaySummary({ data: { tab } }), staleTime: 60_000, retry: false }));
-  const tot = data.accounts.reduce((t, a) => ({ in: t.in + a.received, out: t.out + a.moved, cash: t.cash + a.withdrawn, fee: t.fee + a.fee, dep: t.dep + a.deposit, wd: t.wd + a.withdraw }), { in: 0, out: 0, cash: 0, fee: 0, dep: 0, wd: 0 });
+  const cols = DAY_COLS;
+  const tot = cols.map((c) => data.accounts.reduce((t, a) => t + Number(a[c.k] ?? 0), 0));
+  const stick = "sticky left-0 z-10 bg-card";
   return (
     <section className="mb-6 rounded-xl border border-border bg-card p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-lg font-semibold">สรุปรายบัญชีของแท็บ</h2>
-        <div className="flex items-center gap-2">
+        <h2 className="font-display text-lg font-semibold">สรุปรายบัญชีของแท็บ <span className="text-xs font-normal text-muted-foreground">เลื่อนซ้าย-ขวาเพื่อดูทุกคอลัมน์</span></h2>
+        <div className="flex flex-wrap items-center gap-2">
         <ClearDepWd tab={data.tab} />
         <button onClick={() => exportDay(data)} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-background px-3 text-sm hover:bg-accent"><Download size={14} />Excel</button>
         <select value={data.tab} onChange={(e) => setTab(e.target.value)} className="h-9 rounded-lg border border-input bg-background px-3 text-sm">
@@ -366,31 +368,21 @@ function DaySummary({ tab, setTab }: { tab: string; setTab: (t: string) => void 
         </select>
         </div>
       </div>
-      <div className="max-h-96 overflow-auto">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground">
-            <tr><th className="py-2">บัญชี</th><th className="text-right">เงินเข้า</th><th className="text-right">ย้ายออก</th><th className="text-right">กดเงิน</th><th className="text-right">ค่าธรรมเนียม</th><th className="text-right">ฝาก</th><th className="text-right">ถอน</th></tr>
+      <div className="max-h-[32rem] overflow-auto rounded-lg border border-border">
+        <table className="w-full min-w-[1100px] text-sm">
+          <thead className="sticky top-0 z-20 bg-card text-left text-xs text-muted-foreground">
+            <tr><th className={`${stick} z-30 min-w-[260px] px-3 py-2`}>บัญชี</th>{cols.map((c) => <th key={c.k} className="whitespace-nowrap px-3 text-right">{c.l}</th>)}</tr>
           </thead>
           <tbody>
             {data.accounts.map((a) => (
               <tr key={a.name} className="border-t border-border">
-                <td className="py-2"><span className={`${bankClass(a.name.split(" ")[1] ?? "")} bank-chip mr-2 inline-block w-14 rounded px-1.5 py-px text-center text-[10px] font-semibold`}>{a.name.split(" ")[1] ?? "-"}</span>{a.name}</td>
-                <td className="text-right font-mono text-primary">{fmtBaht(a.received)}</td>
-                <td className="text-right font-mono">{fmtBaht(a.moved)}</td>
-                <td className="text-right font-mono">{fmtBaht(a.withdrawn)}</td>
-                <td className="text-right font-mono text-destructive">{fmtBaht(a.fee)}</td>
-                <td className="text-right font-mono text-primary">{fmtBaht(a.deposit)}</td>
-                <td className="text-right font-mono">{fmtBaht(a.withdraw)}</td>
+                <td className={`${stick} whitespace-nowrap px-3 py-2`}><span className={`${bankClass(a.name.split(" ")[1] ?? "")} bank-chip mr-2 inline-block w-14 rounded px-1.5 py-px text-center text-[10px] font-semibold`}>{a.name.split(" ")[1] ?? "-"}</span>{a.name}</td>
+                {cols.map((c) => { const v = Number(a[c.k] ?? 0); return <td key={c.k} className={`whitespace-nowrap px-3 text-right font-mono ${c.k === "balance" ? (v < 0 ? "font-semibold text-destructive" : "font-semibold") : c.k === "fee" ? "text-destructive" : ""}`}>{fmtBaht(v)}</td>; })}
               </tr>
             ))}
             <tr className="border-t-2 border-border font-semibold">
-              <td className="py-2">รวม</td>
-              <td className="text-right font-mono">{fmtBaht(tot.in)}</td>
-              <td className="text-right font-mono">{fmtBaht(tot.out)}</td>
-              <td className="text-right font-mono">{fmtBaht(tot.cash)}</td>
-              <td className="text-right font-mono">{fmtBaht(tot.fee)}</td>
-              <td className="text-right font-mono">{fmtBaht(tot.dep)}</td>
-              <td className="text-right font-mono">{fmtBaht(tot.wd)}</td>
+              <td className={`${stick} px-3 py-2`}>รวม</td>
+              {tot.map((v, i) => <td key={i} className="whitespace-nowrap px-3 text-right font-mono">{fmtBaht(v)}</td>)}
             </tr>
           </tbody>
         </table>
@@ -400,13 +392,18 @@ function DaySummary({ tab, setTab }: { tab: string; setTab: (t: string) => void 
   );
 }
 
+const DAY_COLS = [
+  { k: "carry", l: "ยอดยก" }, { k: "received", l: "เงินเข้า" }, { k: "moved", l: "ย้ายออก" }, { k: "withdrawn", l: "กดเงิน" },
+  { k: "fee", l: "ค่าธรรมเนียม" }, { k: "deposit", l: "ฝาก" }, { k: "withdraw", l: "ถอน" }, { k: "balance", l: "ยอดสุทธิ" },
+] as const;
+
 async function exportDay(d: Awaited<ReturnType<typeof getDaySummary>>) {
   const X = await import("xlsx");
-  const head = ["บัญชี", "เงินเข้า", "ย้ายออก", "กดเงิน", "ค่าธรรมเนียม", "ฝาก", "ถอน"];
-  const rows = d.accounts.map((a) => [a.name, a.received, a.moved, a.withdrawn, a.fee, a.deposit, a.withdraw]);
+  const head = ["บัญชี", ...DAY_COLS.map((c) => c.l)];
+  const rows = d.accounts.map((a) => [a.name, ...DAY_COLS.map((c) => Number(a[c.k] ?? 0))]);
   const sum = (i: number) => rows.reduce((t, r) => t + Number(r[i]), 0);
-  const ws = X.utils.aoa_to_sheet([head, ...rows, ["รวม", sum(1), sum(2), sum(3), sum(4), sum(5), sum(6)]]);
-  ws["!cols"] = [{ wch: 36 }, ...Array(6).fill({ wch: 14 })];
+  const ws = X.utils.aoa_to_sheet([head, ...rows, ["รวม", ...DAY_COLS.map((_, i) => sum(i + 1))]]);
+  ws["!cols"] = [{ wch: 36 }, ...Array(DAY_COLS.length).fill({ wch: 14 })];
   const wb = X.utils.book_new();
   X.utils.book_append_sheet(wb, ws, "สรุปรายบัญชี");
   X.writeFile(wb, `สรุป-${d.tab.replace(/\//g, "-")}.xlsx`);
