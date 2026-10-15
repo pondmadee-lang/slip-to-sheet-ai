@@ -1,7 +1,7 @@
 // Server-only sheet maintenance: account add/edit/delete, monthly summary, formula error scan/fix.
 import * as s from "./sheets.server";
 import { normalizeBank, slipKeyFor, tabNameFor } from "./ledger";
-import { summarizeMonth, type MonthTx } from "./monthly";
+import { summarizeMonth, addDepWd, type MonthTx, type DepWdRow } from "./monthly";
 import { findFormulaErrors, type FormulaIssue } from "./formulas";
 
 const MASTER = "ต้นฉบับ";
@@ -102,12 +102,14 @@ export async function monthly(month: string) {
   const months = [...new Set(tabs.map((t) => dg(t).slice(2)))].sort((a, b) => Number(b.slice(2) + b.slice(0, 2)) - Number(a.slice(2) + a.slice(0, 2)));
   const pick = month || months[0] || "";
   const days = tabs.filter((t) => dg(t).slice(2) === pick).sort((a, b) => dg(a).localeCompare(dg(b)));
-  const data = days.length ? await s.batchGet(days.map((t) => s.rng(t, "A2:L800"))) : [];
+  const data = days.length ? await s.batchGet([...days.map((t) => s.rng(t, "A2:L800")), ...days.map((t) => s.rng(t, `U2:AE${LAST}`))]) : [];
+  const dw: DepWdRow[] = [];
+  days.forEach((day, di) => { for (const r of data[days.length + di] ?? []) dw.push({ day, name: r[0] ?? "", deposit: r[9] ?? "", withdraw: r[10] ?? "" }); });
   const txs: MonthTx[] = [];
   days.forEach((day, di) => {
     for (const r of data[di] ?? []) txs.push({ day, from: r[3] ?? "", fromType: r[4] ?? "", out: r[6] ?? "", to: r[7] ?? "", toType: r[8] ?? "", in: r[9] ?? "", fee: r[10] ?? "", status: r[11] ?? "" });
   });
-  return { month: pick, months, ...summarizeMonth(txs) };
+  return { month: pick, months, ...addDepWd(summarizeMonth(txs), dw) };
 }
 
 export async function scanFormulas(): Promise<{ tabs: string[]; issues: FormulaIssue[] }> {
@@ -229,4 +231,12 @@ export async function daySummary(tab: string) {
   const base = summarizeMonth(txs).accounts.map((a) => ({ ...a, deposit: 0, withdraw: 0, ...dw.get(a.name) }));
   for (const [name, v] of dw) if ((v.deposit || v.withdraw) && !base.some((a) => a.name === name)) base.push({ name, received: 0, moved: 0, withdrawn: 0, fee: 0, net: 0, count: 0, ...v });
   return { tab: pick, tabs, accounts: base };
+}
+
+/** Clear a daily tab's hand-typed deposit (AD) and/or withdrawal (AE) column. */
+export async function clearDepWd(kind: "deposit" | "withdraw" | "both", tab: string) {
+  if (!isDateTab(tab)) throw new Error("แท็บไม่ถูกต้อง");
+  const cols = kind === "both" ? ["AD", "AE"] : [kind === "deposit" ? "AD" : "AE"];
+  await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: cols.map((c) => a1(tab, `${c}2:${c}${LAST}`)) }) });
+  return { tab, cols };
 }

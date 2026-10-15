@@ -38,3 +38,23 @@ export function summarizeMonth(txs: MonthTx[]) {
   const accounts = [...acc.values()].map((a) => ({ ...a, net: a.received - a.moved - a.withdrawn - a.fee })).sort((x, y) => y.count - x.count);
   return { accounts, days: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)), types };
 }
+
+export type DepWdRow = { day: string; name: string; deposit: string; withdraw: string };
+/** Merge per-day AD (deposit) / AE (withdraw) cells into a month summary; amounts become positive. */
+export function addDepWd(sum: ReturnType<typeof summarizeMonth>, rows: DepWdRow[]) {
+  const accounts = sum.accounts.map((a) => ({ ...a, deposit: 0, withdraw: 0 }));
+  const days = sum.days.map((d) => ({ ...d, deposit: 0, withdraw: 0 }));
+  const types = { ...sum.types, deposit: 0, withdraw: 0 };
+  for (const r of rows) {
+    const name = r.name.trim();
+    const dep = Math.abs(toNum(r.deposit)), wd = Math.abs(toNum(r.withdraw));
+    if (!name || (!dep && !wd)) continue;
+    let a = accounts.find((x) => x.name === name);
+    if (!a) { a = { name, received: 0, moved: 0, withdrawn: 0, fee: 0, net: 0, count: 0, deposit: 0, withdraw: 0 }; accounts.push(a); }
+    let d = days.find((x) => x.day === r.day);
+    if (!d) { d = { day: r.day, received: 0, moved: 0, withdrawn: 0, fee: 0, count: 0, deposit: 0, withdraw: 0 }; days.push(d); }
+    a.deposit += dep; a.withdraw += wd; d.deposit += dep; d.withdraw += wd; types.deposit += dep; types.withdraw += wd;
+  }
+  days.sort((a, b) => a.day.localeCompare(b.day));
+  return { accounts, days, types };
+}

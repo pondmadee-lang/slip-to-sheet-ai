@@ -56,6 +56,8 @@ function MonthlyPage() {
         <Stat label="ย้ายเงิน" value={data.types.moved} />
         <Stat label="กดเงิน" value={data.types.withdrawn} />
         <Stat label="ค่าธรรมเนียม" value={data.types.fee} />
+        <Stat label="ฝาก" value={data.types.deposit} />
+        <Stat label="ถอน" value={data.types.withdraw} />
       </section>
 
       <div className="mb-3 flex gap-1 rounded-lg bg-secondary p-1 text-sm sm:w-80">
@@ -67,21 +69,21 @@ function MonthlyPage() {
       <section className="overflow-x-auto rounded-2xl border border-border bg-card p-4">
         {tab === "acc" ? (
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">บัญชี</th><th className="text-right">รับเงิน</th><th className="text-right">ย้ายเงิน</th><th className="text-right">กดเงิน</th><th className="text-right">ค่าธรรมเนียม</th><th className="text-right">สุทธิ</th><th className="text-right">รายการ</th></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">บัญชี</th><th className="text-right">รับเงิน</th><th className="text-right">ย้ายเงิน</th><th className="text-right">กดเงิน</th><th className="text-right">ค่าธรรมเนียม</th><th className="text-right">ฝาก</th><th className="text-right">ถอน</th><th className="text-right">สุทธิ</th><th className="text-right">รายการ</th></tr></thead>
             <tbody className="font-mono">
               {data.accounts.map((a) => (
                 <tr key={a.name} className="border-t border-border">
                   <td className="py-2 font-sans">{a.name}</td>
-                  <td className="text-right">{fmtBaht(a.received)}</td><td className="text-right">{fmtBaht(a.moved)}</td><td className="text-right">{fmtBaht(a.withdrawn)}</td><td className="text-right">{fmtBaht(a.fee)}</td>
+                  <td className="text-right">{fmtBaht(a.received)}</td><td className="text-right">{fmtBaht(a.moved)}</td><td className="text-right">{fmtBaht(a.withdrawn)}</td><td className="text-right">{fmtBaht(a.fee)}</td><td className="text-right">{fmtBaht(a.deposit)}</td><td className="text-right">{fmtBaht(a.withdraw)}</td>
                   <td className={`text-right ${a.net < 0 ? "text-destructive" : "text-success"}`}>{fmtBaht(a.net)}</td><td className="text-right text-muted-foreground">{a.count}</td>
                 </tr>
               ))}
-              {!data.accounts.length && <tr><td colSpan={7} className="py-10 text-center font-sans text-muted-foreground">ไม่มีรายการในเดือนนี้</td></tr>}
+              {!data.accounts.length && <tr><td colSpan={9} className="py-10 text-center font-sans text-muted-foreground">ไม่มีรายการในเดือนนี้</td></tr>}
             </tbody>
           </table>
         ) : (
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">วัน</th><th className="w-1/3" /><th className="text-right">รับเงิน</th><th className="text-right">ย้ายเงิน</th><th className="text-right">กดเงิน</th><th className="text-right">ค่าธรรมเนียม</th><th className="text-right">รายการ</th></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">วัน</th><th className="w-1/3" /><th className="text-right">รับเงิน</th><th className="text-right">ย้ายเงิน</th><th className="text-right">กดเงิน</th><th className="text-right">ค่าธรรมเนียม</th><th className="text-right">ฝาก</th><th className="text-right">ถอน</th><th className="text-right">รายการ</th></tr></thead>
             <tbody className="font-mono">
               {data.days.map((d) => (
                 <tr key={d.day} className="border-t border-border">
@@ -91,7 +93,7 @@ function MonthlyPage() {
                     <div className="bg-primary" style={{ width: `${(d.moved / max) * 100}%` }} />
                     <div className="bg-destructive" style={{ width: `${(d.withdrawn / max) * 100}%` }} />
                   </div></td>
-                  <td className="text-right">{fmtBaht(d.received)}</td><td className="text-right">{fmtBaht(d.moved)}</td><td className="text-right">{fmtBaht(d.withdrawn)}</td><td className="text-right">{fmtBaht(d.fee)}</td><td className="text-right text-muted-foreground">{d.count}</td>
+                  <td className="text-right">{fmtBaht(d.received)}</td><td className="text-right">{fmtBaht(d.moved)}</td><td className="text-right">{fmtBaht(d.withdrawn)}</td><td className="text-right">{fmtBaht(d.fee)}</td><td className="text-right">{fmtBaht(d.deposit)}</td><td className="text-right">{fmtBaht(d.withdraw)}</td><td className="text-right text-muted-foreground">{d.count}</td>
                 </tr>
               ))}
             </tbody>
@@ -111,9 +113,9 @@ type Monthly = Awaited<ReturnType<typeof getMonthly>>;
 async function exportXlsx(d: Monthly) {
   const X = await import("xlsx");
   const wb = X.utils.book_new();
-  const acc = X.utils.aoa_to_sheet([["บัญชี", "รับเงิน", "ย้ายเงิน", "กดเงิน", "ค่าธรรมเนียม", "สุทธิ", "จำนวนรายการ"], ...d.accounts.map((a) => [a.name, a.received, a.moved, a.withdrawn, a.fee, a.net, a.count])]);
-  const days = X.utils.aoa_to_sheet([["วัน", "รับเงิน", "ย้ายเงิน", "กดเงิน", "ค่าธรรมเนียม", "จำนวนรายการ"], ...d.days.map((x) => [x.day.replace(/\//g, "").replace(/^(\d\d)(\d\d)(\d\d)$/, "$1/$2/$3"), x.received, x.moved, x.withdrawn, x.fee, x.count])]);
-  const types = X.utils.aoa_to_sheet([["ประเภท", "ยอดรวม"], ["รับเงิน", d.types.received], ["ย้ายเงิน", d.types.moved], ["กดเงิน", d.types.withdrawn], ["ค่าธรรมเนียม", d.types.fee]]);
+  const acc = X.utils.aoa_to_sheet([["บัญชี", "รับเงิน", "ย้ายเงิน", "กดเงิน", "ค่าธรรมเนียม", "ฝาก", "ถอน", "สุทธิ", "จำนวนรายการ"], ...d.accounts.map((a) => [a.name, a.received, a.moved, a.withdrawn, a.fee, a.deposit, a.withdraw, a.net, a.count])]);
+  const days = X.utils.aoa_to_sheet([["วัน", "รับเงิน", "ย้ายเงิน", "กดเงิน", "ค่าธรรมเนียม", "ฝาก", "ถอน", "จำนวนรายการ"], ...d.days.map((x) => [x.day.replace(/\//g, "").replace(/^(\d\d)(\d\d)(\d\d)$/, "$1/$2/$3"), x.received, x.moved, x.withdrawn, x.fee, x.deposit, x.withdraw, x.count])]);
+  const types = X.utils.aoa_to_sheet([["ประเภท", "ยอดรวม"], ["รับเงิน", d.types.received], ["ย้ายเงิน", d.types.moved], ["กดเงิน", d.types.withdrawn], ["ค่าธรรมเนียม", d.types.fee], ["ฝาก", d.types.deposit], ["ถอน", d.types.withdraw]]);
   acc["!cols"] = [{ wch: 36 }, ...Array(6).fill({ wch: 14 })];
   X.utils.book_append_sheet(wb, acc, "รายบัญชี");
   X.utils.book_append_sheet(wb, types, "แยกประเภท");
