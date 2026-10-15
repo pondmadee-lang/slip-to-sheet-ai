@@ -7,6 +7,7 @@ import { Check, Loader2, Pencil, RefreshCw, Terminal, Trash2, AlertTriangle, Dow
 import { addNextDay, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
 import { checkToday } from "@/lib/checks";
 import { Nav } from "@/components/Nav";
+import { bankClass } from "@/lib/bankStyle";
 import { getDashboard, runCommand } from "@/lib/slip.functions";
 import { fmtBaht, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
 
@@ -252,18 +253,18 @@ function Accounts({ accounts }: { accounts: MasterAccount[] }) {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="mr-2 font-display text-lg font-semibold">บัญชี Master</h2>
         {["ทั้งหมด", ...banks].map((b) => (
-          <button key={b} onClick={() => setBank(b)} className={`rounded-full border px-3 py-1 text-xs ${bank === b ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}>{b}</button>
+          <button key={b} onClick={() => setBank(b)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${b === "ทั้งหมด" ? (bank === b ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card") : `${bankClass(b)} ${bank === b ? "bank-chip-on" : "bank-chip"}`}`}>{b}</button>
         ))}
         <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />เฉพาะที่มีความเคลื่อนไหว</label>
       </div>
       <Suspense>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {list.map((a) => (
-            <div key={a.row} className="rounded-xl border border-border bg-card p-3">
+            <div key={a.row} className={`bank-card ${bankClass(a.bank)} rounded-xl border border-border bg-card p-3 shadow-sm transition hover:-translate-y-0.5`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{a.name.replace(/\s\S+\s\d+$/, "")}</p>
-                  <p className="font-mono text-xs text-muted-foreground">{a.bank} {a.number}</p>
+                  <p className="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-muted-foreground"><span className={`${bankClass(a.bank)} bank-chip rounded px-1.5 py-px font-sans text-[10px] font-semibold`}>{a.bank}</span>{a.number}</p>
                 </div>
                 <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px]">U{a.row}{a.code ? ` · ${a.code}` : ""}</span>
               </div>
@@ -340,7 +341,7 @@ function DaySummary() {
           <tbody>
             {data.accounts.map((a) => (
               <tr key={a.name} className="border-t border-border">
-                <td className="py-2">{a.name}</td>
+                <td className="py-2"><span className={`${bankClass(a.name.split(" ")[1] ?? "")} bank-chip mr-2 inline-block w-14 rounded px-1.5 py-px text-center text-[10px] font-semibold`}>{a.name.split(" ")[1] ?? "-"}</span>{a.name}</td>
                 <td className="text-right font-mono text-primary">{fmtBaht(a.received)}</td>
                 <td className="text-right font-mono">{fmtBaht(a.moved)}</td>
                 <td className="text-right font-mono">{fmtBaht(a.withdrawn)}</td>

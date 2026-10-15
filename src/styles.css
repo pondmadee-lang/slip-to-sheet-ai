@@ -46,8 +46,8 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-success: var(--success);
-  --font-sans: "IBM Plex Sans Thai", ui-sans-serif, sans-serif;
-  --font-display: "Bai Jamjuree", "IBM Plex Sans Thai", sans-serif;
+  --font-sans: "Noto Sans Thai", "IBM Plex Sans Thai", ui-sans-serif, sans-serif;
+  --font-display: "Kanit", "Noto Sans Thai", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --color-ring-offset-background: var(--background);
   --color-chart-1: var(--chart-1);
@@ -115,5 +115,33 @@
     font-family: var(--font-sans);
     background-image: radial-gradient(ellipse at top, color-mix(in oklab, var(--primary) 10%, transparent), transparent 60%);
     min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "tnum";
   }
+  h1, h2, h3 { letter-spacing: -0.01em; }
 }
+
+/* Official-ish bank brand colors */
+:root {
+  --bank-kbank: oklch(0.62 0.16 150);
+  --bank-scb: oklch(0.45 0.16 305);
+  --bank-ktb: oklch(0.65 0.13 230);
+  --bank-bbl: oklch(0.42 0.14 260);
+  --bank-gsb: oklch(0.62 0.2 350);
+  --bank-ttb: oklch(0.55 0.15 255);
+  --bank-bay: oklch(0.83 0.16 90);
+  --bank-other: oklch(0.55 0.02 170);
+}
+.bank-kbank { --bank: var(--bank-kbank); }
+.bank-scb { --bank: var(--bank-scb); }
+.bank-ktb { --bank: var(--bank-ktb); }
+.bank-bbl { --bank: var(--bank-bbl); }
+.bank-gsb { --bank: var(--bank-gsb); }
+.bank-ttb { --bank: var(--bank-ttb); }
+.bank-bay { --bank: var(--bank-bay); }
+.bank-other { --bank: var(--bank-other); }
+.bank-chip { background: color-mix(in oklab, var(--bank) 22%, transparent); color: color-mix(in oklab, var(--bank) 55%, var(--foreground)); border: 1px solid color-mix(in oklab, var(--bank) 55%, transparent); }
+.bank-chip-on { background: var(--bank); color: var(--foreground); border-color: var(--bank); }
+.bank-card { border-left: 4px solid var(--bank); background-image: linear-gradient(135deg, color-mix(in oklab, var(--bank) 14%, transparent), transparent 55%); }
