@@ -137,11 +137,30 @@ export async function executeCommand(command: string, author: string) {
   const cmd = parseCommand(command);
   if (cmd.kind === "error") throw new Error(cmd.message);
   const st = await loadState();
-  if (cmd.kind === "withdraw") {
-    const acc = st.accounts.find((a) => a.row === cmd.row);
-    if (!acc) throw new Error(`ไม่พบบัญชีที่แถว U${cmd.row}`);
+  if (cmd.kind === "withdraw" || cmd.kind === "withdrawCode") {
+    const acc = cmd.kind === "withdraw" ? st.accounts.find((a) => a.row === cmd.row) : resolveCode(st.accounts, cmd.code);
+    if (!acc) throw new Error(cmd.kind === "withdraw" ? `ไม่พบบัญชีที่แถว U${cmd.row}` : `ไม่พบบัญชี 4 ตัวท้าย ${cmd.code} (หรือซ้ำกันหลายบัญชี)`);
     const r = await save({ kind: "withdraw", from: acc.name, amount: cmd.amount, fee: cmd.fee, time: cmd.time, author });
     return { ...r, summary: `กดเงิน ${cmd.amount.toLocaleString()} ฿ จาก ${acc.name}${cmd.fee ? ` ค่าธรรมเนียม ${cmd.fee.toLocaleString()} ฿` : ""}` };
+  }
+  if (cmd.kind === "pending") {
+    const acc = resolveCode(st.accounts, cmd.code);
+    if (!acc) throw new Error(`ไม่พบบัญชี 4 ตัวท้าย ${cmd.code} (หรือซ้ำกันหลายบัญชี)`);
+    const s = st.sheets;
+    await s.ensureTab(st.today);
+    const [rows = []] = await s.batchGet([s.rng(st.today, "N2:S534")]);
+    let last = 1;
+    rows.forEach((r, i) => { if (r.some((v) => String(v ?? "").trim())) last = i + 2; });
+    const row = last + 1;
+    const t = `'${st.today.replace(/'/g, "''")}'`;
+    await s.sheetsFetch(`/values:batchUpdate`, {
+      method: "POST",
+      body: JSON.stringify({
+        valueInputOption: "USER_ENTERED",
+        data: [{ range: `${t}!N${row}:S${row}`, values: [[cmd.author, cmd.time ?? bangkokTime(), acc.name, "อื่นๆ", cmd.detail, -cmd.amount]] }],
+      }),
+    });
+    return { tab: st.today, row, created: false, status: "สำเร็จ", missing: [] as string[], summary: `ค่าคงค้าง ${cmd.amount.toLocaleString()} ฿ ${cmd.detail} — ${acc.name} (โดย ${cmd.author}) ช่อง N–S` };
   }
   const from = resolveCode(st.accounts, cmd.fromCode);
   const to = resolveCode(st.accounts, cmd.toCode);
