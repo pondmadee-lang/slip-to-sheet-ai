@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Bookmark, Loader2, Save } from "lucide-react";
 import { Nav } from "@/components/Nav";
@@ -73,7 +73,9 @@ function ImportPage() {
       <section className="mt-5 rounded-2xl border border-border bg-card p-4">
         <h2 className="mb-2 flex items-center gap-2 font-semibold"><Bookmark size={16} className="text-primary" />ขั้นที่ 1 · ติดตั้งบุ๊กมาร์ก (ครั้งเดียว)</h2>
         <p className="mb-3 text-sm text-muted-foreground">ลากปุ่มด้านล่างไปวางที่แถบบุ๊กมาร์กของเบราว์เซอร์</p>
-        <a href={BOOKMARKLET} onClick={(e) => { e.preventDefault(); toast.info("ให้ลากปุ่มนี้ไปไว้ที่แถบบุ๊กมาร์ก"); }} className="inline-flex rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">📋 ดึงไปตารางเทพ</a>
+        <BookmarkletLink />
+        <p className="mt-3 text-sm text-muted-foreground">ถ้าลากไม่ได้: คลิกขวาที่แถบบุ๊กมาร์ก → เพิ่มหน้า → ตั้งชื่อ "ดึงไปตารางเทพ" แล้ววางโค้ดนี้ในช่อง URL</p>
+        <button onClick={() => navigator.clipboard.writeText(BOOKMARKLET).then(() => toast.success("คัดลอกโค้ดบุ๊กมาร์กแล้ว"))} className="mt-2 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-accent">คัดลอกโค้ดบุ๊กมาร์ก</button>
         <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
           <li>เปิดเว็บหลังบ้าน หน้า "รายการถอน" หรือ "รายการเติมเงิน" เลือกวันที่ แล้วกด GO</li>
           <li>ตั้งให้แสดงทุกรายการ (ถ้ามีตัวเลือกจำนวนต่อหน้า) แล้วกดบุ๊กมาร์ก "ดึงไปตารางเทพ"</li>
@@ -115,4 +117,11 @@ function ImportPage() {
       )}
     </div>
   );
+}
+
+// React blocks javascript: hrefs in JSX, so the bookmarklet URL is set directly on the element.
+function BookmarkletLink() {
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => { ref.current?.setAttribute("href", BOOKMARKLET); }, []);
+  return <a ref={ref} onClick={(e) => { e.preventDefault(); toast.info("ให้ลากปุ่มนี้ไปไว้ที่แถบบุ๊กมาร์ก"); }} className="inline-flex rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">📋 ดึงไปตารางเทพ</a>;
 }
