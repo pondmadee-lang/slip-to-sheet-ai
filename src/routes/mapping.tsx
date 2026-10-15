@@ -1,11 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Nav } from "@/components/Nav";
-import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
+import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
-import { Check, FlaskConical, Loader2, Search } from "lucide-react";
-import { getDashboard, saveMapping } from "@/lib/slip.functions";
+import { FlaskConical, Search } from "lucide-react";
+import { getDashboard } from "@/lib/slip.functions";
 import { matchAccount, slipKeyFor, type MasterAccount } from "@/lib/ledger";
 
 const dashQuery = queryOptions({ queryKey: ["dashboard"], queryFn: () => getDashboard(), staleTime: 60_000, retry: false });
@@ -79,33 +77,6 @@ function MappingPage() {
           </table>
         </div>
       </section>
-    </div>
-  );
-}
-
-function CodeEditor({ account }: { account: MasterAccount }) {
-  const save = useServerFn(saveMapping);
-  const qc = useQueryClient();
-  const [v, setV] = useState(account.code ?? "");
-  const [busy, setBusy] = useState(false);
-  const changed = v !== (account.code ?? "");
-  const submit = async () => {
-    if (v && !/^\d{4}$/.test(v)) { toast.error("รหัสต้องเป็นตัวเลข 4 หลัก"); return; }
-    setBusy(true);
-    try {
-      await save({ data: { name: account.name, code: v } });
-      toast.success("บันทึกรหัสแล้ว");
-      await qc.invalidateQueries({ queryKey: ["dashboard"] });
-    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
-  };
-  return (
-    <div className="flex items-center gap-1">
-      <input value={v} maxLength={4} inputMode="numeric" onChange={(e) => setV(e.target.value.replace(/\D/g, ""))} className="h-8 w-20 rounded-md border border-input bg-background px-2 font-mono outline-none focus:ring-2 focus:ring-ring" />
-      {changed && (
-        <button onClick={submit} disabled={busy} aria-label="บันทึกรหัส" className="grid h-8 w-8 place-items-center rounded-md bg-primary text-primary-foreground">
-          {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-        </button>
-      )}
     </div>
   );
 }
