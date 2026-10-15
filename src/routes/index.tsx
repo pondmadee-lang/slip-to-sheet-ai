@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Check, ChevronLeft, ChevronRight, Loader2, Pencil, RefreshCw, Terminal, Trash2, AlertTriangle, Download } from "lucide-react";
-import { addNextDay, clearCarry, clearDepWd, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
+import { addNextDay, clearCarry, clearDepWd, findMissingSlips, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
 import { checkToday } from "@/lib/checks";
 import { Nav } from "@/components/Nav";
 import { bankClass } from "@/lib/bankStyle";
@@ -81,6 +81,7 @@ function Page() {
           <label className="text-xs text-muted-foreground">ผู้ทำรายการ</label>
           <input value={operator} onChange={(e) => setOperator(e.target.value)} className="h-9 w-28 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
           <CarryButton tab={data.today} onDone={refresh} />
+          <MissingSlipsButton tab={data.today} />
           <NextDayButton />
           <button onClick={refresh} className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-card hover:bg-accent" aria-label="รีเฟรช"><RefreshCw size={16} /></button>
         </div>
@@ -417,4 +418,47 @@ async function exportDay(d: Awaited<ReturnType<typeof getDaySummary>>) {
   const wb = X.utils.book_new();
   X.utils.book_append_sheet(wb, ws, "สรุปรายบัญชี");
   X.writeFile(wb, `สรุป-${d.tab.replace(/\//g, "-")}.xlsx`);
+}
+
+function MissingSlipsButton({ tab }: { tab: string }) {
+  const run = useServerFn(findMissingSlips);
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<Awaited<ReturnType<typeof run>> | null>(null);
+  const go = async () => {
+    setBusy(true);
+    try { setRes(await run({ data: { tab } })); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <button onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
+        {busy ? <Loader2 size={14} className="animate-spin" /> : <AlertTriangle size={14} />}ตรวจสลิปตกหล่น
+      </button>
+      {res && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4" onClick={() => setRes(null)}>
+          <div className="max-h-[80vh] w-full max-w-2xl overflow-auto rounded-2xl border border-border bg-card p-5" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-display text-lg font-semibold">สลิปตกหล่น — แท็บ {res.tab}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">บอทได้รับ {res.received} รูป · ลงชีตครบ {res.ok} · ตกหล่น {res.missing.length}</p>
+            {res.missing.length === 0 ? (
+              <p className="mt-4 rounded-lg bg-primary/15 px-3 py-2 text-sm text-primary">✓ ไม่มีสลิปตกหล่น</p>
+            ) : (
+              <table className="mt-4 w-full text-sm">
+                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">เวลารับ</th><th>ยอด</th><th>เลขอ้างอิง</th><th>สาเหตุ</th></tr></thead>
+                <tbody>
+                  {res.missing.map((m, i) => (
+                    <tr key={i} className="border-t border-border align-top">
+                      <td className="py-2 font-mono">{m.time}</td>
+                      <td className="font-mono">{m.amount ? fmtBaht(toNum(m.amount)) : "—"}</td>
+                      <td className="font-mono text-xs">{m.ref || "—"}</td>
+                      <td><span className="text-destructive">{m.reason}</span>{m.note && <div className="text-xs text-muted-foreground">{m.note}</div>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            <button onClick={() => setRes(null)} className="mt-4 h-9 rounded-lg border border-border px-4 text-sm hover:bg-accent">ปิด</button>
+          </div>
+        </div>
+      )}
+    </>
+  );
 }
