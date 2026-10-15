@@ -147,7 +147,7 @@ export function resolveCode(accounts: MasterAccount[], code: string): MasterAcco
 }
 
 export type ParsedCommand =
-  | { kind: "withdraw"; row: number; time?: string | undefined; amount: number }
+  | { kind: "withdraw"; row: number; time?: string | undefined; amount: number; fee?: number | undefined }
   | { kind: "transfer"; fromCode: string; toCode: string; time?: string | undefined; amount: number }
   | { kind: "error"; message: string };
 
@@ -159,7 +159,8 @@ const timeOf = (t?: string) => {
 };
 
 /**
- * `U34 02.54 1000`        → กดเงิน 1,000 จากบัญชีแถว U34 เวลา 02:54
+ * `U34 02.54 1000 [fee]`  → กดเงิน 1,000 จากบัญชีแถว U34 เวลา 02:54 (ค่าธรรมเนียมไม่บังคับ)
+ * `U34 1000 [fee]`        → ไม่ระบุเวลา (ใช้เวลาปัจจุบัน)
  * `3955 10000 0992 [hh.mm]` → ย้ายเงิน 10,000 จากรหัส 3955 ไป 0992
  */
 export function parseCommand(input: string): ParsedCommand {
@@ -169,18 +170,22 @@ export function parseCommand(input: string): ParsedCommand {
   const u = P(0).match(/^[Uu](\d+)$/);
   if (u) {
     const rest = parts.slice(1);
+    if (!rest.length || rest.length > 3) return { kind: "error", message: "รูปแบบ: U34 02.54 1000 [ค่าธรรมเนียม]" };
     let time: string | undefined;
-    let amtStr: string | undefined;
-    if (rest.length === 2) {
-      const t = timeOf((rest[0] ?? ""));
+    if (/[.:]/.test(rest[0] ?? "") && rest.length >= 2) {
+      const t = timeOf(rest.shift());
       if (t === null) return { kind: "error", message: "รูปแบบเวลาไม่ถูกต้อง (เช่น 02.54)" };
       time = t;
-      amtStr = (rest[1] ?? "");
-    } else if (rest.length === 1) amtStr = (rest[0] ?? "");
-    else return { kind: "error", message: "รูปแบบ: U34 02.54 1000" };
-    const amount = toNum(amtStr);
+    }
+    if (rest.length > 2) return { kind: "error", message: "รูปแบบ: U34 02.54 1000 [ค่าธรรมเนียม]" };
+    const amount = toNum(rest[0]);
     if (amount <= 0) return { kind: "error", message: "จำนวนเงินไม่ถูกต้อง" };
-    return { kind: "withdraw", row: Number(u[1]), time, amount };
+    let fee: number | undefined;
+    if (rest[1] !== undefined) {
+      fee = Math.abs(toNum(rest[1]));
+      if (!fee && !/^0+(\.0+)?$/.test(rest[1])) return { kind: "error", message: "ค่าธรรมเนียมไม่ถูกต้อง" };
+    }
+    return { kind: "withdraw", row: Number(u[1]), time, amount, ...(fee ? { fee } : {}) };
   }
   if (parts.length >= 3 && /^\d{4}$/.test(P(0)) && /^\d{4}$/.test(P(2))) {
     const amount = toNum(P(1));

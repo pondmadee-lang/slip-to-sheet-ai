@@ -140,7 +140,7 @@ function CommandBar({ operator, onDone }: { operator: string; onDone: () => void
         <input value={cmd} onChange={(e) => setCmd(e.target.value)} placeholder="U34 02.54 1000  หรือ  3955 10000 0992" className="h-11 flex-1 rounded-xl border border-input bg-background px-4 font-mono text-sm outline-none focus:ring-2 focus:ring-ring" />
         <button disabled={busy} className="h-11 rounded-xl bg-primary px-5 font-medium text-primary-foreground disabled:opacity-60">{busy ? <Loader2 className="animate-spin" size={18} /> : "บันทึก"}</button>
       </form>
-      <p className="mt-2 text-xs text-muted-foreground">U34 02.54 1000 = กดเงินจากบัญชีแถว U34 · 3955 10000 0992 [hh.mm] = ย้ายเงินด้วยรหัส 4 ตัว</p>
+      <p className="mt-2 text-xs text-muted-foreground">U34 02.54 1000 [20] = กดเงินจากบัญชีแถว U34 (เลขท้าย = ค่าธรรมเนียม) · 3955 10000 0992 [hh.mm] = ย้ายเงินด้วยรหัส 4 ตัว</p>
     </Panel>
   );
 }
