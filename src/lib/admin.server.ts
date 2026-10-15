@@ -95,13 +95,13 @@ export async function renameAccount(oldName: string, i: { person: string; bank: 
   return { name };
 }
 
-const isDateTab = (t: string) => /^\d{6}$/.test(t);
+import { dg, isDailyTab as isDateTab } from "./ledger";
 
 export async function monthly(month: string) {
   const tabs = (await s.listTabs()).map((t) => t.title).filter(isDateTab);
-  const months = [...new Set(tabs.map((t) => t.slice(2)))].sort((a, b) => Number(b.slice(2) + b.slice(0, 2)) - Number(a.slice(2) + a.slice(0, 2)));
+  const months = [...new Set(tabs.map((t) => dg(t).slice(2)))].sort((a, b) => Number(b.slice(2) + b.slice(0, 2)) - Number(a.slice(2) + a.slice(0, 2)));
   const pick = month || months[0] || "";
-  const days = tabs.filter((t) => t.slice(2) === pick).sort();
+  const days = tabs.filter((t) => dg(t).slice(2) === pick).sort((a, b) => dg(a).localeCompare(dg(b)));
   const data = days.length ? await s.batchGet(days.map((t) => s.rng(t, "A2:L800"))) : [];
   const txs: MonthTx[] = [];
   days.forEach((day, di) => {
@@ -112,8 +112,8 @@ export async function monthly(month: string) {
 
 export async function scanFormulas(): Promise<{ tabs: string[]; issues: FormulaIssue[] }> {
   const all = (await s.listTabs()).map((t) => t.title);
-  const m = tabNameFor().slice(2);
-  const tabs = [MASTER, ...all.filter((t) => isDateTab(t) && t.slice(2) === m)];
+  const m = dg(tabNameFor()).slice(2);
+  const tabs = [MASTER, ...all.filter((t) => isDateTab(t) && dg(t).slice(2) === m)];
   const ranges = tabs.map((t) => s.rng(t, "A1:AH600"));
   const qs = ranges.map((r) => `ranges=${r}`).join("&");
   const [f, v] = await Promise.all([

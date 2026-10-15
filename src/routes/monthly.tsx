@@ -85,7 +85,7 @@ function MonthlyPage() {
             <tbody className="font-mono">
               {data.days.map((d) => (
                 <tr key={d.day} className="border-t border-border">
-                  <td className="py-2">{d.day.slice(0, 2)}/{d.day.slice(2, 4)}</td>
+                  <td className="py-2">{d.day.replace(/\//g, "").slice(0, 2)}/{d.day.replace(/\//g, "").slice(2, 4)}</td>
                   <td className="pr-3"><div className="flex h-3 overflow-hidden rounded-full bg-secondary">
                     <div className="bg-success" style={{ width: `${(d.received / max) * 100}%` }} />
                     <div className="bg-primary" style={{ width: `${(d.moved / max) * 100}%` }} />
@@ -112,7 +112,7 @@ async function exportXlsx(d: Monthly) {
   const X = await import("xlsx");
   const wb = X.utils.book_new();
   const acc = X.utils.aoa_to_sheet([["บัญชี", "รับเงิน", "ย้ายเงิน", "กดเงิน", "ค่าธรรมเนียม", "สุทธิ", "จำนวนรายการ"], ...d.accounts.map((a) => [a.name, a.received, a.moved, a.withdrawn, a.fee, a.net, a.count])]);
-  const days = X.utils.aoa_to_sheet([["วัน", "รับเงิน", "ย้ายเงิน", "กดเงิน", "ค่าธรรมเนียม", "จำนวนรายการ"], ...d.days.map((x) => [`${x.day.slice(0, 2)}/${x.day.slice(2, 4)}/${x.day.slice(4)}`, x.received, x.moved, x.withdrawn, x.fee, x.count])]);
+  const days = X.utils.aoa_to_sheet([["วัน", "รับเงิน", "ย้ายเงิน", "กดเงิน", "ค่าธรรมเนียม", "จำนวนรายการ"], ...d.days.map((x) => [x.day.replace(/\//g, "").replace(/^(\d\d)(\d\d)(\d\d)$/, "$1/$2/$3"), x.received, x.moved, x.withdrawn, x.fee, x.count])]);
   const types = X.utils.aoa_to_sheet([["ประเภท", "ยอดรวม"], ["รับเงิน", d.types.received], ["ย้ายเงิน", d.types.moved], ["กดเงิน", d.types.withdrawn], ["ค่าธรรมเนียม", d.types.fee]]);
   acc["!cols"] = [{ wch: 36 }, ...Array(6).fill({ wch: 14 })];
   X.utils.book_append_sheet(wb, acc, "รายบัญชี");
