@@ -14,6 +14,12 @@ describe("ledger rules", () => {
   it("parses U34 02.54 1000 as a 1,000 withdrawal at 02:54 from row 34", () => {
     expect(parseCommand("U34 02.54 1000")).toEqual({ kind: "withdraw", row: 34, time: "02:54", amount: 1000 });
   });
+  it("parses U34 02.54 1000 20 as a withdrawal with a 20 baht fee", () => {
+    expect(parseCommand("U34 02.54 1000 20")).toEqual({ kind: "withdraw", row: 34, time: "02:54", amount: 1000, fee: 20 });
+  });
+  it("parses U34 1000 20 as amount + fee without time", () => {
+    expect(parseCommand("U34 1000 20")).toEqual({ kind: "withdraw", row: 34, time: undefined, amount: 1000, fee: 20 });
+  });
   it("parses 3955 10000 0992 as a 10,000 transfer", () => {
     expect(parseCommand("3955 10000 0992")).toEqual({ kind: "transfer", fromCode: "3955", toCode: "0992", amount: 10000, time: undefined });
   });

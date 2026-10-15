@@ -74,7 +74,7 @@ async function handle(msg: any) {
   const text = (msg.text ?? "").trim();
   if (!text) return;
   if (text.startsWith("/start") || text.startsWith("/help"))
-    return reply(chat, "ส่งรูปสลิปมาได้เลย ระบบจะอ่านและบันทึกลงตารางเทพให้อัตโนมัติ\n\nคำสั่งด่วน:\n<code>U34 02.54 1000</code> กดเงิน\n<code>3955 10000 0992</code> ย้ายเงิน");
+    return reply(chat, "ส่งรูปสลิปมาได้เลย ระบบจะอ่านและบันทึกลงตารางเทพให้อัตโนมัติ\n\nคำสั่งด่วน:\n<code>U34 02.54 1000 20</code> กดเงิน (เลขท้าย = ค่าธรรมเนียม ไม่ใส่ก็ได้)\n<code>3955 10000 0992</code> ย้ายเงิน");
   const r = await L.executeCommand(text, author);
   return reply(chat, `✅ ${esc(r.summary)}\nแท็บ ${r.tab} แถว ${r.row}`, msg.message_id);
 }

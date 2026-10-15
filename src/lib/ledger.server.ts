@@ -131,8 +131,8 @@ export async function executeCommand(command: string, author: string) {
   if (cmd.kind === "withdraw") {
     const acc = st.accounts.find((a) => a.row === cmd.row);
     if (!acc) throw new Error(`ไม่พบบัญชีที่แถว U${cmd.row}`);
-    const r = await save({ kind: "withdraw", from: acc.name, amount: cmd.amount, time: cmd.time, author });
-    return { ...r, summary: `กดเงิน ${cmd.amount.toLocaleString()} ฿ จาก ${acc.name}` };
+    const r = await save({ kind: "withdraw", from: acc.name, amount: cmd.amount, fee: cmd.fee, time: cmd.time, author });
+    return { ...r, summary: `กดเงิน ${cmd.amount.toLocaleString()} ฿ จาก ${acc.name}${cmd.fee ? ` ค่าธรรมเนียม ${cmd.fee.toLocaleString()} ฿` : ""}` };
   }
   const from = resolveCode(st.accounts, cmd.fromCode);
   const to = resolveCode(st.accounts, cmd.toCode);
