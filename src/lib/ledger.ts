@@ -233,7 +233,7 @@ export function parseCommand(input: string): ParsedCommand {
 
   // New transfer: [-]from to amount [time]
   const from = P(0).replace(/^-/, "");
-  if (parts.length >= 3 && parts.length <= 4 && /^\d{4}$/.test(from) && /^\d{4}$/.test(P(1)) && !/^\d{4}$/.test(P(2)) || (P(0).startsWith("-") && /^\d{4}$/.test(from) && /^\d{4}$/.test(P(1)))) {
+  if (parts.length >= 3 && parts.length <= 4 && /^\d{4}$/.test(from) && /^\d{4}$/.test(P(1))) {
     const amount = Math.abs(toNum(P(2)));
     if (!amount) return { kind: "error", message: "จำนวนเงินไม่ถูกต้อง" };
     const t = timeOf(parts[3]);
