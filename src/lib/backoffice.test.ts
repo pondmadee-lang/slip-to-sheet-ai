@@ -32,3 +32,13 @@ describe("back-office aggregate", () => {
     expect(guessKind("รายการเติมเงิน")).toBe("deposit");
   });
 });
+
+describe("deposit page format", () => {
+  it("reads 'to:bank number/name' cells", () => {
+    const d = { title: "รายการธนาคาร", headers: ["ID", "Amount", "To"], rows: [
+      ["1", "49.29", "to:kbank 2211233640/สุกัญญา (5)"],
+      ["2", "100.71", "to:kbank 2211233640/สุกัญญา (5)"],
+    ] };
+    expect(aggregate(d, accounts).totals[0]?.amount).toBe(150);
+  });
+});
