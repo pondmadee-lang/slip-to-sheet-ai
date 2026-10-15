@@ -47,6 +47,10 @@ export const carryForward = createServerFn({ method: "POST" }).middleware([requi
   .inputValidator((d: unknown) => z.object({ tab: z.string().max(20).optional() }).parse(d ?? {}))
   .handler(async ({ data }) => (await A()).carryForward(data.tab));
 
+export const clearCarry = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => z.object({ tab: z.string().max(20).optional() }).parse(d ?? {}))
+  .handler(async ({ data }) => (await A()).clearCarry(data.tab));
+
 export const writeDepWd = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({
     kind: z.enum(["deposit", "withdraw"]),

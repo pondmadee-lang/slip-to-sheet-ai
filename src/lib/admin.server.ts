@@ -194,6 +194,13 @@ export async function carryForward(view?: string) {
   return { from: prev, to: today, matched, missing };
 }
 
+/** Clear the opening balance (W) of a daily tab. */
+export async function clearCarry(view?: string) {
+  const tab = view && isDateTab(view) ? view : tabNameFor();
+  await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [a1(tab, `W2:W${LAST}`)] }) });
+  return { tab };
+}
+
 /** Write per-account totals into today's AD (deposits, +) or AE (withdrawals, −); replaces the whole column. */
 export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: string; amount: number }[], tab?: string) {
   const today = tab && isDateTab(tab) ? tab : tabNameFor();
