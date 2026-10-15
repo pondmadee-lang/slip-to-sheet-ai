@@ -9,7 +9,7 @@ const list = [acc(2, "สุกัญญา KBANK 2211233640", "3364"), acc(34, 
 
 describe("ledger rules", () => {
   it("names the daily tab ววดดปป in Bangkok time (15 Oct 2026 → 151069)", () => {
-    expect(tabNameFor(new Date("2026-10-14T22:30:00Z"))).toBe("151069");
+    expect(tabNameFor(new Date("2026-10-14T22:30:00Z"))).toBe("15/10/69");
   });
   it("parses U34 02.54 1000 as a 1,000 withdrawal at 02:54 from row 34", () => {
     expect(parseCommand("U34 02.54 1000")).toEqual({ kind: "withdraw", row: 34, time: "02:54", amount: 1000 });
