@@ -58,3 +58,7 @@ export const addNextDay = createServerFn({ method: "POST" }).middleware([require
 export const getDaySummary = createServerFn({ method: "GET" }).middleware([requireUnlocked])
   .inputValidator((d: { tab: string }) => ({ tab: String(d?.tab ?? "").slice(0, 20) }))
   .handler(async ({ data }) => (await A()).daySummary(data.tab));
+
+export const clearDepWd = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => z.object({ kind: z.enum(["deposit", "withdraw", "both"]), tab: z.string().min(1).max(20) }).parse(d))
+  .handler(async ({ data }) => (await A()).clearDepWd(data.kind, data.tab));
