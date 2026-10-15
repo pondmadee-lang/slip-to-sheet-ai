@@ -4,9 +4,11 @@ import { requireUnlocked } from "./gate.functions";
 
 const L = () => import("./ledger.server");
 
-export const getDashboard = createServerFn({ method: "GET" }).middleware([requireUnlocked]).handler(async () => {
-  const st = await (await L()).loadState();
-  return { today: st.today, hasToday: st.hasToday, source: st.source, accounts: st.accounts, transactions: st.transactions };
+export const getDashboard = createServerFn({ method: "GET" }).middleware([requireUnlocked])
+  .inputValidator((d: { tab?: string } | undefined) => ({ tab: String(d?.tab ?? "").slice(0, 20) }))
+  .handler(async ({ data }) => {
+  const st = await (await L()).loadState(data.tab);
+  return { tabs: st.dated, realToday: (await import("./ledger")).tabNameFor(), today: st.today, hasToday: st.hasToday, source: st.source, accounts: st.accounts, transactions: st.transactions };
 });
 
 export const runCommand = createServerFn({ method: "POST" }).middleware([requireUnlocked])

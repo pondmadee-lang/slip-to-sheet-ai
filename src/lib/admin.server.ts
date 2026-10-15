@@ -135,8 +135,8 @@ export async function fixFormulas(fixes: { tab: string; cell: string; formula: s
 }
 
 // ---- Today's transactions -------------------------------------------------
-export async function updateTx(i: { row: number; kind: "transfer" | "withdraw"; from: string; to?: string | undefined; amount: number; fee?: number | undefined; time: string; author: string }) {
-  const tab = tabNameFor();
+export async function updateTx(i: { row: number; tab?: string | undefined; kind: "transfer" | "withdraw"; from: string; to?: string | undefined; amount: number; fee?: number | undefined; time: string; author: string }) {
+  const tab = i.tab && isDateTab(i.tab) ? i.tab : tabNameFor();
   if (i.row < 2) throw new Error("แถวไม่ถูกต้อง");
   const [cur = []] = await s.batchGet([s.rng(tab, `C${i.row}:C${i.row}`)]);
   const note = cur[0]?.[0] ?? "";
@@ -150,8 +150,8 @@ export async function updateTx(i: { row: number; kind: "transfer" | "withdraw"; 
 
 /** Delete a transaction and move the rows below up by rewriting their values (A–I, K–L).
  * Never use deleteRange here: it shrinks the row-2 formula ranges (J, X, Z, AA, AB) and breaks the totals. */
-export async function deleteTx(row: number) {
-  const tab = tabNameFor();
+export async function deleteTx(row: number, view?: string) {
+  const tab = view && isDateTab(view) ? view : tabNameFor();
   if (row < 2) throw new Error("แถวไม่ถูกต้อง");
   const d = await s.sheetsFetch<any>(`/values/${s.rng(tab, `A${row + 1}:L534`)}?valueRenderOption=FORMULA`);
   const below: any[][] = d.values ?? [];
@@ -168,10 +168,10 @@ export async function deleteTx(row: number) {
 }
 
 /** Copy previous day's net (AF) into today's opening balance (W), matched by account name. */
-export async function carryForward() {
+export async function carryForward(view?: string) {
   const { previousDailyTab } = await import("./ledger");
   const tabs = (await s.listTabs()).map((t) => t.title);
-  const today = tabNameFor();
+  const today = view && isDateTab(view) ? view : tabNameFor();
   if (!tabs.includes(today)) throw new Error(`ยังไม่มีแท็บ ${today}`);
   const prev = previousDailyTab(tabs, today);
   if (!prev) throw new Error("ไม่พบแท็บวันก่อนหน้า");

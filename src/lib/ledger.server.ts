@@ -5,10 +5,10 @@ import * as sheets from "./sheets.server";
 import { dg, isDailyTab as isDateTab } from "./ledger";
 const tabOrder = (x: string) => { const t = dg(x); return Number(t.slice(4, 6) + t.slice(2, 4) + t.slice(0, 2)); };
 
-export async function loadState() {
+export async function loadState(view?: string) {
   const s = sheets;
-  const today = tabNameFor();
   const tabs = (await s.listTabs()).map((t) => t.title);
+  const today = view && isDateTab(view) && tabs.includes(view) ? view : tabNameFor();
   const dated = tabs.filter(isDateTab).sort((a, b) => tabOrder(a) - tabOrder(b));
   const hasToday = tabs.includes(today);
   const source = hasToday ? today : (dated[dated.length - 1] ?? "ต้นฉบับ");
@@ -69,7 +69,7 @@ export async function loadState() {
   const addRef = (v: string) => { const m = v.match(/REF:\S+/); if (m) refs.add(m[0]); };
   for (const t of transactions) addRef(t.note);
   for (const r of prevNotes ?? []) if (r[0]) addRef(String(r[0]));
-  return { today, hasToday, source, accounts, transactions, refs, sheets: s };
+  return { today, hasToday, source, dated, accounts, transactions, refs, sheets: s };
 }
 
 export const SaveInput = z.object({
