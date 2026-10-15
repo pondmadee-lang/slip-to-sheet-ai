@@ -63,7 +63,7 @@ function AccountsPage() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">แถว</th><th>บัญชี</th><th>ธนาคาร</th><th>เลขบัญชี</th><th>รหัส</th><th className="text-right">สุทธิ</th><th /></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">แถว</th><th>บัญชี</th><th>ธนาคาร</th><th>เลขบัญชี</th><th className="text-right">สุทธิ</th><th /></tr></thead>
             <tbody>
               {list.map((a) => (
                 <tr key={a.row} className="border-t border-border">
@@ -71,7 +71,6 @@ function AccountsPage() {
                   <td>{personOf(a)}</td>
                   <td>{a.bank}</td>
                   <td className="font-mono">{a.number || "—"}</td>
-                  <td className="font-mono">{a.code || "—"}</td>
                   <td className={`text-right font-mono ${a.net < 0 ? "text-destructive" : ""}`}>{fmtBaht(a.net)}</td>
                   <td className="whitespace-nowrap pl-2 text-right">
                     <button onClick={() => { setEditing(a); setAdding(false); }} aria-label="แก้ไข" className="rounded p-1.5 hover:bg-accent"><Pencil size={14} /></button>
