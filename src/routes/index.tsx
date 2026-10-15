@@ -320,7 +320,7 @@ function NextDayButton() {
 function DaySummary() {
   const [tab, setTab] = useState("");
   const { data } = useSuspenseQuery(queryOptions({ queryKey: ["daySummary", tab], queryFn: () => getDaySummary({ data: { tab } }), staleTime: 60_000, retry: false }));
-  const tot = data.accounts.reduce((t, a) => ({ in: t.in + a.received, out: t.out + a.moved + a.withdrawn, fee: t.fee + a.fee }), { in: 0, out: 0, fee: 0 });
+  const tot = data.accounts.reduce((t, a) => ({ in: t.in + a.received, out: t.out + a.moved, cash: t.cash + a.withdrawn, fee: t.fee + a.fee, dep: t.dep + a.deposit, wd: t.wd + a.withdraw }), { in: 0, out: 0, cash: 0, fee: 0, dep: 0, wd: 0 });
   return (
     <section className="mb-6 rounded-xl border border-border bg-card p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -330,24 +330,30 @@ function DaySummary() {
         </select>
       </div>
       <div className="max-h-96 overflow-auto">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[720px] text-sm">
           <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground">
-            <tr><th className="py-2">บัญชี</th><th className="text-right">เงินเข้า</th><th className="text-right">เงินออก</th><th className="text-right">ค่าธรรมเนียม</th></tr>
+            <tr><th className="py-2">บัญชี</th><th className="text-right">เงินเข้า</th><th className="text-right">ย้ายออก</th><th className="text-right">กดเงิน</th><th className="text-right">ค่าธรรมเนียม</th><th className="text-right">ฝาก</th><th className="text-right">ถอน</th></tr>
           </thead>
           <tbody>
             {data.accounts.map((a) => (
               <tr key={a.name} className="border-t border-border">
                 <td className="py-2">{a.name}</td>
                 <td className="text-right font-mono text-primary">{fmtBaht(a.received)}</td>
-                <td className="text-right font-mono">{fmtBaht(a.moved + a.withdrawn)}</td>
+                <td className="text-right font-mono">{fmtBaht(a.moved)}</td>
+                <td className="text-right font-mono">{fmtBaht(a.withdrawn)}</td>
                 <td className="text-right font-mono text-destructive">{fmtBaht(a.fee)}</td>
+                <td className="text-right font-mono text-primary">{fmtBaht(a.deposit)}</td>
+                <td className="text-right font-mono">{fmtBaht(a.withdraw)}</td>
               </tr>
             ))}
             <tr className="border-t-2 border-border font-semibold">
               <td className="py-2">รวม</td>
               <td className="text-right font-mono">{fmtBaht(tot.in)}</td>
               <td className="text-right font-mono">{fmtBaht(tot.out)}</td>
+              <td className="text-right font-mono">{fmtBaht(tot.cash)}</td>
               <td className="text-right font-mono">{fmtBaht(tot.fee)}</td>
+              <td className="text-right font-mono">{fmtBaht(tot.dep)}</td>
+              <td className="text-right font-mono">{fmtBaht(tot.wd)}</td>
             </tr>
           </tbody>
         </table>
