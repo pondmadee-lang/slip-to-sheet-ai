@@ -52,3 +52,6 @@ export const writeDepWd = createServerFn({ method: "POST" }).middleware([require
   }).parse(d))
   .handler(async ({ data }) => (await A()).writeDepWd(data.kind, data.totals));
 export const addNextDay = createServerFn({ method: "POST" }).middleware([requireUnlocked]).handler(async () => (await A()).addNextDay());
+export const getDaySummary = createServerFn({ method: "GET" }).middleware([requireUnlocked])
+  .inputValidator((d: { tab: string }) => ({ tab: String(d?.tab ?? "").slice(0, 20) }))
+  .handler(async ({ data }) => (await A()).daySummary(data.tab));

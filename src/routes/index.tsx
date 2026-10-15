@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Check, Loader2, Pencil, RefreshCw, Terminal, Trash2, AlertTriangle, Download } from "lucide-react";
-import { addNextDay, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
+import { addNextDay, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
 import { checkToday } from "@/lib/checks";
 import { Nav } from "@/components/Nav";
 import { getDashboard, runCommand } from "@/lib/slip.functions";
@@ -75,6 +75,8 @@ function Page() {
           <button onClick={refresh} className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-card hover:bg-accent" aria-label="รีเฟรช"><RefreshCw size={16} /></button>
         </div>
       </header>
+
+      <Suspense fallback={null}><DaySummary /></Suspense>
 
       <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Stat label="ยอดสุทธิรวม" value={totals.net} highlight />
@@ -312,5 +314,51 @@ function NextDayButton() {
     <button onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
       {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}เพิ่มวันถัดไป
     </button>
+  );
+}
+
+function DaySummary() {
+  const [tab, setTab] = useState("");
+  const { data } = useSuspenseQuery(queryOptions({ queryKey: ["daySummary", tab], queryFn: () => getDaySummary({ data: { tab } }), staleTime: 60_000, retry: false }));
+  const tot = data.accounts.reduce((t, a) => ({ in: t.in + a.received, out: t.out + a.moved, cash: t.cash + a.withdrawn, fee: t.fee + a.fee, dep: t.dep + a.deposit, wd: t.wd + a.withdraw }), { in: 0, out: 0, cash: 0, fee: 0, dep: 0, wd: 0 });
+  return (
+    <section className="mb-6 rounded-xl border border-border bg-card p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-lg font-semibold">สรุปรายบัญชีของแท็บ</h2>
+        <select value={data.tab} onChange={(e) => setTab(e.target.value)} className="h-9 rounded-lg border border-input bg-background px-3 text-sm">
+          {data.tabs.map((t) => <option key={t} value={t}>{t}</option>)}
+        </select>
+      </div>
+      <div className="max-h-96 overflow-auto">
+        <table className="w-full min-w-[720px] text-sm">
+          <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground">
+            <tr><th className="py-2">บัญชี</th><th className="text-right">เงินเข้า</th><th className="text-right">ย้ายออก</th><th className="text-right">กดเงิน</th><th className="text-right">ค่าธรรมเนียม</th><th className="text-right">ฝาก</th><th className="text-right">ถอน</th></tr>
+          </thead>
+          <tbody>
+            {data.accounts.map((a) => (
+              <tr key={a.name} className="border-t border-border">
+                <td className="py-2">{a.name}</td>
+                <td className="text-right font-mono text-primary">{fmtBaht(a.received)}</td>
+                <td className="text-right font-mono">{fmtBaht(a.moved)}</td>
+                <td className="text-right font-mono">{fmtBaht(a.withdrawn)}</td>
+                <td className="text-right font-mono text-destructive">{fmtBaht(a.fee)}</td>
+                <td className="text-right font-mono text-primary">{fmtBaht(a.deposit)}</td>
+                <td className="text-right font-mono">{fmtBaht(a.withdraw)}</td>
+              </tr>
+            ))}
+            <tr className="border-t-2 border-border font-semibold">
+              <td className="py-2">รวม</td>
+              <td className="text-right font-mono">{fmtBaht(tot.in)}</td>
+              <td className="text-right font-mono">{fmtBaht(tot.out)}</td>
+              <td className="text-right font-mono">{fmtBaht(tot.cash)}</td>
+              <td className="text-right font-mono">{fmtBaht(tot.fee)}</td>
+              <td className="text-right font-mono">{fmtBaht(tot.dep)}</td>
+              <td className="text-right font-mono">{fmtBaht(tot.wd)}</td>
+            </tr>
+          </tbody>
+        </table>
+        {!data.accounts.length && <p className="py-4 text-center text-sm text-muted-foreground">ไม่มีรายการ</p>}
+      </div>
+    </section>
   );
 }

@@ -53,7 +53,7 @@ export async function sheetsFetch<T = any>(path: string, init?: RequestInit): Pr
 }
 
 const q = (tab: string) => `'${tab.replace(/'/g, "''")}'`;
-export const rng = (tab: string, a1: string) => encodeURI(`${q(tab)}!${a1}`).replace(/#/g, "%23");
+export const rng = (tab: string, a1: string) => encodeURI(`${q(tab)}!${a1}`).replace(/#/g, "%23").replace(/\//g, "%2F");
 
 export async function listTabs(): Promise<{ title: string; sheetId: number }[]> {
   const d = await sheetsFetch<any>(`?fields=sheets.properties(sheetId,title)`);

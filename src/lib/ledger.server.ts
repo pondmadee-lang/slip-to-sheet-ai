@@ -2,8 +2,8 @@ import { z } from "zod";
 import { bangkokTime, matchAccount, normalizeBank, parseCommand, resolveCode, tabNameFor, toNum, type LedgerTx, type MasterAccount } from "./ledger";
 import * as sheets from "./sheets.server";
 
-const isDateTab = (t: string) => /^\d{6}$/.test(t);
-const tabOrder = (t: string) => Number(t.slice(4, 6) + t.slice(2, 4) + t.slice(0, 2));
+import { dg, isDailyTab as isDateTab } from "./ledger";
+const tabOrder = (x: string) => { const t = dg(x); return Number(t.slice(4, 6) + t.slice(2, 4) + t.slice(0, 2)); };
 
 export async function loadState() {
   const s = sheets;
