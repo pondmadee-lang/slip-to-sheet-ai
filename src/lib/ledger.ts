@@ -119,8 +119,11 @@ export function matchAccount(
   const runs = raw.split(/[xX*]+/).filter((r) => r.length >= 4);
   for (const run of runs) {
     if (run.length === 4) {
-      const byIssuer = accounts.filter((a) => sameBank(a) && slipKeyFor(a.bank, a.number, issuer) === run);
+      // Bank on the slip narrows colliding keys; if the bank was misread (no hit), fall back to key alone.
+      const keyHits = accounts.filter((a) => slipKeyFor(a.bank, a.number, issuer) === run);
+      const byIssuer = keyHits.filter(sameBank);
       if (byIssuer.length === 1) return byIssuer[0] ?? null;
+      if (byIssuer.length === 0 && keyHits.length === 1) return keyHits[0] ?? null;
       const byKey = accounts.filter((a) => sameBank(a) && a.code === run);
       if (byKey.length === 1) return byKey[0] ?? null;
     }
