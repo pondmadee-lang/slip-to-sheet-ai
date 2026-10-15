@@ -42,3 +42,5 @@ export const updateTx = createServerFn({ method: "POST" }).middleware([requireUn
 export const deleteTx = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ row: z.number().int().min(2).max(800) }).parse(d))
   .handler(async ({ data }) => (await A()).deleteTx(data.row));
+
+export const carryForward = createServerFn({ method: "POST" }).middleware([requireUnlocked]).handler(async () => (await A()).carryForward());

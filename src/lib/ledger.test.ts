@@ -47,3 +47,13 @@ describe("mask format follows the sender's bank", () => {
     expect(matchAccount(banks, { number: "xxx-x-x0662-x", bank: "SCB", issuer: "KBANK" })?.row).toBe(34);
   });
 });
+
+import { previousDailyTab } from "./ledger";
+describe("previousDailyTab", () => {
+  it("picks latest tab before today", () => {
+    expect(previousDailyTab(["ต้นฉบับ", "131069", "141069", "151069"], "151069")).toBe("141069");
+  });
+  it("crosses month boundary", () => {
+    expect(previousDailyTab(["300969", "011069"], "011069")).toBe("300969");
+  });
+});
