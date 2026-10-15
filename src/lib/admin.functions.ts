@@ -51,3 +51,4 @@ export const writeDepWd = createServerFn({ method: "POST" }).middleware([require
     totals: z.array(z.object({ name: z.string().min(1).max(200), amount: z.number().min(0).max(1_000_000_000) })).max(600),
   }).parse(d))
   .handler(async ({ data }) => (await A()).writeDepWd(data.kind, data.totals));
+export const addNextDay = createServerFn({ method: "POST" }).middleware([requireUnlocked]).handler(async () => (await A()).addNextDay());
