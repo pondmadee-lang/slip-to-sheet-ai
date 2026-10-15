@@ -7,3 +7,4 @@
 - [x] Today checks (unknown accounts, negative balances, missing fields)
 - [x] Monthly summary Excel download
 - [x] Shared-password lock for the web app
+- [ ] Bookmarklet: pull deposit/withdraw per account (AD/AE) from external back-office page into today's tab
