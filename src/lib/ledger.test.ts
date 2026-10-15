@@ -63,3 +63,9 @@ describe("previousDailyTab", () => {
     expect(previousDailyTab(["300969", "011069"], "011069")).toBe("300969");
   });
 });
+
+import { nextDailyTab as _next } from "./ledger";
+test("nextDailyTab rolls over month end", () => {
+  expect(_next(["301069", "311069", "ต้นฉบับ"], "151069")).toBe("011169");
+  expect(_next(["151069"], "151069")).toBe("161069");
+});

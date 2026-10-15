@@ -207,3 +207,11 @@ export function previousDailyTab(tabs: string[], today: string): string | null {
   const prev = tabs.filter((t) => /^\d{6}$/.test(t) && key(t) < k).sort((a, b) => key(b).localeCompare(key(a)));
   return prev[0] ?? null;
 }
+
+/** Daily tab name for the day after the latest existing daily tab (or tomorrow of `today` if none). */
+export function nextDailyTab(tabs: string[], today: string): string {
+  const key = (t: string) => t.slice(4, 6) + t.slice(2, 4) + t.slice(0, 2);
+  const latest = tabs.filter((t) => /^\d{6}$/.test(t)).sort((a, b) => key(b).localeCompare(key(a)))[0] ?? today;
+  const d = new Date(Date.UTC(2000 + Number(latest.slice(4, 6)) - 543 + 500, Number(latest.slice(2, 4)) - 1, Number(latest.slice(0, 2)) + 1, 5));
+  return tabNameFor(d);
+}

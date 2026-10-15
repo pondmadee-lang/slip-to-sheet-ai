@@ -198,3 +198,12 @@ export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: s
   if (values.length) await batchWrite([{ range: a1(today, `${col}2:${col}${values.length + 1}`), values }]);
   return { tab: today, col, written, missing: totals.filter((t) => !u.includes(t.name)).map((t) => t.name) };
 }
+
+/** Create the next daily tab (after the latest existing one) from the ต้นฉบับ template. */
+export async function addNextDay() {
+  const { nextDailyTab } = await import("./ledger");
+  const tabs = (await s.listTabs()).map((t) => t.title);
+  const name = nextDailyTab(tabs, tabNameFor());
+  const created = await s.ensureTab(name);
+  return { name, created };
+}

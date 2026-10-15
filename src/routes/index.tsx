@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Check, Loader2, Pencil, RefreshCw, Terminal, Trash2, AlertTriangle, Download } from "lucide-react";
-import { carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
+import { addNextDay, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
 import { checkToday } from "@/lib/checks";
 import { Nav } from "@/components/Nav";
 import { getDashboard, runCommand } from "@/lib/slip.functions";
@@ -71,6 +71,7 @@ function Page() {
           <label className="text-xs text-muted-foreground">ผู้ทำรายการ</label>
           <input value={operator} onChange={(e) => setOperator(e.target.value)} className="h-9 w-28 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
           <CarryButton onDone={refresh} />
+          <NextDayButton />
           <button onClick={refresh} className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-card hover:bg-accent" aria-label="รีเฟรช"><RefreshCw size={16} /></button>
         </div>
       </header>
@@ -292,6 +293,24 @@ function CarryButton({ onDone }: { onDone: () => void }) {
   return (
     <button onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
       {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}ดึงยอดยก
+    </button>
+  );
+}
+
+function NextDayButton() {
+  const run = useServerFn(addNextDay);
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    if (!confirm("สร้างแท็บรายวันถัดไปจากแท็บ ต้นฉบับ?")) return;
+    setBusy(true);
+    try {
+      const r = await run();
+      r.created ? toast.success(`สร้างแท็บ ${r.name} แล้ว`) : toast.info(`มีแท็บ ${r.name} อยู่แล้ว`);
+    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <button onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
+      {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}เพิ่มวันถัดไป
     </button>
   );
 }
