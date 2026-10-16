@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -10,7 +10,7 @@ import { Nav } from "@/components/Nav";
 import { bankClass } from "@/lib/bankStyle";
 import { Button } from "@/components/ui/button";
 import type { SlipHistory } from "@/lib/daily-review";
-import { getDashboard } from "@/lib/slip.functions";
+import { getDashboard, getSlipReview } from "@/lib/slip.functions";
 import { fmtBaht, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
 
 const dashQuery = (tab = "") => queryOptions({ queryKey: ["dashboard", tab], queryFn: () => getDashboard({ data: { tab } }), staleTime: Infinity, retry: false });
