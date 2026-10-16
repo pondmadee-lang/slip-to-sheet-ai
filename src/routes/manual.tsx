@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ArrowRightLeft, Banknote, ClipboardList, Loader2, Pencil, Trash2, X } from "lucide-react";
 import { addPending, deleteManual, deletePendingRow, editManual, editPendingRow, getDashboard, getPending, listManual, saveManual } from "@/lib/slip.functions";
 import { toNum } from "@/lib/ledger";
+import { FLOATING_DEPOSIT } from "@/lib/pending";
 import type { MasterAccount } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
 import { Button } from "@/components/ui/button";
@@ -18,9 +19,9 @@ export const Route = createFileRoute("/manual")({
   head: () => ({
     meta: [
       { title: "บันทึกด้วยมือ — ตารางเทพ" },
-      { name: "description", content: "ลงค่าคงค้าง กดเงิน และย้ายเงินแบบไม่มีสลิปลงตารางเทพจากหน้าเว็บ" },
+      { name: "description", content: "ลงฝากลอย ค่าคงค้าง กดเงิน และย้ายเงินแบบไม่มีสลิปลงตารางเทพจากหน้าเว็บ" },
       { property: "og:title", content: "บันทึกด้วยมือ — ตารางเทพ" },
-      { property: "og:description", content: "ฟอร์มลงค่าคงค้าง กดเงิน และย้ายเงินแบบง่าย" },
+      { property: "og:description", content: "บันทึกฝากลอย ค่าคงค้าง กดเงิน และย้ายเงินในตารางเทพ" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -33,6 +34,7 @@ const inp = "h-11 w-full rounded-xl border border-input bg-background px-3 text-
 const nowHM = () => new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" });
 const TABS = [
   { k: "pending", label: "ค่าคงค้าง", sub: "ช่อง N–S", icon: ClipboardList },
+  { k: "floating", label: "ฝากลอย", sub: "ยอด +", icon: Banknote },
   { k: "withdraw", label: "กดเงิน", sub: "ช่อง A–L", icon: Banknote },
   { k: "transfer", label: "ย้ายเงิน", sub: "ไม่มีสลิป", icon: ArrowRightLeft },
 ] as const;
@@ -72,17 +74,17 @@ function ManualPage() {
         </select>
         {day && <button type="button" onClick={() => setDay("")} className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">กลับวันนี้</button>}
       </div>
-      <div className="mt-4 grid grid-cols-3 gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {TABS.map(({ k, label, sub, icon: I }) => (
-          <button key={k} onClick={() => setTab(k)} className={`rounded-2xl border p-3 text-left transition ${tab === k ? "border-primary bg-primary text-primary-foreground shadow-md" : "border-border bg-card hover:border-primary/50"}`}>
+          <Button variant="outline" key={k} onClick={() => setTab(k)} className={`h-auto flex-col items-start whitespace-normal rounded-xl border p-3 text-left transition ${tab === k ? "border-primary bg-primary text-primary-foreground shadow-md" : "border-border bg-card hover:border-primary/50"}`}>
             <I size={18} />
             <p className="mt-2 text-sm font-semibold">{label}</p>
             <p className={`text-[11px] ${tab === k ? "opacity-80" : "text-muted-foreground"}`}>{sub}</p>
-          </button>
+          </Button>
         ))}
       </div>
       <div className="mt-4">
-        <Suspense fallback={<Loader2 className="mx-auto animate-spin" />}>{tab === "pending" ? <PendingForm key={day} day={day} accounts={data.accounts} /> : <MoveForm key={tab + day} day={day} kind={tab} accounts={data.accounts} />}</Suspense>
+        <Suspense fallback={<Loader2 className="mx-auto animate-spin" />}>{tab === "pending" || tab === "floating" ? <PendingForm key={tab + day} day={day} accounts={data.accounts} floating={tab === "floating"} /> : <MoveForm key={tab + day} day={day} kind={tab} accounts={data.accounts} />}</Suspense>
       </div>
     </div>
   );
@@ -94,7 +96,7 @@ function useAuthor() {
   return [author, (v: string) => { set(v); localStorage.setItem("manual-author", v); }] as const;
 }
 
-function PendingForm({ accounts, day }: { accounts: MasterAccount[]; day: string }) {
+function PendingForm({ accounts, day, floating = false }: { accounts: MasterAccount[]; day: string; floating?: boolean }) {
   const { data } = useSuspenseQuery(pendingQuery(day));
   const qc = useQueryClient();
   const add = useServerFn(addPending);
@@ -104,21 +106,28 @@ function PendingForm({ accounts, day }: { accounts: MasterAccount[]; day: string
   const [author, setAuthor] = useAuthor();
   const [time, setTime] = useState("");
   const [account, setAccount] = useState("");
-  const [type, setType] = useState("อื่นๆ");
+  const [type, setType] = useState(floating ? FLOATING_DEPOSIT : "อื่นๆ");
   const [detail, setDetail] = useState("");
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
+  const positiveOnly = floating || type.trim() === FLOATING_DEPOSIT;
+  const label = floating ? FLOATING_DEPOSIT : "ค่าคงค้าง";
+  const rows = data.items.filter((r) => floating ? r.type.trim() === FLOATING_DEPOSIT : r.type.trim() !== FLOATING_DEPOSIT);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!accounts.some((a) => a.name === account)) { toast.error("เลือกบัญชีจากรายการ"); return; }
+    if (positiveOnly && Number(amount) <= 0) { toast.error("ยอดฝากลอยต้องเป็นบวก"); return; }
     setBusy(true);
     try {
       const r = editing
         ? await edit({ data: { tab: data.tab, row: editing.row, expect: expectOf(editing.author, editing.account, editing.amount), author, time: time || editing.time, account, type, detail, amount: Number(amount) } })
         : await add({ data: { author, time: time || undefined, account, type, detail, amount: Number(amount), tab: day || undefined } });
-      toast.success(editing ? "แก้ไขค่าคงค้างแล้ว" : "ลงค่าคงค้างแล้ว", { description: `${r.tab} แถว ${r.row}` });
+      toast.success(editing ? `แก้ไข${label}แล้ว` : `ลง${label}แล้ว`, { description: `${r.tab} แถว ${r.row}` });
       setDetail(""); setAmount(""); setTime(""); setEditing(null);
       qc.invalidateQueries({ queryKey: ["pending"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["daySummary"] });
+      qc.invalidateQueries({ queryKey: ["monthly"] });
     } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
   };
   return (
@@ -128,37 +137,37 @@ function PendingForm({ accounts, day }: { accounts: MasterAccount[]; day: string
           <div className="sm:col-span-2"><Field label="ผู้ทำรายการ" col="N"><input required value={author} onChange={(e) => setAuthor(e.target.value)} className={inp} /></Field></div>
           <div className="sm:col-span-1"><Field label="เวลา" col="O"><input type="time" value={time} onChange={(e) => setTime(e.target.value)} placeholder={nowHM()} className={inp} /></Field></div>
           <div className="sm:col-span-3"><Field label="บัญชี" col="P"><AccountSelect accounts={accounts} value={account} onChange={setAccount} /></Field></div>
-          <div className="sm:col-span-2"><Field label="รายการ" col="Q"><input value={type} onChange={(e) => setType(e.target.value)} className={inp} /></Field></div>
-          <div className="sm:col-span-2"><Field label="รายละเอียด" col="R"><input required value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="เช่น ซื้อผัดไท" className={inp} /></Field></div>
-          <div className="sm:col-span-2"><Field label="ยอดเงิน (+ / −)" col="S"><input required aria-label="ยอดคงค้าง" type="text" value={amount} onChange={(e) => setAmount(e.target.value)} pattern="[+-]?[0-9]+([.][0-9]{1,2})?" className={`${inp} font-mono`} /></Field></div>
+          <div className="sm:col-span-2"><Field label="รายการ" col="Q"><input value={type} readOnly={floating} onChange={(e) => setType(e.target.value)} className={inp} /></Field></div>
+          <div className="sm:col-span-2"><Field label="รายละเอียด" col="R"><input required value={detail} onChange={(e) => setDetail(e.target.value)} placeholder={floating ? "รายละเอียดฝากลอย" : "เช่น ซื้อผัดไท"} className={inp} /></Field></div>
+          <div className="sm:col-span-2"><Field label={positiveOnly ? "ยอดฝากลอย (+)" : "ยอดเงิน (+ / −)"} col="S"><input required aria-label={floating ? "ยอดฝากลอย" : "ยอดคงค้าง"} type="text" inputMode={positiveOnly ? "decimal" : "text"} value={amount} onChange={(e) => setAmount(e.target.value)} pattern={positiveOnly ? "[+]?[0-9]+([.][0-9]{1,2})?" : "[+-]?[0-9]+([.][0-9]{1,2})?"} className={`${inp} font-mono`} /></Field></div>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">{editing ? `กำลังแก้ไขแถว ${editing.row}` : ""}</p>
         <div className="mt-3 flex gap-2">
-          <Button type="submit" disabled={busy || !Number.isFinite(Number(amount)) || Number(amount) === 0 || Math.abs(Number(amount)) > 100_000_000} className="h-11 flex-1">{busy && <Loader2 size={16} className="animate-spin" />}{editing ? `บันทึกการแก้ไขแถว ${editing.row}` : "บันทึกค่าคงค้าง"}</Button>
+          <Button type="submit" disabled={busy || !Number.isFinite(Number(amount)) || Number(amount) === 0 || (positiveOnly && Number(amount) < 0) || Math.abs(Number(amount)) > 100_000_000} className="h-11 flex-1">{busy && <Loader2 size={16} className="animate-spin" />}{editing ? `บันทึกการแก้ไขแถว ${editing.row}` : `บันทึก${label}`}</Button>
           {editing && <Button variant="outline" type="button" onClick={() => { setEditing(null); setDetail(""); setAmount(""); setTime(""); }} className="h-11"><X size={14} />ยกเลิก</Button>}
         </div>
       </form>
       <section className="mt-4 rounded-2xl border border-border bg-card p-4">
-        <h2 className="mb-2 font-display font-semibold">ค่าคงค้างในแท็บ {data.tab} ({data.items.length})</h2>
+        <h2 className="mb-2 font-display font-semibold">{label}ในแท็บ {data.tab} ({rows.length})</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1.5">แถว</th><th>N ผู้ทำ</th><th>O เวลา</th><th>P บัญชี</th><th>Q รายการ</th><th>R รายละเอียด</th><th className="text-right">S ยอด</th><th /></tr></thead>
             <tbody>
-              {data.items.map((r) => (
+              {rows.map((r) => (
                 <tr key={r.row} className="border-t border-border">
                   <td className="py-1.5 font-mono text-muted-foreground">{r.row}</td><td>{r.author}</td><td className="font-mono">{r.time}</td><td>{r.account}</td><td>{r.type}</td><td>{r.detail}</td><td className="text-right font-mono">{r.amount}</td>
                   <td className="whitespace-nowrap pl-2 text-right">
                     <RowActions disabled={busy} onEdit={() => { setEditing(r); setAuthor(r.author); setTime(r.time); setAccount(r.account); setType(r.type || "อื่นๆ"); setDetail(r.detail); setAmount(String(toNum(r.amount))); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                       onDelete={async () => {
-                        if (!confirm(`ลบค่าคงค้างแถว ${r.row} (${r.account} ${r.amount})?`)) return;
+                        if (!confirm(`ลบ${label}แถว ${r.row} (${r.account} ${r.amount})?`)) return;
                         setBusy(true);
-                        try { await del({ data: { tab: data.tab, row: r.row, expect: expectOf(r.author, r.account, r.amount) } }); toast.success("ลบแล้ว"); qc.invalidateQueries({ queryKey: ["pending"] }); }
+                        try { await del({ data: { tab: data.tab, row: r.row, expect: expectOf(r.author, r.account, r.amount) } }); toast.success("ลบแล้ว"); qc.invalidateQueries({ queryKey: ["pending"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["daySummary"] }); qc.invalidateQueries({ queryKey: ["monthly"] }); }
                         catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
                       }} />
                   </td>
                 </tr>
               ))}
-              {!data.items.length && <tr><td colSpan={8} className="py-4 text-center text-muted-foreground">ยังไม่มีรายการ</td></tr>}
+              {!rows.length && <tr><td colSpan={8} className="py-4 text-center text-muted-foreground">ยังไม่มีรายการ</td></tr>}
             </tbody>
           </table>
         </div>
