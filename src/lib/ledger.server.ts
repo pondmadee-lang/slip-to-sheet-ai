@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { bangkokTime, matchAccount, normalizeBank, parseCommand, resolveCode, tabNameFor, toNum, type LedgerTx, type MasterAccount } from "./ledger";
 import * as sheets from "./sheets.server";
+import { latestSlips, visibleSlips, type SlipHistory } from "./daily-review";
 
 import { dg, isDailyTab as isDateTab } from "./ledger";
 const tabOrder = (x: string) => { const t = dg(x); return Number(t.slice(4, 6) + t.slice(2, 4) + t.slice(0, 2)); };
 
-export async function loadState(view?: string) {
+export async function loadState(view?: string, fresh = false) {
   const s = sheets;
   const tabs = (await s.listTabs()).map((t) => t.title);
   const today = view && isDateTab(view) && tabs.includes(view) ? view : tabNameFor();
@@ -15,7 +16,7 @@ export async function loadState(view?: string) {
   const prev = dated.filter((t) => tabOrder(t) < tabOrder(today)).pop();
   const ranges = [s.rng(source, "U2:AH534"), s.rng("Slip Account Mapping", "A2:G400"), s.rng(source, "A2:L800")];
   if (prev) ranges.push(s.rng(prev, "C2:C800"));
-  const [uRows = [], mapRows = [], txRows = [], prevNotes] = await s.batchGet(ranges);
+  const [uRows = [], mapRows = [], txRows = [], prevNotes] = await s.batchGet(ranges, fresh);
 
   const codes = new Map<string, string>();
   for (const r of mapRows) if (r[0] && r[1]) codes.set(r[1].trim(), String(r[0]).trim());
@@ -191,86 +192,100 @@ export async function executeCommand(command: string, author: string) {
 
 // ---- Slip log: every photo the bot receives is appended to "Slip Log" so missed slips can be found later. ----
 const LOG = "Slip Log";
-export type SlipLogEntry = { tab: string; time: string; msgId: string; result: string; ref: string; amount: string; row: string; note: string; raw?: string };
+export type SlipLogEntry = SlipHistory;
 
 let logReady = false;
-export async function logSlip(e: Omit<SlipLogEntry, "tab" | "time">) {
-  try {
-    const s = sheets;
-    if (!logReady && !(await s.listTabs()).some((t) => t.title === LOG)) {
-      await s.sheetsFetch(`:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: [{ addSheet: { properties: { title: LOG } } }] }) });
-      await s.sheetsFetch(`/values/${s.rng(LOG, "A1:I1")}:append?valueInputOption=RAW`, { method: "POST", body: JSON.stringify({ values: [["แท็บ", "เวลารับ", "ข้อความ", "ผล", "เลขอ้างอิง", "ยอด", "แถว", "หมายเหตุ", "ข้อมูลสลิป"]] }) });
+export async function logSlip(e: Omit<SlipLogEntry, "tab" | "time"> & { tab?: string | undefined; time?: string | undefined }) {
+  if (!logReady) {
+    if (!(await sheets.listTabs()).some((t) => t.title === LOG)) {
+      await sheets.sheetsFetch(`:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: [{ addSheet: { properties: { title: LOG } } }] }) });
     }
+    await sheets.sheetsFetch(`/values/${sheets.rng(LOG, "A1:K1")}?valueInputOption=RAW`, { method: "PUT", body: JSON.stringify({ values: [["แท็บ", "เวลารับ", "ข้อความ", "ผล", "เลขอ้างอิง", "ยอด", "แถว", "หมายเหตุ", "ข้อมูลสลิป", "แชต", "รหัสรูป Telegram"]] }) });
     logReady = true;
-    const values = [[tabNameFor(), bangkokTime(), e.msgId, e.result, e.ref, e.amount, e.row, e.note.slice(0, 300), (e.raw ?? "").slice(0, 2000)]];
-    await s.sheetsFetch(`/values/${s.rng(LOG, "A:I")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: "POST", body: JSON.stringify({ values }) });
-  } catch (err) { console.error("slip log failed", err); }
+  }
+  const values = [[e.tab ?? tabNameFor(), e.time ?? bangkokTime(), e.msgId, e.result, e.ref, e.amount, e.row, e.note.slice(0, 1000), e.raw ?? "", e.chatId ?? "", e.fileId ?? ""]];
+  await sheets.sheetsFetch(`/values/${sheets.rng(LOG, "A:K")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: "POST", body: JSON.stringify({ values }) });
 }
 
-/** Slips the bot received for a tab that are not (or no longer) in the sheet. */
 export async function findMissing(tab?: string) {
   const day = tab && isDateTab(tab) ? tab : tabNameFor();
-  const s = sheets;
-  const titles = (await s.listTabs()).map((t) => t.title);
-  if (!titles.includes(LOG)) return { tab: day, received: 0, ok: 0, missing: [] as (SlipLogEntry & { reason: string })[] };
-  const [log = [], notes = []] = await s.batchGet([s.rng(LOG, "A2:I5000"), ...(titles.includes(day) ? [s.rng(day, "C2:C800")] : [])]);
-  const refs = new Set<string>();
-  for (const r of notes) { const m = String(r[0] ?? "").match(/REF:(\S+)/); if (m?.[1]) refs.add(m[1]); }
-  // Latest log line per message wins (Telegram may retry).
-  const byMsg = new Map<string, SlipLogEntry>();
-  for (const r of log) {
-    if (r[0] !== day) continue;
-    const e = { tab: r[0] ?? "", time: r[1] ?? "", msgId: r[2] ?? "", result: r[3] ?? "", ref: r[4] ?? "", amount: r[5] ?? "", row: r[6] ?? "", note: r[7] ?? "", raw: r[8] ?? "" };
-    byMsg.set(e.msgId || `${e.time}-${byMsg.size}`, e);
-  }
+  const titles = (await sheets.listTabs()).map((t) => t.title);
+  const empty = { tab: day, received: 0, ok: 0, entries: [] as SlipLogEntry[], missing: [] as (SlipLogEntry & { reason: string })[] };
+  if (!titles.includes(LOG)) return empty;
+  const [log = [], notes = []] = await sheets.batchGet([sheets.rng(LOG, "A2:K5000"), ...(titles.includes(day) ? [sheets.rng(day, "C2:C800")] : [])]);
+  const refs = new Set(notes.map((r) => String(r[0] ?? "").match(/REF:(\S+)/)?.[1]).filter(Boolean));
+  const entries = visibleSlips(latestSlips(log, day));
   const missing: (SlipLogEntry & { reason: string })[] = [];
   let ok = 0;
-  for (const e of byMsg.values()) {
-    if (e.result === "ไม่ใช่สลิป" || e.result === "ซ้ำ") continue;
+  for (const e of entries) {
     if (e.result === "บันทึก" || e.result === "รอตรวจ") {
       if (e.ref && !refs.has(e.ref)) missing.push({ ...e, reason: "บันทึกแล้วแต่ไม่พบในชีต (อาจถูกลบ)" });
       else ok++;
     } else missing.push({ ...e, reason: e.result });
   }
-  return { tab: day, received: byMsg.size, ok, missing };
+  return { tab: day, received: entries.length, ok, entries, missing };
 }
 
 /** Post a missed slip from its Slip Log entry into its daily tab (no need to resend the photo). */
 const reposting = new Set<string>();
-export async function repostSlip(tab: string, msgId: string, pickFrom?: string, pickTo?: string) {
+export async function repostSlip(tab: string, msgId: string, pickFrom?: string, pickTo?: string, chatId?: string) {
   // Lock per slip: a second click/tab while the first is still writing is rejected instead of writing twice.
-  const key = `${tab}|${msgId}`;
+  const key = `${tab}|${chatId ?? ""}|${msgId}`;
   if (reposting.has(key)) throw new Error("สลิปนี้กำลังลงรายการอยู่ กรุณารอสักครู่");
   reposting.add(key);
-  try { return await repostOnce(tab, msgId, pickFrom, pickTo); } finally { reposting.delete(key); }
+  try { return await repostOnce(tab, msgId, pickFrom, pickTo, chatId); } finally { reposting.delete(key); }
 }
 
-async function repostOnce(tab: string, msgId: string, pickFrom?: string, pickTo?: string) {
+async function repostOnce(tab: string, msgId: string, pickFrom?: string, pickTo?: string, chatId?: string) {
   const s = sheets;
-  const [log = [], notes = [], times = []] = await s.batchGet([s.rng(LOG, "A2:I5000"), s.rng(tab, "C2:C800"), s.rng(tab, "A2:L800")], true);
-  const row = [...log].reverse().find((r) => r[0] === tab && r[2] === msgId);
+  const [log = [], notes = [], times = []] = await s.batchGet([s.rng(LOG, "A2:K5000"), s.rng(tab, "C2:C800"), s.rng(tab, "A2:L800")], true);
+  const row = [...log].reverse().find((r) => r[0] === tab && r[2] === msgId && (!chatId || r[9] === chatId));
   if (!row) throw new Error("ไม่พบรายการใน Slip Log");
   const sheetRefs = new Set(notes.map((r) => String(r[0] ?? "").match(/REF:(\S+)/)?.[1]).filter(Boolean));
   const logRef = (row[4] ?? "").trim();
   if (logRef && sheetRefs.has(logRef)) throw new Error("สลิปนี้ลงชีตแล้ว (เลขอ้างอิงซ้ำ)");
   if (!logRef && String(row[7] ?? "").startsWith("ลงย้อนหลัง") && times.some((r, i) => String(i + 2) === row[6] && r[3])) throw new Error("สลิปนี้ลงรายการย้อนหลังไปแล้ว");
+  if (row[3] === "ซ้ำ" || row[3] === "ไม่ใช่สลิป") throw new Error("รูปนี้ไม่ต้องลงรายการ");
   let slip: any = null;
-  try { slip = row[8] ? JSON.parse(row[8]) : null; } catch { /* old entry */ }
+  try { slip = row[8] ? JSON.parse(row[8]) : null; } catch { /* legacy entry */ }
+  if ((!slip?.amount && !toNum(row[5])) || (row[10] && (row[3] === "อ่านไม่สำเร็จ" || row[3] === "รับรูป"))) {
+    if (!row[10]) throw new Error("ไม่มีรหัสรูปเดิม — กรุณาส่งรูปเข้าบอทใหม่");
+    try {
+      const { downloadAsDataUrl } = await import("./telegram.server");
+      const { readSlip } = await import("./ai.server");
+      slip = await readSlip(await downloadAsDataUrl(row[10]));
+    } catch (error) {
+      await logSlip({ tab, time: row[1], msgId, chatId: row[9], fileId: row[10], result: "อ่านไม่สำเร็จ", ref: row[4] ?? "", amount: row[5] ?? "", row: "", note: String(error) });
+      throw error;
+    }
+    await logSlip({ tab, time: row[1], msgId, chatId: row[9], fileId: row[10], result: slip.is_slip ? "อ่านแล้ว" : "ไม่ใช่สลิป", ref: slip.reference ?? "", amount: String(slip.amount ?? ""), row: "", note: "อ่านใหม่", raw: JSON.stringify(slip) });
+    if (!slip.is_slip) throw new Error("รูปนี้ไม่ใช่สลิป — ซ่อนจากรายการตรวจแล้ว");
+  }
   const amount = Number(slip?.amount ?? toNum(row[5]));
-  if (!amount) throw new Error("ไม่มียอดเงินของสลิปนี้ (รายการเก่า) — กรุณาส่งรูปเข้าบอทใหม่");
-  const st = await loadState(tab);
+  if (!amount) throw new Error("อ่านยอดเงินไม่ได้ — กรุณาส่งรูปชัดเจนเข้าบอทใหม่");
+  const st = await loadState(tab, true);
   if (st.today !== tab) throw new Error(`ไม่พบแท็บ ${tab}`);
   const from = pickFrom || (slip && matchAccount(st.accounts, { number: slip.from_account, name: slip.from_name, bank: slip.from_bank, issuer: slip.from_bank })?.name);
   const to = pickTo || (slip && matchAccount(st.accounts, { number: slip.to_account, name: slip.to_name, bank: slip.to_bank, issuer: slip.from_bank })?.name)
     || (slip ? `${slip.to_name ?? ""} ${slip.to_bank ?? ""} ${slip.to_account ?? ""}`.trim() : "");
-  if (!from) throw new Error("ต้องเลือกบัญชีต้นทาง");
+  if (!from) {
+    await logSlip({ tab, time: row[1], msgId, chatId: row[9], fileId: row[10], result: "จับคู่ไม่ได้", ref: slip?.reference ?? row[4] ?? "", amount: String(amount), row: "", note: "ต้องเลือกบัญชีต้นทาง", raw: JSON.stringify(slip) });
+    throw new Error("ต้องเลือกบัญชีต้นทาง — เปิดตรวจสลิปตกหล่นใหม่เพื่อเลือกบัญชี");
+  }
   const ref = (slip?.reference ?? row[4] ?? "").trim() || undefined;
-  const saved = await save({
-    kind: "transfer", from, to, amount, fee: slip?.fee || undefined,
+  if (!ref && st.transactions.some((t) => t.from === from && t.to === to && t.time === slip?.time && Math.abs(toNum(t.out)) === amount)) throw new Error("พบรายการเวลา บัญชี และยอดเดียวกันแล้ว — ไม่ลงซ้ำ");
+  if (ref && st.refs.has(`REF:${ref}`)) {
+    await logSlip({ tab, time: row[1], msgId, chatId: row[9], fileId: row[10], result: "ซ้ำ", ref, amount: String(amount), row: "", note: "เลขอ้างอิงนี้ลงชีตแล้ว", raw: JSON.stringify(slip) });
+    throw new Error("สลิปนี้ลงชีตแล้ว — ไม่ลงซ้ำ");
+  }
+  let saved: Awaited<ReturnType<typeof save>>;
+  try { saved = await save({ kind: "transfer", from, to, amount, fee: slip?.fee || undefined,
     time: slip?.time && /^\d{2}:\d{2}$/.test(slip.time) ? slip.time : undefined,
     reference: ref, slipBank: slip?.from_bank || undefined, author: "บอท",
-  }, st, tab);
-  const values = [[tab, bangkokTime(), msgId, saved.status === "รอตรวจ" ? "รอตรวจ" : "บันทึก", ref ?? "", String(amount), String(saved.row), `ลงย้อนหลัง ${from} → ${to}`, row[8] ?? ""]];
-  await s.sheetsFetch(`/values/${s.rng(LOG, "A:I")}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: "POST", body: JSON.stringify({ values }) });
+  }, st, tab); } catch (error) {
+    await logSlip({ tab, time: row[1], msgId, chatId: row[9], fileId: row[10], result: "บันทึกไม่สำเร็จ", ref: ref ?? "", amount: String(amount), row: "", note: String(error), raw: JSON.stringify(slip) });
+    throw error;
+  }
+  await logSlip({ tab, time: row[1], msgId, chatId: row[9], fileId: row[10], result: saved.status === "รอตรวจ" ? "รอตรวจ" : "บันทึก", ref: ref ?? "", amount: String(amount), row: String(saved.row), note: `ลงย้อนหลัง ${from} → ${to}`, raw: JSON.stringify(slip) });
   return saved;
 }

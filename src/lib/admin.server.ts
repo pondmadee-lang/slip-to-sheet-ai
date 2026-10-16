@@ -225,19 +225,14 @@ export async function addNextDay() {
   return { name, created };
 }
 
-/** Per-account in/out/fee totals for one daily tab (defaults to the latest). */
+/** Display exactly the daily sheet's calculated U:AF values. */
 export async function daySummary(tab: string) {
-  const { summarizeMonth } = await import("./monthly");
+  const { sheetDaily } = await import("./daily-review");
   const tabs = (await s.listTabs()).map((t) => t.title).filter(isDateTab).sort((a, b) => { const k = (x: string) => dg(x).slice(4) + dg(x).slice(2, 4) + dg(x).slice(0, 2); return k(b).localeCompare(k(a)); });
-  const pick = tabs.includes(tab) ? tab : tabs[0] ?? "";
-  if (!pick) return { tab: "", tabs, accounts: [] as never[] };
-  const { toNum } = await import("./ledger");
-  const [rows = [], blk = []] = await s.batchGet([s.rng(pick, "A2:L800"), s.rng(pick, `U2:AF${LAST}`)]);
-  const txs = rows.map((r) => ({ day: pick, from: r[3] ?? "", fromType: r[4] ?? "", out: r[6] ?? "", to: r[7] ?? "", toType: r[8] ?? "", in: r[9] ?? "", fee: r[10] ?? "", status: r[11] ?? "" }));
-  const dw = new Map(blk.filter((r) => (r[0] ?? "").trim()).map((r) => [(r[0] ?? "").trim(), { carry: toNum(r[2] ?? ""), deposit: Math.abs(toNum(r[9] ?? "")), withdraw: Math.abs(toNum(r[10] ?? "")), balance: toNum(r[11] ?? "") }]));
-  const base = summarizeMonth(txs).accounts.map((a) => ({ ...a, carry: 0, deposit: 0, withdraw: 0, balance: 0, ...dw.get(a.name) }));
-  for (const [name, v] of dw) if ((v.carry || v.deposit || v.withdraw || v.balance) && !base.some((a) => a.name === name)) base.push({ name, received: 0, moved: 0, withdrawn: 0, fee: 0, net: 0, count: 0, ...v });
-  return { tab: pick, tabs, accounts: base };
+  const pick = tab || tabs[0] || "";
+  if (!tabs.includes(pick)) return { tab: pick, tabs, ...sheetDaily([]) };
+  const [grid = []] = await s.batchGet([s.rng(pick, `U1:AF${LAST}`)]);
+  return { tab: pick, tabs, ...sheetDaily(grid) };
 }
 
 /** Clear a daily tab's hand-typed deposit (AD) and/or withdrawal (AE) column. */

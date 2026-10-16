@@ -7,6 +7,7 @@ import { Loader2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { getDashboard } from "@/lib/slip.functions";
 import { addAccount, deleteAccount, updateAccount } from "@/lib/admin.functions";
 import { fmtBaht, type MasterAccount } from "@/lib/ledger";
+import { MasterAccounts } from "@/components/MasterAccounts";
 import { Nav } from "@/components/Nav";
 
 const dashQuery = queryOptions({ queryKey: ["dashboard"], queryFn: () => getDashboard(), staleTime: 60_000, retry: false });
@@ -82,6 +83,7 @@ function AccountsPage() {
           </table>
         </div>
       </section>
+      <MasterAccounts accounts={data.accounts} />
     </div>
   );
 }
@@ -90,7 +92,7 @@ function AccountForm({ account, onClose, onDone }: { account: MasterAccount | nu
   const add = useServerFn(addAccount);
   const upd = useServerFn(updateAccount);
   const [person, setPerson] = useState(account ? personOf(account) : "");
-  const [bank, setBank] = useState<(typeof BANKS)[number]>((BANKS as readonly string[]).includes(account?.bank ?? "") ? (account!.bank as (typeof BANKS)[number]) : "KBANK");
+  const [bank, setBank] = useState<(typeof BANKS)[number]>((BANKS as readonly string[]).includes(account?.bank ?? "") ? (account?.bank as (typeof BANKS)[number]) : "KBANK");
   const [number, setNumber] = useState(account?.number ?? "");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);

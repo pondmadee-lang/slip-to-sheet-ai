@@ -7,8 +7,9 @@ const L = () => import("./ledger.server");
 export const getDashboard = createServerFn({ method: "GET" }).middleware([requireUnlocked])
   .inputValidator((d: { tab?: string } | undefined) => ({ tab: String(d?.tab ?? "").slice(0, 20) }))
   .handler(async ({ data }) => {
-  const st = await (await L()).loadState(data.tab);
-  return { tabs: st.dated, realToday: (await import("./ledger")).tabNameFor(), today: st.today, hasToday: st.hasToday, source: st.source, accounts: st.accounts, transactions: st.transactions };
+  const ledger = await L();
+  const [st, slips] = await Promise.all([ledger.loadState(data.tab), ledger.findMissing(data.tab)]);
+  return { tabs: st.dated, realToday: (await import("./ledger")).tabNameFor(), today: st.today, hasToday: st.hasToday, source: st.source, accounts: st.accounts, transactions: st.transactions, slips };
 });
 
 export const runCommand = createServerFn({ method: "POST" }).middleware([requireUnlocked])

@@ -1,46 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-const GW = "https://connector-gateway.lovable.dev/telegram";
-
 async function secretFor(key: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`telegram-webhook:${key}`));
   return btoa(String.fromCharCode(...new Uint8Array(d))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function hdr() {
-  return {
-    Authorization: `Bearer ${process.env['LOVABLE_API_KEY']}`,
-    "X-Connection-Api-Key": process.env['TELEGRAM_API_KEY']!,
-  };
-}
-
 async function tg(method: string, body: object) {
-  const r = await fetch(`${GW}/${method}`, {
-    method: "POST",
-    headers: { ...hdr(), "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!r.ok) console.error(`Telegram ${method} ${r.status}: ${await r.text()}`);
-  return r.ok ? r.json() : null;
+  return (await import("@/lib/telegram.server")).telegramCall(method, body);
 }
 
 const reply = (chat_id: number, text: string, reply_to?: number) =>
   tg("sendMessage", { chat_id, text, parse_mode: "HTML", reply_parameters: reply_to ? { message_id: reply_to } : undefined });
 
-const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c]!);
-
-async function downloadAsDataUrl(fileId: string) {
-  const f: any = await tg("getFile", { file_id: fileId });
-  const path = f?.result?.file_path;
-  if (!path) throw new Error("ดาวน์โหลดรูปไม่สำเร็จ");
-  const r = await fetch(`${GW}/file/${path}`, { headers: hdr() });
-  if (!r.ok) throw new Error("ดาวน์โหลดรูปไม่สำเร็จ");
-  const buf = new Uint8Array(await r.arrayBuffer());
-  let bin = "";
-  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-  const mime = path.endsWith(".png") ? "image/png" : path.endsWith(".webp") ? "image/webp" : "image/jpeg";
-  return `data:${mime};base64,${btoa(bin)}`;
-}
+const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c] ?? c);
 
 async function handle(msg: any) {
   const chat = msg.chat.id as number;
@@ -49,13 +21,18 @@ async function handle(msg: any) {
 
   const photoId = msg.photo?.length ? msg.photo[msg.photo.length - 1].file_id : msg.document?.mime_type?.startsWith("image/") ? msg.document.file_id : null;
   if (photoId) {
-    await tg("sendChatAction", { chat_id: chat, action: "typing" });
+    try { await tg("sendChatAction", { chat_id: chat, action: "typing" }); } catch { /* cosmetic notification must not prevent receipt */ }
     const mid = String(msg.message_id);
+    const metadata = { msgId: mid, chatId: String(chat), fileId: String(photoId) };
+    // Persist only text identifiers before attempting download/OCR.
+    const old = (await L.findMissing()).entries.find((e) => e.msgId === mid && e.chatId === String(chat));
+    if (old && ["บันทึก", "รอตรวจ"].includes(old.result)) return reply(chat, "รายการนี้ถูกดำเนินการแล้ว — ไม่ลงซ้ำ", msg.message_id);
+    await L.logSlip({ ...metadata, result: "รับรูป", ref: "", amount: "", row: "", note: msg.caption ?? "" });
     let r: Awaited<ReturnType<typeof L.scanImage>>;
-    try { r = await L.scanImage(await downloadAsDataUrl(photoId)); }
-    catch (e: any) { await L.logSlip({ msgId: mid, result: "อ่านไม่สำเร็จ", ref: "", amount: "", row: "", note: String(e?.message ?? e) }); throw e; }
+    try { r = await L.scanImage(await (await import("@/lib/telegram.server")).downloadAsDataUrl(photoId)); }
+    catch (e: any) { await L.logSlip({ ...metadata, result: "อ่านไม่สำเร็จ", ref: "", amount: "", row: "", note: String(e?.message ?? e) }); throw e; }
     const s = r.slip;
-    const log = (result: string, row = "", note = "") => L.logSlip({ msgId: mid, result, ref: s.reference?.trim() ?? "", amount: String(s.amount ?? ""), row, note, raw: JSON.stringify(s) });
+    const log = (result: string, row = "", note = "") => L.logSlip({ ...metadata, result, ref: s.reference?.trim() ?? "", amount: String(s.amount ?? ""), row, note, raw: JSON.stringify(s) });
     if (!s.is_slip) { await log("ไม่ใช่สลิป"); return reply(chat, "❌ รูปนี้ไม่ใช่สลิปโอนเงิน", msg.message_id); }
     const info = `💸 <b>${(s.amount ?? 0).toLocaleString("th-TH", { minimumFractionDigits: 2 })} ฿</b> · ${s.time ?? "-"}\nจาก: ${esc(r.fromName ?? `${s.from_bank ?? ""} ${s.from_name ?? ""} ${s.from_account ?? ""}`)}${r.fromName ? " ✅" : " ⚠️"}\nถึง: ${esc(r.toName ?? `${s.to_bank ?? ""} ${s.to_name ?? ""} ${s.to_account ?? ""}`)}${r.toName ? " ✅" : " ⚠️"}\nอ้างอิง: <code>${esc(s.reference ?? "-")}</code>`;
     if (r.duplicate) { await log("ซ้ำ", "", r.duplicate); return reply(chat, `⛔ สลิปซ้ำ — ${esc(r.duplicate)}\n\n${info}`, msg.message_id); }
@@ -71,7 +48,7 @@ async function handle(msg: any) {
       reference: s.reference?.trim() || undefined,
       slipBank: s.from_bank || undefined,
       author,
-    }, r.state); } catch (e: any) { await log("บันทึกไม่สำเร็จ", "", String(e?.message ?? e)); throw e; }
+    }, await L.loadState(undefined, true)); } catch (e: any) { await log("บันทึกไม่สำเร็จ", "", String(e?.message ?? e)); throw e; }
     await log(saved.status === "รอตรวจ" ? "รอตรวจ" : "บันทึก", String(saved.row), `${r.fromName} → ${r.toName ?? ""}`);
     return reply(chat, saved.status === "รอตรวจ" ? `⚠️ บันทึกเป็น "รอตรวจ" แท็บ ${saved.tab} แถว ${saved.row} — ไม่พบใน dropdown: ${saved.missing.join(", ")}\n\n${info}` : `✅ บันทึกแล้ว แท็บ ${saved.tab} แถว ${saved.row}\n\n${info}`, msg.message_id);
   }
@@ -101,7 +78,8 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
           await handle(msg);
         } catch (e: any) {
           console.error(e);
-          await reply(msg.chat.id, `❌ ${esc(String(e?.message ?? e)).slice(0, 400)}`, msg.message_id);
+          try { await reply(msg.chat.id, `❌ ${esc(String(e?.message ?? e)).slice(0, 400)}`, msg.message_id); } catch { /* Telegram transient failure */ }
+          return Response.json({ ok: false }, { status: 503 });
         }
         return Response.json({ ok: true });
       },
