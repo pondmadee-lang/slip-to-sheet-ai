@@ -7,6 +7,7 @@ import { Check, ChevronLeft, ChevronRight, Loader2, Pencil, RefreshCw, Trash2, A
 import { addNextDay, clearCarry, clearDepWd, findMissingSlips, repostSlip, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
 import { checkToday } from "@/lib/checks";
 import { Nav } from "@/components/Nav";
+import { DepWdImport } from "@/components/DepWdImport";
 import { bankClass } from "@/lib/bankStyle";
 import { Button } from "@/components/ui/button";
 import type { SlipHistory } from "@/lib/daily-review";
@@ -79,6 +80,7 @@ function Page() {
           <CarryButton tab={data.today} onDone={refresh} />
           <MissingSlipsButton tab={data.today} names={data.accounts.map((a) => a.name)} onDone={refresh} />
           <DupCheckButton tab={data.today} items={data.transactions} onDone={refresh} />
+          <DepWdImport accounts={data.accounts} tabs={data.tabs} today={data.today} onDone={refresh} />
           <ClearDepWd tab={data.today} />
           <Suspense fallback={null}><DailyExport tab={data.today} /></Suspense>
           <NextDayButton />

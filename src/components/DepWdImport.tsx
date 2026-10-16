@@ -1,0 +1,182 @@
+// ดึงยอดรายการฝาก - ถอน: bookmarklet from the back-office site → paste → write AD/AE of a daily tab.
+// Lives on the home page; accounts/tabs are passed in so opening it costs no extra Sheets reads.
+import { useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Bookmark, CheckCircle2, Circle, Download, Loader2, Save, XCircle } from "lucide-react";
+import { writeDepWd } from "@/lib/admin.functions";
+import { fmtBaht, type MasterAccount } from "@/lib/ledger";
+import { aggregate, BOOKMARKLET, guessKind, type BoKind, type BoPayload } from "@/lib/backoffice";
+import { Button } from "@/components/ui/button";
+
+type Status = "idle" | "saving" | "done" | "error" | "skip";
+type Parsed = ReturnType<typeof parseBox>;
+
+function parseBox(text: string, accounts: MasterAccount[]) {
+  if (!text.trim()) return null;
+  try {
+    const p = JSON.parse(text) as BoPayload;
+    if (!Array.isArray(p.rows) || !Array.isArray(p.headers)) throw new Error();
+    return { p, ...aggregate(p, accounts) };
+  } catch {
+    return { error: "ข้อความไม่ถูกต้อง — กดบุ๊กมาร์กบนเว็บหลังบ้านใหม่แล้ววางอีกครั้ง" } as const;
+  }
+}
+
+const ok = (x: Parsed) => !!x && "totals" in x && x.cols.accCol >= 0 && x.cols.amtCol >= 0;
+const LABEL: Record<BoKind, string> = { deposit: "รายการฝาก (AD)", withdraw: "รายการถอน (AE)" };
+
+export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: MasterAccount[]; tabs: string[]; today: string; onDone: () => void }) {
+  const qc = useQueryClient();
+  const save = useServerFn(writeDepWd);
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState<Record<BoKind, string>>({ deposit: "", withdraw: "" });
+  const parsed = {
+    deposit: useMemo(() => parseBox(text.deposit, accounts), [text.deposit, accounts]),
+    withdraw: useMemo(() => parseBox(text.withdraw, accounts), [text.withdraw, accounts]),
+  };
+  const [tab, setTab] = useState(today);
+  const [status, setStatus] = useState<Record<BoKind, { s: Status; msg?: string }>>({ deposit: { s: "idle" }, withdraw: { s: "idle" } });
+  const running = status.deposit.s === "saving" || status.withdraw.s === "saving";
+  const anyData = ok(parsed.deposit) || ok(parsed.withdraw);
+
+  const show = () => {
+    setStatus({ deposit: { s: "idle" }, withdraw: { s: "idle" } });
+    setTab(today);
+    setOpen(true);
+  };
+
+  const onPaste = (box: BoKind, v: string) => {
+    let k = box;
+    try {
+      const g = guessKind((JSON.parse(v) as BoPayload).title ?? "");
+      if (g && !text[g].trim()) k = g;
+    } catch { /* ignore */ }
+    setText((t) => ({ ...t, [k]: v }));
+  };
+
+  const runAll = async () => {
+    for (const k of ["deposit", "withdraw"] as const) {
+      const p = parsed[k];
+      if (!ok(p) || !p || !("totals" in p)) { setStatus((s) => ({ ...s, [k]: { s: "skip", msg: "ไม่มีข้อมูล — ข้าม" } })); continue; }
+      setStatus((s) => ({ ...s, [k]: { s: "saving" } }));
+      try {
+        const r = await save({ data: { kind: k, tab, totals: p.totals.map(({ name, amount }) => ({ name, amount })) } });
+        setStatus((s) => ({ ...s, [k]: { s: "done", msg: `คอลัมน์ ${r.col} · ${r.written} บัญชี` } }));
+      } catch (e) { setStatus((s) => ({ ...s, [k]: { s: "error", msg: (e as Error).message } })); }
+    }
+    qc.invalidateQueries({ queryKey: ["dashboard"] });
+    qc.invalidateQueries({ queryKey: ["daySummary"] });
+    onDone();
+  };
+
+  const finished = (["deposit", "withdraw"] as const).every((k) => ["done", "skip", "error"].includes(status[k].s));
+
+  return (
+    <>
+      <Button variant="outline" onClick={show} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent">
+        <Download size={14} />ดึงยอดรายการฝาก - ถอน
+      </Button>
+
+      {open && (
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-auto bg-background/80 p-4 backdrop-blur-sm" onClick={() => !running && setOpen(false)}>
+          <div className="my-auto w-full max-w-3xl rounded-2xl border border-border bg-card p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-display text-xl font-bold">ดึงยอดรายการฝาก - ถอน</h3>
+                <p className="mt-1 text-sm text-muted-foreground">จากเว็บหลังบ้าน → เลือกแท็บวันที่ตอนบันทึก</p>
+              </div>
+              <button onClick={() => !running && setOpen(false)} className="rounded-lg border border-border px-3 py-1 text-sm text-muted-foreground hover:bg-accent disabled:opacity-50" disabled={running}>ปิด</button>
+            </div>
+
+            <section className="mt-4 rounded-xl border border-border bg-background/50 p-3">
+              <h4 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Bookmark size={15} className="text-primary" />ขั้นที่ 1 · ติดตั้งบุ๊กมาร์ก (ครั้งเดียว)</h4>
+              <p className="mb-2 text-xs text-muted-foreground">ลากปุ่มด้านล่างไปวางที่แถบบุ๊กมาร์กของเบราว์เซอร์</p>
+              <BookmarkletLink />
+              <p className="mt-2 text-xs text-muted-foreground">ถ้าลากไม่ได้: คลิกขวาที่แถบบุ๊กมาร์ก → เพิ่มหน้า → ตั้งชื่อ "ดึงไปตารางเทพ" แล้ววางโค้ดนี้ในช่อง URL</p>
+              <button onClick={() => navigator.clipboard.writeText(BOOKMARKLET).then(() => toast.success("คัดลอกโค้ดบุ๊กมาร์กแล้ว"))} className="mt-2 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-accent">คัดลอกโค้ดบุ๊กมาร์ก</button>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
+                <li>เปิดหน้า "รายการเติมเงิน" เลือกวันที่ กด GO แล้วกดบุ๊กมาร์ก → วางในช่องรายการฝาก</li>
+                <li>เปิดหน้า "รายการถอน" ทำเหมือนกัน → วางในช่องรายการถอน</li>
+                <li>กด "บันทึกฝาก+ถอนพร้อมกัน" แล้วเลือกวันที่</li>
+              </ol>
+            </section>
+
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              {(["deposit", "withdraw"] as const).map((k) => (
+                <Box key={k} kind={k} text={text[k]} parsed={parsed[k]} onChange={(v) => onPaste(k, v)} onClear={() => setText((t) => ({ ...t, [k]: "" }))} />
+              ))}
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                เลือกแท็บวันที่
+                <select value={tab} onChange={(e) => setTab(e.target.value)} disabled={running} className="h-9 rounded-lg border border-input bg-background px-3 font-mono text-sm">
+                  {(tabs.length ? tabs : [today]).map((t) => <option key={t} value={t}>{t}{t === today ? " (วันนี้)" : ""}</option>)}
+                </select>
+              </label>
+              <button onClick={runAll} disabled={!anyData || running} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-medium text-primary-foreground disabled:opacity-50">
+                {running ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}บันทึกฝาก+ถอนพร้อมกัน
+              </button>
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">ค่าเดิมในคอลัมน์ AD / AE ของแท็บ {tab} จะถูกแทนที่</p>
+
+            {(status.deposit.s !== "idle" || status.withdraw.s !== "idle") && (
+              <ul className="mt-3 space-y-2">
+                {(["deposit", "withdraw"] as const).map((k) => {
+                  const st = status[k];
+                  const p = parsed[k];
+                  const n = p && "totals" in p ? p.totals.length : 0;
+                  return (
+                    <li key={k} className="flex items-center gap-3 rounded-lg border border-border p-3 text-sm">
+                      <span className="w-5">
+                        {st.s === "saving" ? <Loader2 size={16} className="animate-spin text-primary" /> : st.s === "done" ? <CheckCircle2 size={16} className="text-primary" /> : st.s === "error" ? <XCircle size={16} className="text-destructive" /> : <Circle size={16} className="text-muted-foreground" />}
+                      </span>
+                      <span className="flex-1">{LABEL[k]}<span className="block text-xs text-muted-foreground">{st.msg ?? (ok(p) ? `${n} บัญชี · รอบันทึก` : "ไม่มีข้อมูล — จะข้าม")}</span></span>
+                      <span className={`text-xs font-medium ${st.s === "done" ? "text-primary" : st.s === "error" ? "text-destructive" : "text-muted-foreground"}`}>{({ idle: "รอ", saving: "กำลังดึง…", done: "เสร็จแล้ว", error: "ผิดพลาด", skip: "ข้าม" })[st.s]}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Box({ kind, text, parsed, onChange, onClear }: { kind: BoKind; text: string; parsed: Parsed; onChange: (v: string) => void; onClear: () => void }) {
+  const total = parsed && "totals" in parsed ? parsed.totals.reduce((s, t) => s + t.amount, 0) : 0;
+  return (
+    <section className="rounded-2xl border border-border bg-background/50 p-3">
+      <div className="mb-2 flex items-center"><h4 className="mr-auto text-sm font-semibold">{LABEL[kind]}</h4>{text && <button onClick={onClear} className="text-xs text-muted-foreground hover:text-foreground">ล้าง</button>}</div>
+      <textarea value={text} onChange={(e) => onChange(e.target.value)} rows={3} placeholder="วางที่นี่ (Ctrl+V)" className="w-full rounded-lg border border-input bg-background p-3 font-mono text-xs outline-none focus:ring-2 focus:ring-ring" />
+      {parsed && "error" in parsed && <p className="mt-2 text-sm text-destructive">{parsed.error}</p>}
+      {parsed && "totals" in parsed && (parsed.cols.accCol < 0 || parsed.cols.amtCol < 0 ? (
+        <p className="mt-2 text-sm text-destructive">หาคอลัมน์บัญชีหรือยอดเงินไม่เจอ (หัวตาราง: {parsed.p.headers.join(", ")})</p>
+      ) : (<>
+        <p className="my-2 text-sm text-muted-foreground">{parsed.p.summed ? `${parsed.totals.reduce((s, t) => s + t.count, 0)} รายการ` : `${parsed.p.rows.length} แถว`} · รวม <span className="font-mono text-foreground">{fmtBaht(total)}</span> ฿</p>
+        <div className="max-h-40 overflow-auto">
+          <table className="w-full text-sm">
+            <tbody>{parsed.totals.map((t) => <tr key={t.name} className="border-t border-border"><td className="py-1">{t.name}</td><td className="text-right font-mono">{t.count}</td><td className="text-right font-mono">{fmtBaht(t.amount)}</td></tr>)}</tbody>
+          </table>
+        </div>
+        {parsed.unmatched.length > 0 && (
+          <div className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-xs">
+            <p className="font-medium text-destructive">จับคู่ไม่ได้ {parsed.unmatched.length} รายการ (ไม่บันทึก)</p>
+            <ul className="mt-1">{parsed.unmatched.map((u) => <li key={u.cell}>• {u.cell} — {fmtBaht(u.amount)}</li>)}</ul>
+          </div>
+        )}
+      </>))}
+    </section>
+  );
+}
+
+// React blocks javascript: hrefs in JSX, so the bookmarklet URL is set directly on the element.
+function BookmarkletLink() {
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => { ref.current?.setAttribute("href", BOOKMARKLET); }, []);
+  return <a ref={ref} onClick={(e) => { e.preventDefault(); toast.info("ให้ลากปุ่มนี้ไปไว้ที่แถบบุ๊กมาร์ก"); }} className="inline-flex rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">📋 ดึงไปตารางเทพ</a>;
+}
