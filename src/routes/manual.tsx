@@ -134,11 +134,12 @@ function PendingForm({ accounts, day, floating = false }: { accounts: MasterAcco
   };
   return (
     <>
+      {floating && <div className="mb-4 rounded-2xl border border-success/40 bg-success/10 p-4"><p className="text-sm text-muted-foreground">ยอดรวมฝากลอย · {data.tab} ({floatSum.count} รายการ)</p><p className="font-mono text-2xl font-semibold text-success">+{floatSum.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</p></div>}
       <form onSubmit={submit} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
         <div className="grid gap-3 sm:grid-cols-6">
           <div className="sm:col-span-2"><Field label="ผู้ทำรายการ" col="N"><input required value={author} onChange={(e) => setAuthor(e.target.value)} className={inp} /></Field></div>
           <div className="sm:col-span-1"><Field label="เวลา" col="O"><input type="time" value={time} onChange={(e) => setTime(e.target.value)} placeholder={nowHM()} className={inp} /></Field></div>
-          <div className="sm:col-span-3"><Field label="บัญชี" col="P"><AccountSelect accounts={accounts} value={account} onChange={setAccount} /></Field></div>
+          <div className="sm:col-span-3"><Field label="บัญชี" col="P">{floating ? <input value={`${FLOATING_ACCOUNT} (ไม่บวกเข้าบัญชีใด)`} readOnly className={`${inp} text-muted-foreground`} /> : <AccountSelect accounts={accounts} value={account} onChange={setAccount} />}</Field></div>
           <div className="sm:col-span-2"><Field label="รายการ" col="Q"><input value={type} readOnly={floating} onChange={(e) => setType(e.target.value)} className={inp} /></Field></div>
           <div className="sm:col-span-2"><Field label="รายละเอียด" col="R"><input required value={detail} onChange={(e) => setDetail(e.target.value)} placeholder={floating ? "รายละเอียดฝากลอย" : "เช่น ซื้อผัดไท"} className={inp} /></Field></div>
           <div className="sm:col-span-2"><Field label={positiveOnly ? "ยอดฝากลอย (+)" : "ยอดเงิน (+ / −)"} col="S"><input required aria-label={floating ? "ยอดฝากลอย" : "ยอดคงค้าง"} type="text" inputMode={positiveOnly ? "decimal" : "text"} value={amount} onChange={(e) => setAmount(e.target.value)} pattern={positiveOnly ? "[+]?[0-9]+([.][0-9]{1,2})?" : "[+-]?[0-9]+([.][0-9]{1,2})?"} className={`${inp} font-mono`} /></Field></div>
