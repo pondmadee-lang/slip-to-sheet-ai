@@ -87,9 +87,9 @@ function Page() {
       </header>
 
       <Suspense fallback={null}><DaySummary tab={data.today} /></Suspense>
-      <Suspense fallback={null}><Checks tab={data.today} accounts={data.accounts} items={data.transactions} slips={data.slips.missing} /></Suspense>
+      <Suspense fallback={null}><Checks tab={data.today} accounts={data.accounts} items={data.transactions} /></Suspense>
       <Transactions tab={data.today} items={data.transactions} accounts={data.accounts} onDone={refresh} />
-      <SlipFailures entries={data.slips.missing} />
+      <SlipFailures tab={data.today} />
     </div>
   );
 }
@@ -106,10 +106,10 @@ function Panel({ title, icon, children, right }: { title: string; icon: React.Re
   );
 }
 
-function Checks({ tab, accounts, items, slips }: { tab: string; accounts: MasterAccount[]; items: LedgerTx[]; slips: (SlipHistory & { reason: string })[] }) {
+function Checks({ tab, accounts, items }: { tab: string; accounts: MasterAccount[]; items: LedgerTx[] }) {
   const { data: daily } = useSuspenseQuery(dailyQuery(tab));
   const formulaWarnings = daily.rows.flatMap((r) => r.values.flatMap((v, i) => /^#(?:REF!|VALUE!|DIV\/0!|N\/A|NAME\?|ERROR!|NUM!|SPILL!)/.test(v) ? [{ level: "error" as const, text: `สูตร ${daily.headers[i]?.column}${r.row}: ${v}` }] : []));
-  const w = [...formulaWarnings, ...checkToday(accounts, items), ...slips.map((e) => ({ level: "error" as const, text: `${e.time} · ${e.reason}${e.note ? ` — ${e.note}` : ""}` }))];
+  const w = [...formulaWarnings, ...checkToday(accounts, items)];
   if (!w.length) return <p className="mb-6 flex items-center gap-2 rounded-2xl border border-success/40 bg-success/10 p-3 text-sm text-success"><Check size={16} />ตรวจแล้ว ไม่พบรายการที่ต้องตรวจเพิ่มเติม</p>;
   return (
     <section className="mb-6 rounded-2xl border border-destructive/40 bg-destructive/10 p-4">
