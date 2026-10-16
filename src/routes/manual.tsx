@@ -8,6 +8,7 @@ import { addPending, deleteManual, deletePendingRow, editManual, editPendingRow,
 import { toNum } from "@/lib/ledger";
 import type { MasterAccount } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
+import { Button } from "@/components/ui/button";
 
 const dashQuery = queryOptions({ queryKey: ["dashboard", ""], queryFn: () => getDashboard({ data: { tab: "" } }), staleTime: 60_000, retry: false });
 const manualQuery = (tab = "") => queryOptions({ queryKey: ["manual", tab], queryFn: () => listManual({ data: { tab } }), staleTime: 30_000, retry: false });
@@ -129,12 +130,12 @@ function PendingForm({ accounts, day }: { accounts: MasterAccount[]; day: string
           <div className="sm:col-span-3"><Field label="บัญชี" col="P"><AccountSelect accounts={accounts} value={account} onChange={setAccount} /></Field></div>
           <div className="sm:col-span-2"><Field label="รายการ" col="Q"><input value={type} onChange={(e) => setType(e.target.value)} className={inp} /></Field></div>
           <div className="sm:col-span-2"><Field label="รายละเอียด" col="R"><input required value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="เช่น ซื้อผัดไท" className={inp} /></Field></div>
-          <div className="sm:col-span-2"><Field label="ยอดเงิน" col="S"><input required type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${inp} font-mono`} /></Field></div>
+          <div className="sm:col-span-2"><Field label="ยอดเงิน (+ / −)" col="S"><input required aria-label="ยอดคงค้าง" type="text" value={amount} onChange={(e) => setAmount(e.target.value)} pattern="[+-]?[0-9]+([.][0-9]{1,2})?" className={`${inp} font-mono`} /></Field></div>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">{editing ? `กำลังแก้ไขแถว ${editing.row} · เวลาว่างไว้ = เวลาเดิม` : "เวลาว่างไว้ = เวลาปัจจุบัน"} · ยอดจะลงเป็นค่าติดลบ</p>
+        <p className="mt-2 text-xs text-muted-foreground">{editing ? `กำลังแก้ไขแถว ${editing.row}` : ""}</p>
         <div className="mt-3 flex gap-2">
-          <button disabled={busy} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />}{editing ? `บันทึกการแก้ไขแถว ${editing.row}` : "บันทึกค่าคงค้าง"}</button>
-          {editing && <button type="button" onClick={() => { setEditing(null); setDetail(""); setAmount(""); setTime(""); }} className="flex h-11 items-center gap-1 rounded-xl border border-border px-4 text-sm"><X size={14} />ยกเลิก</button>}
+          <Button type="submit" disabled={busy || !Number.isFinite(Number(amount)) || Number(amount) === 0 || Math.abs(Number(amount)) > 100_000_000} className="h-11 flex-1">{busy && <Loader2 size={16} className="animate-spin" />}{editing ? `บันทึกการแก้ไขแถว ${editing.row}` : "บันทึกค่าคงค้าง"}</Button>
+          {editing && <Button variant="outline" type="button" onClick={() => { setEditing(null); setDetail(""); setAmount(""); setTime(""); }} className="h-11"><X size={14} />ยกเลิก</Button>}
         </div>
       </form>
       <section className="mt-4 rounded-2xl border border-border bg-card p-4">
@@ -147,7 +148,7 @@ function PendingForm({ accounts, day }: { accounts: MasterAccount[]; day: string
                 <tr key={r.row} className="border-t border-border">
                   <td className="py-1.5 font-mono text-muted-foreground">{r.row}</td><td>{r.author}</td><td className="font-mono">{r.time}</td><td>{r.account}</td><td>{r.type}</td><td>{r.detail}</td><td className="text-right font-mono">{r.amount}</td>
                   <td className="whitespace-nowrap pl-2 text-right">
-                    <RowActions disabled={busy} onEdit={() => { setEditing(r); setAuthor(r.author); setTime(r.time); setAccount(r.account); setType(r.type || "อื่นๆ"); setDetail(r.detail); setAmount(String(Math.abs(toNum(r.amount)))); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                    <RowActions disabled={busy} onEdit={() => { setEditing(r); setAuthor(r.author); setTime(r.time); setAccount(r.account); setType(r.type || "อื่นๆ"); setDetail(r.detail); setAmount(String(toNum(r.amount))); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                       onDelete={async () => {
                         if (!confirm(`ลบค่าคงค้างแถว ${r.row} (${r.account} ${r.amount})?`)) return;
                         setBusy(true);
@@ -245,7 +246,7 @@ function MoveForm({ kind, accounts, day }: { kind: "withdraw" | "transfer"; acco
   );
 }
 
-const expectOf = (author: string, from: string, amount: string | number) => ({ author, from, amount: Math.abs(toNum(amount)) });
+const expectOf = (author: string, from: string, amount: string | number) => ({ author, from, amount: toNum(amount) });
 
 function RowActions({ onEdit, onDelete, disabled }: { onEdit: () => void; onDelete: () => void; disabled?: boolean }) {
   return (

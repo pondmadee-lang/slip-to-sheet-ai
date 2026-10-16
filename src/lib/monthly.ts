@@ -40,14 +40,14 @@ export function summarizeMonth(txs: MonthTx[]) {
 }
 
 export type DepWdRow = { day: string; name: string; deposit: string; withdraw: string; pending?: string };
-/** Merge per-day AD (deposit) / AE (withdraw) cells into a month summary; amounts become positive. */
+/** AD/AE use positive magnitudes; AC pending balances retain their sheet-calculated sign. */
 export function addDepWd(sum: ReturnType<typeof summarizeMonth>, rows: DepWdRow[]) {
   const accounts = sum.accounts.map((a) => ({ ...a, deposit: 0, withdraw: 0, pending: 0 }));
   const days = sum.days.map((d) => ({ ...d, deposit: 0, withdraw: 0, pending: 0 }));
   const types = { ...sum.types, deposit: 0, withdraw: 0, pending: 0 };
   for (const r of rows) {
     const name = r.name.trim();
-    const dep = Math.abs(toNum(r.deposit)), wd = Math.abs(toNum(r.withdraw)), pending = Math.abs(toNum(r.pending));
+    const dep = Math.abs(toNum(r.deposit)), wd = Math.abs(toNum(r.withdraw)), pending = toNum(r.pending);
     if (!name) continue;
     let a = accounts.find((x) => x.name === name);
     if (!a) { a = { name, received: 0, moved: 0, withdrawn: 0, fee: 0, net: 0, count: 0, deposit: 0, withdraw: 0, pending: 0 }; accounts.push(a); }

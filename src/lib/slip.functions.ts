@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUnlocked } from "./gate.functions";
+import { pendingAmountSchema } from "./pending";
 
 const L = () => import("./ledger.server");
 
@@ -38,7 +39,7 @@ export const editPendingRow = createServerFn({ method: "POST" }).middleware([req
   .inputValidator((d: unknown) => z.object({
     ...rowRef, author: z.string().trim().min(1).max(60), time: z.string().regex(/^\d{2}:\d{2}$/),
     account: z.string().min(1).max(200), type: z.string().max(40), detail: z.string().trim().min(1).max(200),
-    amount: z.number().positive().max(100_000_000),
+    amount: pendingAmountSchema,
   }).parse(d))
   .handler(async ({ data }) => (await L()).editPending(data));
 
@@ -77,6 +78,6 @@ export const addPending = createServerFn({ method: "POST" }).middleware([require
   .inputValidator((d: unknown) => z.object({
     author: z.string().trim().min(1).max(60), time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
     account: z.string().min(1).max(200), type: z.string().max(40), detail: z.string().trim().min(1).max(200),
-    amount: z.number().positive().max(100_000_000), tab: z.string().max(20).optional(),
+    amount: pendingAmountSchema, tab: z.string().max(20).optional(),
   }).parse(d))
   .handler(async ({ data }) => (await L()).addPending(data));
