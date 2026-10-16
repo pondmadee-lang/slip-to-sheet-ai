@@ -312,6 +312,71 @@ function SlipFailures({ entries }: { entries: (SlipHistory & { reason: string })
   return <section className="mt-6"><h2 className="mb-3 font-display text-lg font-semibold">รายการสลิปที่ยังไม่ลงชีต</h2><div className="overflow-auto border border-border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-card text-left text-muted-foreground"><tr><th className="p-3">เวลารับ</th><th>ยอด</th><th>เลขอ้างอิง</th><th>สถานะ / เหตุผล</th></tr></thead><tbody>{entries.map((e) => <tr key={`${e.chatId}|${e.msgId}`} className="border-t border-border"><td className="p-3 font-mono">{e.time}</td><td>{e.amount || "—"}</td><td>{e.ref || "—"}</td><td className="py-3"><span className="text-destructive">{e.reason}</span><p className="break-words text-xs text-muted-foreground">{e.note}</p></td></tr>)}</tbody></table></div></section>;
 }
 
+type DupGroup = { key: string; kind: string; rows: LedgerTx[] };
+function findDuplicates(items: LedgerTx[]): DupGroup[] {
+  const byRef = new Map<string, LedgerTx[]>();
+  const bySig = new Map<string, LedgerTx[]>();
+  for (const t of items) {
+    const ref = t.note.match(/REF:(\S+)/)?.[1];
+    if (ref) byRef.set(ref, [...(byRef.get(ref) ?? []), t]);
+    const amt = Math.abs(toNum(t.out) || toNum(t.in));
+    if (t.time && amt) {
+      const sig = `${t.time}|${amt}|${t.from}|${t.to}`;
+      bySig.set(sig, [...(bySig.get(sig) ?? []), t]);
+    }
+  }
+  const groups: DupGroup[] = [];
+  const seen = new Set<number>();
+  for (const [ref, rows] of byRef) if (rows.length > 1) { groups.push({ key: `ref:${ref}`, kind: `เลขอ้างอิงซ้ำ ${ref}`, rows }); rows.forEach((r) => seen.add(r.row)); }
+  for (const [sig, rows] of bySig) if (rows.length > 1 && rows.some((r) => !seen.has(r.row))) groups.push({ key: `sig:${sig}`, kind: "เวลา บัญชี และยอดเดียวกัน", rows });
+  return groups;
+}
+
+function DupCheckButton({ tab, items, onDone }: { tab: string; items: LedgerTx[]; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const del = useServerFn(deleteTx);
+  const groups = useMemo(() => findDuplicates(items), [items]);
+  const remove = async (t: LedgerTx) => {
+    if (!window.confirm(`ลบรายการแถว ${t.row} (${t.time} ${t.from}${t.to ? " → " + t.to : ""} ${t.out})?`)) return;
+    try { await del({ data: { row: t.row, tab } }); toast.success(`ลบรายการแถว ${t.row} แล้ว`); onDone(); } catch (e: any) { toast.error(e.message); }
+  };
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)} className={`flex h-9 items-center gap-1 rounded-lg border px-3 text-sm hover:bg-accent ${groups.length ? "border-destructive/50 bg-destructive/10 text-destructive" : "border-border bg-card"}`}>
+        <AlertTriangle size={14} />ตรวจรายการซ้ำ{groups.length ? ` (${groups.length})` : ""}
+      </Button>
+      {open && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4" onClick={() => setOpen(false)}>
+          <div className="max-h-[80vh] w-full max-w-3xl overflow-auto rounded-2xl border border-border bg-card p-5" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-display text-lg font-semibold">ตรวจรายการซ้ำ — แท็บ {tab}</h3>
+            <p className="mt-1 text-sm text-muted-foreground">ตรวจจากรายการ {items.length} แถวที่โหลดไว้ · พบ {groups.length} กลุ่มที่น่าสงสัย</p>
+            {groups.length === 0 ? (
+              <p className="mt-4 rounded-lg bg-primary/15 px-3 py-2 text-sm text-primary">✓ ไม่พบรายการซ้ำ</p>
+            ) : (
+              <div className="mt-4 space-y-4">
+                {groups.map((g) => (
+                  <div key={g.key} className="rounded-xl border border-destructive/40 p-3">
+                    <p className="mb-2 text-sm font-medium text-destructive">{g.kind}</p>
+                    <ul className="space-y-1 text-sm">
+                      {g.rows.map((t) => (
+                        <li key={t.row} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background/50 px-3 py-2">
+                          <span><span className="font-mono text-xs text-muted-foreground">{t.time} · แถว {t.row}</span> {t.from}{t.to && <> → {t.to}</>} <span className="font-mono">{t.out || t.in}</span>{t.note && <span className="ml-1 break-all font-mono text-xs text-muted-foreground">{t.note}</span>}</span>
+                          <Button variant="outline" onClick={() => remove(t)} className="flex items-center gap-1 rounded-lg border border-destructive/40 px-2 py-1 text-xs text-destructive hover:bg-destructive/15"><Trash2 size={12} />ลบ</Button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )}
+            <Button variant="outline" onClick={() => setOpen(false)} className="mt-4 h-9 rounded-lg border border-border px-4 text-sm hover:bg-accent">ปิด</Button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function MissingSlipsButton({ tab, names, onDone }: { tab: string; names: string[]; onDone: () => void }) {
   const run = useServerFn(findMissingSlips);
   const [busy, setBusy] = useState(false);
