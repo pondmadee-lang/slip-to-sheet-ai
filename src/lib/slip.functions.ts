@@ -19,7 +19,8 @@ export const getSlipReview = createServerFn({ method: "GET" }).middleware([requi
 
 const rowRef = { tab: z.string().min(1).max(20), row: z.number().int().min(2).max(800), expect: z.object({ author: z.string().max(60), from: z.string().max(200), amount: z.number() }) };
 export const listManual = createServerFn({ method: "GET" }).middleware([requireUnlocked])
-  .handler(async () => (await L()).listManual());
+  .inputValidator((d: { tab?: string } | undefined) => ({ tab: String(d?.tab ?? "").slice(0, 20) }))
+  .handler(async ({ data }) => (await L()).listManual(data.tab || undefined));
 
 export const editManual = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({
@@ -64,17 +65,18 @@ export const saveManual = createServerFn({ method: "POST" }).middleware([require
   .inputValidator((d: unknown) => z.object({
     kind: z.enum(["transfer", "withdraw"]), from: z.string().min(1).max(200), to: z.string().max(200).optional(),
     amount: z.number().positive().max(100_000_000), fee: z.number().min(0).max(100_000).optional(),
-    time: z.string().regex(/^\d{2}:\d{2}$/).optional(), author: z.string().min(1).max(60),
+    time: z.string().regex(/^\d{2}:\d{2}$/).optional(), author: z.string().min(1).max(60), tab: z.string().max(20).optional(),
   }).refine((v) => v.kind === "withdraw" || !!v.to, "เลือกบัญชีปลายทาง").parse(d))
-  .handler(async ({ data }) => (await L()).save(data));
+  .handler(async ({ data: { tab, ...d } }) => (await L()).save(d, undefined, tab || undefined));
 
 export const getPending = createServerFn({ method: "GET" }).middleware([requireUnlocked])
-  .handler(async () => (await L()).listPending());
+  .inputValidator((d: { tab?: string } | undefined) => ({ tab: String(d?.tab ?? "").slice(0, 20) }))
+  .handler(async ({ data }) => (await L()).listPending(data.tab || undefined));
 
 export const addPending = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({
     author: z.string().trim().min(1).max(60), time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
     account: z.string().min(1).max(200), type: z.string().max(40), detail: z.string().trim().min(1).max(200),
-    amount: z.number().positive().max(100_000_000),
+    amount: z.number().positive().max(100_000_000), tab: z.string().max(20).optional(),
   }).parse(d))
   .handler(async ({ data }) => (await L()).addPending(data));
