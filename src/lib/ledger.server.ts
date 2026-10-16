@@ -112,7 +112,7 @@ export async function save(input: z.infer<typeof SaveInput>, state?: State, tab?
   const baseNote = input.reference ? `${bankTag}REF:${input.reference}` : bankTag.trim();
   // Unknown accounts would be rejected by the strict dropdown: leave the cell blank, keep the name in C, mark รอตรวจ.
   const note = bad.length ? `${baseNote} ไม่พบ: ${bad.join(", ")}`.trim() : baseNote;
-  const status = bad.length ? "รอตรวจ" : "สำเร็จ";
+  const status = bad.length || !input.amount ? "รอตรวจ" : "สำเร็จ";
   const from = ok(input.from) ? input.from : "";
   const to = ok(input.to) ? input.to ?? "" : "";
   const values =
