@@ -8,3 +8,4 @@
 - [x] Review warnings excluding negative balances; 45 tests and signed-in page verification
 - [ ] Live Telegram retry verification — requires publishing and a new failed slip with Telegram identifiers
 - [x] Complete monthly per-account, category, and daily summaries including pending charges and matching Excel export; verified signed-in against real sheet data
+- [ ] Update daily sheets 14–16 from the supplied source spreadsheet, preserve formulas and verify updated values
