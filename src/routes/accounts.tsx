@@ -64,21 +64,25 @@ function AccountsPage() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">แถว</th><th>บัญชี</th><th>ธนาคาร</th><th>เลขบัญชี</th><th className="text-right">สุทธิ</th><th /></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">แถว</th><th>บัญชี</th><th>ธนาคาร</th><th>เลขบัญชี</th><th className="text-right">วงเงิน</th><th className="text-right">วันนี้ใช้ไป</th><th /></tr></thead>
             <tbody>
-              {list.map((a) => (
+              {list.map((a) => {
+                const used = a.moved + a.withdrawn;
+                return (
                 <tr key={a.row} className="border-t border-border">
                   <td className="py-2 font-mono text-muted-foreground">U{a.row}</td>
                   <td>{personOf(a)}</td>
                   <td>{a.bank}</td>
                   <td className="font-mono">{a.number || "—"}</td>
-                  <td className={`text-right font-mono ${a.net < 0 ? "text-destructive" : ""}`}>{fmtBaht(a.net)}</td>
+                  <td className="text-right font-mono text-muted-foreground">—</td>
+                  <td className="text-right font-mono">{fmtBaht(used)}</td>
                   <td className="whitespace-nowrap pl-2 text-right">
                     <button onClick={() => { setEditing(a); setAdding(false); }} aria-label="แก้ไข" className="rounded p-1.5 hover:bg-accent"><Pencil size={14} /></button>
                     <DeleteButton account={a} usedToday={usedToday.has(a.name)} onDone={refresh} />
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

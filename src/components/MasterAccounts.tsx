@@ -28,7 +28,14 @@ export function MasterAccounts({ accounts }: { accounts: MasterAccount[] }) {
                 </div>
                 <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px]">U{a.row}{a.code ? ` · ${a.code}` : ""}</span>
               </div>
-              <p className={`mt-2 font-mono text-lg ${a.net < 0 ? "text-destructive" : ""}`}>{fmtBaht(a.net)}</p>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="text-[11px] text-muted-foreground">วงเงิน</span>
+                <span className="font-mono text-lg text-muted-foreground">—</span>
+              </div>
+              <div className="mt-0.5 flex items-baseline gap-2">
+                <span className="text-[11px] text-muted-foreground">วันนี้ใช้ไป</span>
+                <span className="font-mono text-lg">{fmtBaht(a.moved + a.withdrawn)}</span>
+              </div>
               <div className="mt-1 flex gap-3 text-[11px] text-muted-foreground">
                 <span>รับ {fmtBaht(a.received)}</span><span>ย้าย {fmtBaht(a.moved)}</span><span>กด {fmtBaht(a.withdrawn)}</span>
               </div>
