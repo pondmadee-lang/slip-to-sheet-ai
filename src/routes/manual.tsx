@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ArrowRightLeft, Banknote, ClipboardList, Loader2, Pencil, Trash2, X } from "lucide-react";
 import { addPending, deleteManual, deletePendingRow, editManual, editPendingRow, getDashboard, getPending, listManual, saveManual } from "@/lib/slip.functions";
 import { toNum } from "@/lib/ledger";
-import { FLOATING_DEPOSIT } from "@/lib/pending";
+import { FLOATING_ACCOUNT, FLOATING_DEPOSIT, floatingTotal } from "@/lib/pending";
 import type { MasterAccount } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
 import { Button } from "@/components/ui/button";
@@ -113,15 +113,17 @@ function PendingForm({ accounts, day, floating = false }: { accounts: MasterAcco
   const positiveOnly = floating || type.trim() === FLOATING_DEPOSIT;
   const label = floating ? FLOATING_DEPOSIT : "ค่าคงค้าง";
   const rows = data.items.filter((r) => floating ? r.type.trim() === FLOATING_DEPOSIT : r.type.trim() !== FLOATING_DEPOSIT);
+  const floatSum = floatingTotal(rows.map((r) => ({ type: r.type, amount: r.amount })));
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!accounts.some((a) => a.name === account)) { toast.error("เลือกบัญชีจากรายการ"); return; }
+    const acct = floating ? FLOATING_ACCOUNT : account;
+    if (!floating && !accounts.some((a) => a.name === acct)) { toast.error("เลือกบัญชีจากรายการ"); return; }
     if (positiveOnly && Number(amount) <= 0) { toast.error("ยอดฝากลอยต้องเป็นบวก"); return; }
     setBusy(true);
     try {
       const r = editing
-        ? await edit({ data: { tab: data.tab, row: editing.row, expect: expectOf(editing.author, editing.account, editing.amount), author, time: time || editing.time, account, type, detail, amount: Number(amount) } })
-        : await add({ data: { author, time: time || undefined, account, type, detail, amount: Number(amount), tab: day || undefined } });
+        ? await edit({ data: { tab: data.tab, row: editing.row, expect: expectOf(editing.author, editing.account, editing.amount), author, time: time || editing.time, account: acct, type, detail, amount: Number(amount) } })
+        : await add({ data: { author, time: time || undefined, account: acct, type, detail, amount: Number(amount), tab: day || undefined } });
       toast.success(editing ? `แก้ไข${label}แล้ว` : `ลง${label}แล้ว`, { description: `${r.tab} แถว ${r.row}` });
       setDetail(""); setAmount(""); setTime(""); setEditing(null);
       qc.invalidateQueries({ queryKey: ["pending"] });
@@ -132,11 +134,12 @@ function PendingForm({ accounts, day, floating = false }: { accounts: MasterAcco
   };
   return (
     <>
+      {floating && <div className="mb-4 rounded-2xl border border-success/40 bg-success/10 p-4"><p className="text-sm text-muted-foreground">ยอดรวมฝากลอย · {data.tab} ({floatSum.count} รายการ)</p><p className="font-mono text-2xl font-semibold text-success">+{floatSum.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</p></div>}
       <form onSubmit={submit} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
         <div className="grid gap-3 sm:grid-cols-6">
           <div className="sm:col-span-2"><Field label="ผู้ทำรายการ" col="N"><input required value={author} onChange={(e) => setAuthor(e.target.value)} className={inp} /></Field></div>
           <div className="sm:col-span-1"><Field label="เวลา" col="O"><input type="time" value={time} onChange={(e) => setTime(e.target.value)} placeholder={nowHM()} className={inp} /></Field></div>
-          <div className="sm:col-span-3"><Field label="บัญชี" col="P"><AccountSelect accounts={accounts} value={account} onChange={setAccount} /></Field></div>
+          <div className="sm:col-span-3"><Field label="บัญชี" col="P">{floating ? <input value={`${FLOATING_ACCOUNT} (ไม่บวกเข้าบัญชีใด)`} readOnly className={`${inp} text-muted-foreground`} /> : <AccountSelect accounts={accounts} value={account} onChange={setAccount} />}</Field></div>
           <div className="sm:col-span-2"><Field label="รายการ" col="Q"><input value={type} readOnly={floating} onChange={(e) => setType(e.target.value)} className={inp} /></Field></div>
           <div className="sm:col-span-2"><Field label="รายละเอียด" col="R"><input required value={detail} onChange={(e) => setDetail(e.target.value)} placeholder={floating ? "รายละเอียดฝากลอย" : "เช่น ซื้อผัดไท"} className={inp} /></Field></div>
           <div className="sm:col-span-2"><Field label={positiveOnly ? "ยอดฝากลอย (+)" : "ยอดเงิน (+ / −)"} col="S"><input required aria-label={floating ? "ยอดฝากลอย" : "ยอดคงค้าง"} type="text" inputMode={positiveOnly ? "decimal" : "text"} value={amount} onChange={(e) => setAmount(e.target.value)} pattern={positiveOnly ? "[+]?[0-9]+([.][0-9]{1,2})?" : "[+-]?[0-9]+([.][0-9]{1,2})?"} className={`${inp} font-mono`} /></Field></div>
