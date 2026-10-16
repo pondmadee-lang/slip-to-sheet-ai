@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ArrowRightLeft, Banknote, ClipboardList, Loader2, Pencil, Trash2, X } from "lucide-react";
 import { addPending, deleteManual, deletePendingRow, editManual, editPendingRow, getDashboard, getPending, listManual, saveManual } from "@/lib/slip.functions";
 import { toNum } from "@/lib/ledger";
-import { FLOATING_DEPOSIT } from "@/lib/pending";
+import { FLOATING_ACCOUNT, FLOATING_DEPOSIT, floatingTotal } from "@/lib/pending";
 import type { MasterAccount } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
 import { Button } from "@/components/ui/button";
@@ -116,14 +116,14 @@ function PendingForm({ accounts, day, floating = false }: { accounts: MasterAcco
   const floatSum = floatingTotal(rows.map((r) => ({ type: r.type, amount: r.amount })));
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (floating) account = FLOATING_ACCOUNT;
-    else if (!accounts.some((a) => a.name === account)) { toast.error("เลือกบัญชีจากรายการ"); return; }
+    const acct = floating ? FLOATING_ACCOUNT : account;
+    if (!floating && !accounts.some((a) => a.name === acct)) { toast.error("เลือกบัญชีจากรายการ"); return; }
     if (positiveOnly && Number(amount) <= 0) { toast.error("ยอดฝากลอยต้องเป็นบวก"); return; }
     setBusy(true);
     try {
       const r = editing
-        ? await edit({ data: { tab: data.tab, row: editing.row, expect: expectOf(editing.author, editing.account, editing.amount), author, time: time || editing.time, account, type, detail, amount: Number(amount) } })
-        : await add({ data: { author, time: time || undefined, account, type, detail, amount: Number(amount), tab: day || undefined } });
+        ? await edit({ data: { tab: data.tab, row: editing.row, expect: expectOf(editing.author, editing.account, editing.amount), author, time: time || editing.time, account: acct, type, detail, amount: Number(amount) } })
+        : await add({ data: { author, time: time || undefined, account: acct, type, detail, amount: Number(amount), tab: day || undefined } });
       toast.success(editing ? `แก้ไข${label}แล้ว` : `ลง${label}แล้ว`, { description: `${r.tab} แถว ${r.row}` });
       setDetail(""); setAmount(""); setTime(""); setEditing(null);
       qc.invalidateQueries({ queryKey: ["pending"] });
