@@ -7,3 +7,4 @@
 - [x] Move deposit/withdraw fetch onto the home page as "ดึงยอดรายการฝาก - ถอน"; drop the /import route
 - [x] Review warnings excluding negative balances; 45 tests and signed-in page verification
 - [ ] Live Telegram retry verification — requires publishing and a new failed slip with Telegram identifiers
+- [ ] Complete monthly per-account, category, and daily summaries including pending charges and matching Excel export
