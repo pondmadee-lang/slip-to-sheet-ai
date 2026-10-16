@@ -25,6 +25,22 @@ export function guessKind(title: string): BoKind {
   return /ถอน|withdraw/i.test(title) ? "withdraw" : "deposit";
 }
 
+/** Read the displayed local calendar date without timezone conversion. Self-contained for the bookmarklet. */
+export function filledDate(p: BoPayload, row: string[]): string {
+  const col = p.headers.findIndex((h) => h.trim() === "เวลาเติม");
+  const match = (row[col] ?? "").trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:\s|$)/);
+  if (!match) return "";
+  const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return year >= 2000 && date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? `${match[1]}-${match[2]}-${match[3]}` : "";
+}
+
+export function depositDateForTab(tab: string): string {
+  const m = tab.match(/^(\d{2})\/?(\d{2})\/?(\d{2})$/);
+  if (!m) throw new Error("วันที่แท็บไม่ถูกต้อง");
+  return `${2500 + Number(m[3]) - 543}-${m[2]}-${m[1]}`;
+}
+
 /** Self-contained so the bookmarklet runs exactly the same filtering before summing. */
 export function includeRow(p: BoPayload, row: string[], kind: BoKind): boolean {
   if (kind !== "deposit" || p.summed) return true;
@@ -36,8 +52,8 @@ export function includeRow(p: BoPayload, row: string[], kind: BoKind): boolean {
 }
 
 export function validateDepositSummary(p: BoPayload, kind: BoKind) {
-  if (kind === "deposit" && p.summed && p.depositFilterVersion !== 1) {
-    throw new Error("ข้อมูลฝากจากบุ๊กมาร์กเก่ายังไม่ได้กรองโบนัส — เปลี่ยนบุ๊กมาร์กเป็นโค้ดใหม่แล้วดึงอีกครั้ง");
+  if (kind === "deposit" && p.summed && p.depositFilterVersion !== 2) {
+    throw new Error("ข้อมูลฝากจากบุ๊กมาร์กเก่าไม่มีวันที่เวลาเติม — เปลี่ยนบุ๊กมาร์กเป็นโค้ดใหม่แล้วดึงอีกครั้ง");
   }
 }
 
@@ -56,15 +72,26 @@ export const CREDIT_CUT_CELL = "ตัดเครดิต";
 
 /** Sum amounts per master account; unmatched cells are reported.
  * Withdraw rows without a bank account are credit cuts: summed separately from their ยอดถอน amount, never assigned to an account. */
-export function aggregate(p: BoPayload, accounts: MasterAccount[], cols = detectColumns(p), kind: BoKind = guessKind(p.title)) {
+export function aggregate(p: BoPayload, accounts: MasterAccount[], cols = detectColumns(p), kind: BoKind = guessKind(p.title), tab?: string) {
   validateDepositSummary(p, kind);
   const totals = new Map<string, { name: string; amount: number; count: number }>();
   const unmatched = new Map<string, number>();
   const creditCut = { amount: 0, count: 0 };
-  if (cols.accCol < 0 || cols.amtCol < 0) return { totals: [], unmatched: [], cols, creditCut };
+  const otherDates = { amount: 0, count: 0 };
+  const selectedDate = kind === "deposit" && tab ? depositDateForTab(tab) : "";
+  if (cols.accCol < 0 || cols.amtCol < 0) return { totals: [], unmatched: [], cols, creditCut, otherDates };
   const wdCol = p.headers.findIndex((x) => x.includes("ยอดถอน"));
   for (const r of p.rows) {
     if (!includeRow(p, r, kind)) continue;
+    if (selectedDate) {
+      const date = filledDate(p, r);
+      if (!date) throw new Error("ไม่พบวันที่เวลาเติม — ดึงข้อมูลใหม่ด้วยบุ๊กมาร์กใหม่ก่อนบันทึก");
+      if (date !== selectedDate) {
+        otherDates.amount = Math.round((otherDates.amount + Math.abs(toNum(r[cols.amtCol]))) * 100) / 100;
+        otherDates.count += p.summed ? Number(r[2]) || 1 : 1;
+        continue;
+      }
+    }
     const cell = (r[cols.accCol] ?? "").trim();
     if (kind === "withdraw" && (p.summed ? cell === CREDIT_CUT_CELL : !ACC_RE.test(cell))) {
       const v = Math.abs(toNum(p.summed ? r[cols.amtCol] : r[wdCol >= 0 ? wdCol : cols.amtCol]));
@@ -79,7 +106,7 @@ export function aggregate(p: BoPayload, accounts: MasterAccount[], cols = detect
     t.amount = Math.round((t.amount + amt) * 100) / 100; t.count += p.summed ? Number(r[2]) || 1 : 1;
     totals.set(a.name, t);
   }
-  return { totals: [...totals.values()], unmatched: [...unmatched].map(([cell, amount]) => ({ cell, amount })), cols, creditCut };
+  return { totals: [...totals.values()], unmatched: [...unmatched].map(([cell, amount]) => ({ cell, amount })), cols, creditCut, otherDates };
 }
 
 /** Bookmarklet: reads every row (all DataTables pages when available) and copies JSON to the clipboard.
