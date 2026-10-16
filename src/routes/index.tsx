@@ -78,6 +78,7 @@ function Page() {
           <input value={operator} onChange={(e) => setOperator(e.target.value)} className="h-9 w-28 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
           <CarryButton tab={data.today} onDone={refresh} />
           <MissingSlipsButton tab={data.today} names={data.accounts.map((a) => a.name)} onDone={refresh} />
+          <DupCheckButton tab={data.today} items={data.transactions} onDone={refresh} />
           <ClearDepWd tab={data.today} />
           <Suspense fallback={null}><DailyExport tab={data.today} /></Suspense>
           <NextDayButton />
