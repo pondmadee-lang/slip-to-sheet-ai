@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { aggregate, BOOKMARKLET, detectColumns, guessKind, type BoPayload } from "./backoffice";
+import { aggregate, BOOKMARKLET, detectColumns, depositDateForTab, guessKind, type BoPayload } from "./backoffice";
 import type { MasterAccount } from "./ledger";
 
 const acc = (row: number, name: string): MasterAccount => {
@@ -50,9 +50,33 @@ const topup = (rows: string[][]): BoPayload => ({
 });
 const to = "to:kbank 2211233640/สุกัญญา (5)";
 const topupRow = (detail: string, amount: string, status = "เติมเงินแล้ว", account = to) =>
-  ["1", "ref", "10:00", "user", "name", detail, account, amount, "99999", "10:01", status, "admin"];
+  ["1", "ref", "2026-10-16 10:00:00", "user", "name", detail, account, amount, "99999", "2026-10-16 10:01:00", status, "admin"];
 
 describe("Matching WingClub top-ups", () => {
+  it("uses fill date rather than transfer date for the 1000 baht crossing midnight", () => {
+    const late = topupRow("direct", "1000");
+    late[2] = "2026-10-16 20:10:00";
+    late[9] = "2026-10-17 05:07:44";
+    const data = topup([topupRow("auto-s", "70"), late]);
+    const day16 = aggregate(data, accounts, undefined, "deposit", "16/10/69");
+    expect(day16.totals[0]?.amount).toBe(70);
+    expect(day16.otherDates).toEqual({ amount: 1000, count: 1 });
+    expect(aggregate(data, accounts, undefined, "deposit", "17/10/69").totals[0]?.amount).toBe(1000);
+  });
+  it("maps Buddhist daily tab dates including legacy names", () => {
+    expect(depositDateForTab("16/10/69")).toBe("2026-10-16");
+    expect(depositDateForTab("171069")).toBe("2026-10-17");
+  });
+  it("rejects summaries from before fill dates were retained", () => {
+    expect(() => aggregate({ title: "รายการเติมเงิน", headers: ["To", "ยอดเงิน", "n"], rows: [[to, "1000", "1"]], summed: true, depositFilterVersion: 1 }, accounts, undefined, "deposit", "16/10/69")).toThrow("บุ๊กมาร์กเก่า");
+  });
+  it("blocks daily saving when a fill timestamp is missing or invalid", () => {
+    for (const time of ["", "10:01", "0000-00-00 00:00:00", "2026-02-30 10:00:00"]) {
+      const row = topupRow("bank", "1000");
+      row[9] = time;
+      expect(() => aggregate(topup([row]), accounts, undefined, "deposit", "16/10/69")).toThrow("เวลาเติม");
+    }
+  });
   it("uses To and ยอดเงิน, not Credit", () => {
     const p = topup([topupRow("bank", "1,000.00")]);
     expect(detectColumns(p)).toEqual({ accCol: 6, amtCol: 7 });
@@ -82,6 +106,9 @@ describe("Matching WingClub top-ups", () => {
   });
   it("runs the actual bookmarklet and imports its filtered summary", async () => {
     const p = topup([topupRow("bank", "49.29"), topupRow("bank", "100.71"), topupRow("bonus-com", "500"), topupRow("bank", "600", "ยกเลิก")]);
+    const late = topupRow("direct", "1000");
+    late[9] = "2026-10-17 05:07:44";
+    p.rows.push(late);
     document.body.innerHTML = `<table><thead><tr>${p.headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${p.rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("isSecureContext", true);
@@ -92,8 +119,9 @@ describe("Matching WingClub top-ups", () => {
       await Promise.resolve();
       expect(writeText).toHaveBeenCalledTimes(1);
       const copied = JSON.parse(writeText.mock.calls[0]?.[0] ?? "null") as BoPayload;
-      expect(copied.depositFilterVersion).toBe(1);
-      expect(aggregate(copied, accounts).totals).toEqual([{ name: accounts[1]?.name, amount: 150, count: 2 }]);
+      expect(copied.depositFilterVersion).toBe(2);
+      expect(aggregate(copied, accounts, undefined, "deposit", "16/10/69").totals).toEqual([{ name: accounts[1]?.name, amount: 150, count: 2 }]);
+      expect(aggregate(copied, accounts, undefined, "deposit", "17/10/69").totals).toEqual([{ name: accounts[1]?.name, amount: 1000, count: 1 }]);
     } finally {
       document.body.innerHTML = "";
       vi.restoreAllMocks();
