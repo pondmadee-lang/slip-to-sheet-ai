@@ -6,6 +6,7 @@ import { latestSlips, visibleSlips, type SlipHistory } from "./daily-review";
 import { dg, isDailyTab as isDateTab } from "./ledger";
 const tabOrder = (x: string) => { const t = dg(x); return Number(t.slice(4, 6) + t.slice(2, 4) + t.slice(0, 2)); };
 
+const LOG = "Slip Log";
 export async function loadState(view?: string, fresh = false) {
   const s = sheets;
   const tabs = (await s.listTabs()).map((t) => t.title);
@@ -291,7 +292,7 @@ async function checkRow(tab: string, row: number, cols: [number, number, number]
   if (!same) throw new Error("ข้อมูลแถวนี้ถูกเปลี่ยนไปแล้ว — กรุณาโหลดหน้าใหม่ก่อนแก้ไข/ลบ");
 }
 
-export async function editManualTx(i: { tab: string; row: number; expect: Expect; kind: "transfer" | "withdraw"; from: string; to?: string; amount: number; fee?: number; time: string; author: string }) {
+export async function editManualTx(i: { tab: string; row: number; expect: Expect; kind: "transfer" | "withdraw"; from: string; to?: string | undefined; amount: number; fee?: number | undefined; time: string; author: string }) {
   return sheets.serialize(async () => {
     await checkRow(i.tab, i.row, [0, 3, 6], "A#:L#", i.expect);
     const { updateTx } = await import("./admin.server");
