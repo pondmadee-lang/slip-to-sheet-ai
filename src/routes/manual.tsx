@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ArrowRightLeft, Banknote, ClipboardList, Loader2 } from "lucide-react";
 import { addPending, getDashboard, getPending, saveManual } from "@/lib/slip.functions";
@@ -77,7 +77,8 @@ function ManualPage() {
 }
 
 function useAuthor() {
-  const [author, set] = useState(() => (typeof window === "undefined" ? "" : localStorage.getItem("manual-author") ?? ""));
+  const [author, set] = useState("");
+  useEffect(() => { set(localStorage.getItem("manual-author") ?? ""); }, []);
   return [author, (v: string) => { set(v); localStorage.setItem("manual-author", v); }] as const;
 }
 

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountsRouteImport } from './routes/accounts'
 import { Route as ImportRouteImport } from './routes/import'
+import { Route as ManualRouteImport } from './routes/manual'
 import { Route as MappingRouteImport } from './routes/mapping'
 import { Route as MonthlyRouteImport } from './routes/monthly'
 import { Route as UnlockRouteImport } from './routes/unlock'
@@ -30,6 +31,11 @@ const AccountsRoute = AccountsRouteImport.update({
 const ImportRoute = ImportRouteImport.update({
   id: '/import',
   path: '/import',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ManualRoute = ManualRouteImport.update({
+  id: '/manual',
+  path: '/manual',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MappingRoute = MappingRouteImport.update({
@@ -58,6 +64,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
   '/import': typeof ImportRoute
+  '/manual': typeof ManualRoute
   '/mapping': typeof MappingRoute
   '/monthly': typeof MonthlyRoute
   '/unlock': typeof UnlockRoute
@@ -67,6 +74,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
   '/import': typeof ImportRoute
+  '/manual': typeof ManualRoute
   '/mapping': typeof MappingRoute
   '/monthly': typeof MonthlyRoute
   '/unlock': typeof UnlockRoute
@@ -77,6 +85,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
   '/import': typeof ImportRoute
+  '/manual': typeof ManualRoute
   '/mapping': typeof MappingRoute
   '/monthly': typeof MonthlyRoute
   '/unlock': typeof UnlockRoute
@@ -88,6 +97,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accounts'
     | '/import'
+    | '/manual'
     | '/mapping'
     | '/monthly'
     | '/unlock'
@@ -97,6 +107,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accounts'
     | '/import'
+    | '/manual'
     | '/mapping'
     | '/monthly'
     | '/unlock'
@@ -106,6 +117,7 @@ export interface FileRouteTypes {
     | '/'
     | '/accounts'
     | '/import'
+    | '/manual'
     | '/mapping'
     | '/monthly'
     | '/unlock'
@@ -116,6 +128,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountsRoute: typeof AccountsRoute
   ImportRoute: typeof ImportRoute
+  ManualRoute: typeof ManualRoute
   MappingRoute: typeof MappingRoute
   MonthlyRoute: typeof MonthlyRoute
   UnlockRoute: typeof UnlockRoute
@@ -143,6 +156,13 @@ declare module '@tanstack/react-router' {
       path: '/import'
       fullPath: '/import'
       preLoaderRoute: typeof ImportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/manual': {
+      id: '/manual'
+      path: '/manual'
+      fullPath: '/manual'
+      preLoaderRoute: typeof ManualRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mapping': {
@@ -180,6 +200,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountsRoute: AccountsRoute,
   ImportRoute: ImportRoute,
+  ManualRoute: ManualRoute,
   MappingRoute: MappingRoute,
   MonthlyRoute: MonthlyRoute,
   UnlockRoute: UnlockRoute,
