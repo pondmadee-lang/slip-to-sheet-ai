@@ -11,8 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountsRouteImport } from './routes/accounts'
-import { Route as FormulasRouteImport } from './routes/formulas'
 import { Route as ImportRouteImport } from './routes/import'
+import { Route as ManualRouteImport } from './routes/manual'
 import { Route as MappingRouteImport } from './routes/mapping'
 import { Route as MonthlyRouteImport } from './routes/monthly'
 import { Route as UnlockRouteImport } from './routes/unlock'
@@ -28,14 +28,14 @@ const AccountsRoute = AccountsRouteImport.update({
   path: '/accounts',
   getParentRoute: () => rootRouteImport,
 } as any)
-const FormulasRoute = FormulasRouteImport.update({
-  id: '/formulas',
-  path: '/formulas',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ImportRoute = ImportRouteImport.update({
   id: '/import',
   path: '/import',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ManualRoute = ManualRouteImport.update({
+  id: '/manual',
+  path: '/manual',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MappingRoute = MappingRouteImport.update({
@@ -63,8 +63,8 @@ const ApiPublicTelegramWebhookRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
-  '/formulas': typeof FormulasRoute
   '/import': typeof ImportRoute
+  '/manual': typeof ManualRoute
   '/mapping': typeof MappingRoute
   '/monthly': typeof MonthlyRoute
   '/unlock': typeof UnlockRoute
@@ -73,8 +73,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
-  '/formulas': typeof FormulasRoute
   '/import': typeof ImportRoute
+  '/manual': typeof ManualRoute
   '/mapping': typeof MappingRoute
   '/monthly': typeof MonthlyRoute
   '/unlock': typeof UnlockRoute
@@ -84,8 +84,8 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
-  '/formulas': typeof FormulasRoute
   '/import': typeof ImportRoute
+  '/manual': typeof ManualRoute
   '/mapping': typeof MappingRoute
   '/monthly': typeof MonthlyRoute
   '/unlock': typeof UnlockRoute
@@ -96,8 +96,8 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/accounts'
-    | '/formulas'
     | '/import'
+    | '/manual'
     | '/mapping'
     | '/monthly'
     | '/unlock'
@@ -106,8 +106,8 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/accounts'
-    | '/formulas'
     | '/import'
+    | '/manual'
     | '/mapping'
     | '/monthly'
     | '/unlock'
@@ -116,8 +116,8 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/accounts'
-    | '/formulas'
     | '/import'
+    | '/manual'
     | '/mapping'
     | '/monthly'
     | '/unlock'
@@ -127,8 +127,8 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountsRoute: typeof AccountsRoute
-  FormulasRoute: typeof FormulasRoute
   ImportRoute: typeof ImportRoute
+  ManualRoute: typeof ManualRoute
   MappingRoute: typeof MappingRoute
   MonthlyRoute: typeof MonthlyRoute
   UnlockRoute: typeof UnlockRoute
@@ -151,18 +151,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/formulas': {
-      id: '/formulas'
-      path: '/formulas'
-      fullPath: '/formulas'
-      preLoaderRoute: typeof FormulasRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/import': {
       id: '/import'
       path: '/import'
       fullPath: '/import'
       preLoaderRoute: typeof ImportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/manual': {
+      id: '/manual'
+      path: '/manual'
+      fullPath: '/manual'
+      preLoaderRoute: typeof ManualRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mapping': {
@@ -199,8 +199,8 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountsRoute: AccountsRoute,
-  FormulasRoute: FormulasRoute,
   ImportRoute: ImportRoute,
+  ManualRoute: ManualRoute,
   MappingRoute: MappingRoute,
   MonthlyRoute: MonthlyRoute,
   UnlockRoute: UnlockRoute,

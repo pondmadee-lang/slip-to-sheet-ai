@@ -289,3 +289,27 @@ async function repostOnce(tab: string, msgId: string, pickFrom?: string, pickTo?
   await logSlip({ tab, time: row[1], msgId, chatId: row[9], fileId: row[10], result: saved.status === "รอตรวจ" ? "รอตรวจ" : "บันทึก", ref: ref ?? "", amount: String(amount), row: String(saved.row), note: `ลงย้อนหลัง ${from} → ${to}`, raw: JSON.stringify(slip) });
   return saved;
 }
+
+// ---- Manual entries from the web: ค่าคงค้าง columns N–S of the daily tab ----
+export async function listPending(tab?: string) {
+  const st = await loadState(tab);
+  const [rows = []] = await st.sheets.batchGet([st.sheets.rng(st.today, "N2:S534")]);
+  const items = rows.map((r, i) => ({ row: i + 2, author: r[0] ?? "", time: r[1] ?? "", account: r[2] ?? "", type: r[3] ?? "", detail: r[4] ?? "", amount: r[5] ?? "" }))
+    .filter((r) => [r.author, r.time, r.account, r.type, r.detail, r.amount].some((v) => String(v).trim()));
+  return { tab: st.today, items };
+}
+
+export async function addPending(i: { author: string; time?: string | undefined; account: string; type: string; detail: string; amount: number }) {
+  const st = await loadState(undefined, true);
+  const s = st.sheets;
+  await s.ensureTab(st.today);
+  const [rows = []] = await s.batchGet([s.rng(st.today, "N2:S534")], true);
+  let last = 1;
+  rows.forEach((r, idx) => { if (r.some((v) => String(v ?? "").trim())) last = idx + 2; });
+  const row = last + 1;
+  await s.sheetsFetch(`/values:batchUpdate`, {
+    method: "POST",
+    body: JSON.stringify({ valueInputOption: "USER_ENTERED", data: [{ range: `'${st.today.replace(/'/g, "''")}'!N${row}:S${row}`, values: [[i.author, i.time || bangkokTime(), i.account, i.type || "อื่นๆ", i.detail, -Math.abs(i.amount)]] }] }),
+  });
+  return { tab: st.today, row };
+}

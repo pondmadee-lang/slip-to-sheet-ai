@@ -30,3 +30,22 @@ export const saveMapping = createServerFn({ method: "POST" }).middleware([requir
     });
     return { ok: true };
   });
+
+export const saveManual = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => z.object({
+    kind: z.enum(["transfer", "withdraw"]), from: z.string().min(1).max(200), to: z.string().max(200).optional(),
+    amount: z.number().positive().max(100_000_000), fee: z.number().min(0).max(100_000).optional(),
+    time: z.string().regex(/^\d{2}:\d{2}$/).optional(), author: z.string().min(1).max(60),
+  }).refine((v) => v.kind === "withdraw" || !!v.to, "เลือกบัญชีปลายทาง").parse(d))
+  .handler(async ({ data }) => (await L()).save(data));
+
+export const getPending = createServerFn({ method: "GET" }).middleware([requireUnlocked])
+  .handler(async () => (await L()).listPending());
+
+export const addPending = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => z.object({
+    author: z.string().trim().min(1).max(60), time: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+    account: z.string().min(1).max(200), type: z.string().max(40), detail: z.string().trim().min(1).max(200),
+    amount: z.number().positive().max(100_000_000),
+  }).parse(d))
+  .handler(async ({ data }) => (await L()).addPending(data));
