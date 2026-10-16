@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountsRouteImport } from './routes/accounts'
-import { Route as FormulasRouteImport } from './routes/formulas'
 import { Route as ImportRouteImport } from './routes/import'
 import { Route as MappingRouteImport } from './routes/mapping'
 import { Route as MonthlyRouteImport } from './routes/monthly'
@@ -26,11 +25,6 @@ const IndexRoute = IndexRouteImport.update({
 const AccountsRoute = AccountsRouteImport.update({
   id: '/accounts',
   path: '/accounts',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FormulasRoute = FormulasRouteImport.update({
-  id: '/formulas',
-  path: '/formulas',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImportRoute = ImportRouteImport.update({
@@ -63,7 +57,6 @@ const ApiPublicTelegramWebhookRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
-  '/formulas': typeof FormulasRoute
   '/import': typeof ImportRoute
   '/mapping': typeof MappingRoute
   '/monthly': typeof MonthlyRoute
@@ -73,7 +66,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
-  '/formulas': typeof FormulasRoute
   '/import': typeof ImportRoute
   '/mapping': typeof MappingRoute
   '/monthly': typeof MonthlyRoute
@@ -84,7 +76,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
-  '/formulas': typeof FormulasRoute
   '/import': typeof ImportRoute
   '/mapping': typeof MappingRoute
   '/monthly': typeof MonthlyRoute
@@ -96,7 +87,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/accounts'
-    | '/formulas'
     | '/import'
     | '/mapping'
     | '/monthly'
@@ -106,7 +96,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/accounts'
-    | '/formulas'
     | '/import'
     | '/mapping'
     | '/monthly'
@@ -116,7 +105,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/accounts'
-    | '/formulas'
     | '/import'
     | '/mapping'
     | '/monthly'
@@ -127,7 +115,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountsRoute: typeof AccountsRoute
-  FormulasRoute: typeof FormulasRoute
   ImportRoute: typeof ImportRoute
   MappingRoute: typeof MappingRoute
   MonthlyRoute: typeof MonthlyRoute
@@ -149,13 +136,6 @@ declare module '@tanstack/react-router' {
       path: '/accounts'
       fullPath: '/accounts'
       preLoaderRoute: typeof AccountsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/formulas': {
-      id: '/formulas'
-      path: '/formulas'
-      fullPath: '/formulas'
-      preLoaderRoute: typeof FormulasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/import': {
@@ -199,7 +179,6 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountsRoute: AccountsRoute,
-  FormulasRoute: FormulasRoute,
   ImportRoute: ImportRoute,
   MappingRoute: MappingRoute,
   MonthlyRoute: MonthlyRoute,
