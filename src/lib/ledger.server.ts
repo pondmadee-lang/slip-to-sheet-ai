@@ -112,7 +112,7 @@ export async function save(input: z.infer<typeof SaveInput>, state?: State, tab?
   const baseNote = input.reference ? `${bankTag}REF:${input.reference}` : bankTag.trim();
   // Unknown accounts would be rejected by the strict dropdown: leave the cell blank, keep the name in C, mark รอตรวจ.
   const note = bad.length ? `${baseNote} ไม่พบ: ${bad.join(", ")}`.trim() : baseNote;
-  const status = bad.length ? "รอตรวจ" : "สำเร็จ";
+  const status = bad.length || !input.amount ? "รอตรวจ" : "สำเร็จ";
   const from = ok(input.from) ? input.from : "";
   const to = ok(input.to) ? input.to ?? "" : "";
   const values =
@@ -132,10 +132,6 @@ export async function scanImage(image: string) {
   const ref = slip.reference?.trim();
   let duplicate: string | null = null;
   if (ref && st.refs.has(`REF:${ref}`)) duplicate = "เลขอ้างอิงนี้ถูกบันทึกไปแล้ว";
-  else if (slip.amount && slip.time) {
-    const dup = st.transactions.find((t) => t.time === slip.time && Math.abs(toNum(t.out)) === slip.amount && (!from || t.from === from.name));
-    if (dup) duplicate = `พบรายการเวลาและยอดเดียวกัน (แถว ${dup.row})`;
-  }
   return { slip, fromName: from?.name ?? null, toName: to?.name ?? null, duplicate, state: st };
 }
 

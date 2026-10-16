@@ -30,19 +30,24 @@ async function handle(msg: any) {
     await L.logSlip({ ...metadata, result: "รับรูป", ref: "", amount: "", row: "", note: msg.caption ?? "" });
     let r: Awaited<ReturnType<typeof L.scanImage>>;
     try { r = await L.scanImage(await (await import("@/lib/telegram.server")).downloadAsDataUrl(photoId)); }
-    catch (e: any) { await L.logSlip({ ...metadata, result: "อ่านไม่สำเร็จ", ref: "", amount: "", row: "", note: String(e?.message ?? e) }); throw e; }
+    catch (e: any) {
+      // Unreadable image: still put a "รอตรวจ" row in the sheet so nothing goes missing.
+      const saved = await L.save({ kind: "transfer", from: `อ่านสลิปไม่ได้ (ข้อความ ${mid})`, to: "", amount: 0, author });
+      await L.logSlip({ ...metadata, result: "รอตรวจ", ref: "", amount: "", row: String(saved.row), note: `อ่านไม่สำเร็จ: ${String(e?.message ?? e)}` });
+      return reply(chat, `⚠️ อ่านสลิปไม่ได้ — ลงเป็น "รอตรวจ" แท็บ ${saved.tab} แถว ${saved.row}`, msg.message_id);
+    }
     const s = r.slip;
     const log = (result: string, row = "", note = "") => L.logSlip({ ...metadata, result, ref: s.reference?.trim() ?? "", amount: String(s.amount ?? ""), row, note, raw: JSON.stringify(s) });
     if (!s.is_slip) { await log("ไม่ใช่สลิป"); return reply(chat, "❌ รูปนี้ไม่ใช่สลิปโอนเงิน", msg.message_id); }
     const info = `💸 <b>${(s.amount ?? 0).toLocaleString("th-TH", { minimumFractionDigits: 2 })} ฿</b> · ${s.time ?? "-"}\nจาก: ${esc(r.fromName ?? `${s.from_bank ?? ""} ${s.from_name ?? ""} ${s.from_account ?? ""}`)}${r.fromName ? " ✅" : " ⚠️"}\nถึง: ${esc(r.toName ?? `${s.to_bank ?? ""} ${s.to_name ?? ""} ${s.to_account ?? ""}`)}${r.toName ? " ✅" : " ⚠️"}\nอ้างอิง: <code>${esc(s.reference ?? "-")}</code>`;
     if (r.duplicate) { await log("ซ้ำ", "", r.duplicate); return reply(chat, `⛔ สลิปซ้ำ — ${esc(r.duplicate)}\n\n${info}`, msg.message_id); }
-    if (!r.fromName || !s.amount) { await log("จับคู่ไม่ได้", "", `${s.from_bank ?? ""} ${s.from_name ?? ""} ${s.from_account ?? ""} → ${s.to_name ?? ""} ${s.time ?? ""}`); return reply(chat, `⚠️ จับคู่บัญชีต้นทางไม่ได้ ยังไม่บันทึก\nกรุณาบันทึกผ่านหน้าเว็บ\n\n${info}`, msg.message_id); }
     let saved: Awaited<ReturnType<typeof L.save>>;
     try { saved = await L.save({
       kind: "transfer",
-      from: r.fromName,
+      // Unmatched account → raw text is not in the dropdown, so save() marks the row "รอตรวจ".
+      from: r.fromName ?? (`${s.from_name ?? ""} ${s.from_bank ?? ""} ${s.from_account ?? ""}`.trim() || "ไม่ทราบบัญชีต้นทาง"),
       to: r.toName ?? `${s.to_name ?? ""} ${s.to_bank ?? ""} ${s.to_account ?? ""}`.trim(),
-      amount: s.amount,
+      amount: s.amount ?? 0,
       fee: s.fee || undefined,
       time: s.time && /^\d{2}:\d{2}$/.test(s.time) ? s.time : undefined,
       reference: s.reference?.trim() || undefined,
@@ -50,7 +55,7 @@ async function handle(msg: any) {
       author,
     }, await L.loadState(undefined, true)); } catch (e: any) { await log("บันทึกไม่สำเร็จ", "", String(e?.message ?? e)); throw e; }
     await log(saved.status === "รอตรวจ" ? "รอตรวจ" : "บันทึก", String(saved.row), `${r.fromName} → ${r.toName ?? ""}`);
-    return reply(chat, saved.status === "รอตรวจ" ? `⚠️ บันทึกเป็น "รอตรวจ" แท็บ ${saved.tab} แถว ${saved.row} — ไม่พบใน dropdown: ${saved.missing.join(", ")}\n\n${info}` : `✅ บันทึกแล้ว แท็บ ${saved.tab} แถว ${saved.row}\n\n${info}`, msg.message_id);
+    return reply(chat, saved.status === "รอตรวจ" ? `⚠️ บันทึกเป็น "รอตรวจ" แท็บ ${saved.tab} แถว ${saved.row} — จับคู่ไม่ได้: ${saved.missing.join(", ")}${s.amount ? "" : " / อ่านยอดไม่ได้"}\n\n${info}` : `✅ บันทึกแล้ว แท็บ ${saved.tab} แถว ${saved.row}\n\n${info}`, msg.message_id);
   }
 
   const text = (msg.text ?? "").trim();
