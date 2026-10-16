@@ -55,7 +55,7 @@ async function handle(msg: any) {
     try { r = await L.scanImage(await downloadAsDataUrl(photoId)); }
     catch (e: any) { await L.logSlip({ msgId: mid, result: "อ่านไม่สำเร็จ", ref: "", amount: "", row: "", note: String(e?.message ?? e) }); throw e; }
     const s = r.slip;
-    const log = (result: string, row = "", note = "") => L.logSlip({ msgId: mid, result, ref: s.reference?.trim() ?? "", amount: String(s.amount ?? ""), row, note });
+    const log = (result: string, row = "", note = "") => L.logSlip({ msgId: mid, result, ref: s.reference?.trim() ?? "", amount: String(s.amount ?? ""), row, note, raw: JSON.stringify(s) });
     if (!s.is_slip) { await log("ไม่ใช่สลิป"); return reply(chat, "❌ รูปนี้ไม่ใช่สลิปโอนเงิน", msg.message_id); }
     const info = `💸 <b>${(s.amount ?? 0).toLocaleString("th-TH", { minimumFractionDigits: 2 })} ฿</b> · ${s.time ?? "-"}\nจาก: ${esc(r.fromName ?? `${s.from_bank ?? ""} ${s.from_name ?? ""} ${s.from_account ?? ""}`)}${r.fromName ? " ✅" : " ⚠️"}\nถึง: ${esc(r.toName ?? `${s.to_bank ?? ""} ${s.to_name ?? ""} ${s.to_account ?? ""}`)}${r.toName ? " ✅" : " ⚠️"}\nอ้างอิง: <code>${esc(s.reference ?? "-")}</code>`;
     if (r.duplicate) { await log("ซ้ำ", "", r.duplicate); return reply(chat, `⛔ สลิปซ้ำ — ${esc(r.duplicate)}\n\n${info}`, msg.message_id); }
@@ -71,7 +71,7 @@ async function handle(msg: any) {
       reference: s.reference?.trim() || undefined,
       slipBank: s.from_bank || undefined,
       author,
-    }); } catch (e: any) { await log("บันทึกไม่สำเร็จ", "", String(e?.message ?? e)); throw e; }
+    }, r.state); } catch (e: any) { await log("บันทึกไม่สำเร็จ", "", String(e?.message ?? e)); throw e; }
     await log(saved.status === "รอตรวจ" ? "รอตรวจ" : "บันทึก", String(saved.row), `${r.fromName} → ${r.toName ?? ""}`);
     return reply(chat, saved.status === "รอตรวจ" ? `⚠️ บันทึกเป็น "รอตรวจ" แท็บ ${saved.tab} แถว ${saved.row} — ไม่พบใน dropdown: ${saved.missing.join(", ")}\n\n${info}` : `✅ บันทึกแล้ว แท็บ ${saved.tab} แถว ${saved.row}\n\n${info}`, msg.message_id);
   }

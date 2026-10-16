@@ -23,9 +23,10 @@ async function rawFetch<T>(path: string, init?: RequestInit): Promise<T> {
       ...init,
       headers: { ...headers(), ...(init?.headers ?? {}) },
     });
-    if (res.status === 429 && attempt < 2) {
-      const wait = Number(res.headers.get("retry-after")) * 1000 || 3000 * (attempt + 1);
-      await new Promise((r) => setTimeout(r, Math.min(wait, 10_000)));
+    // Quota (429) and transient 5xx: back off and retry (~3s, 6s, 12s, 15s, 15s) so bursts of slips don't drop rows.
+    if ((res.status === 429 || res.status >= 500) && attempt < 5) {
+      const wait = Number(res.headers.get("retry-after")) * 1000 || 3000 * 2 ** attempt + Math.random() * 1000;
+      await new Promise((r) => setTimeout(r, Math.min(wait, 15_000)));
       continue;
     }
     if (!res.ok) {
