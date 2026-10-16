@@ -95,7 +95,7 @@ function PendingForm({ accounts }: { accounts: MasterAccount[] }) {
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!accounts.some((a) => a.name === account)) return toast.error("เลือกบัญชีจากรายการ");
+    if (!accounts.some((a) => a.name === account)) { toast.error("เลือกบัญชีจากรายการ"); return; }
     setBusy(true);
     try {
       const r = await add({ data: { author, time: time || undefined, account, type, detail, amount: Number(amount) } });
@@ -151,7 +151,7 @@ function MoveForm({ kind, accounts }: { kind: "withdraw" | "transfer"; accounts:
   const known = (n: string) => accounts.some((a) => a.name === n);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!known(from) || (kind === "transfer" && !known(to))) return toast.error("เลือกบัญชีจากรายการ");
+    if (!known(from) || (kind === "transfer" && !known(to))) { toast.error("เลือกบัญชีจากรายการ"); return; }
     setBusy(true);
     try {
       const r = await save({ data: { kind, from, to: kind === "transfer" ? to : undefined, amount: Number(amount), fee: fee ? Number(fee) : undefined, time: time || undefined, author } });
