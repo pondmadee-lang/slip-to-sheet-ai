@@ -8,4 +8,5 @@
 - [x] Review warnings excluding negative balances; 45 tests and signed-in page verification
 - [ ] Live Telegram retry verification — requires publishing and a new failed slip with Telegram identifiers
 - [x] Complete monthly per-account, category, and daily summaries including pending charges and matching Excel export; verified signed-in against real sheet data
-- [ ] Update daily sheets 14–16 from the supplied source spreadsheet, preserve formulas and verify updated values
+- [x] Update daily sheets 14–16 from the supplied source spreadsheet: appended 44 transactions and 38 pending rows, updated balance/deposit/withdraw inputs; verified all writes, original transactions, formulas, and signed-in daily pages
+- [ ] Resolve 8 existing transactions whose account differs from source (14th: 4; 15th: 3; 16th: 1) — waiting for permission to correct existing entries; supplement-only sync left them untouched
