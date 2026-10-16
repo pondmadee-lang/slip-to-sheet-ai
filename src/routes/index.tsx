@@ -8,7 +8,9 @@ import { addNextDay, clearCarry, clearDepWd, findMissingSlips, repostSlip, getDa
 import { checkToday } from "@/lib/checks";
 import { Nav } from "@/components/Nav";
 import { bankClass } from "@/lib/bankStyle";
-import { getDashboard, runCommand } from "@/lib/slip.functions";
+import { Button } from "@/components/ui/button";
+import type { SlipHistory } from "@/lib/daily-review";
+import { getDashboard } from "@/lib/slip.functions";
 import { fmtBaht, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
 
 const dashQuery = (tab = "") => queryOptions({ queryKey: ["dashboard", tab], queryFn: () => getDashboard({ data: { tab } }), staleTime: 60_000, retry: false });
@@ -17,7 +19,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "ตารางเทพ — ภาพรวมบัญชีวันนี้" },
-      { name: "description", content: "ภาพรวมยอดบัญชี รายการวันนี้ และคำสั่งด่วนของตารางเทพ" },
+      { name: "description", content: "ตารางบัญชีตามยอดในชีตและตรวจรายการสลิปรายวันของตารางเทพ" },
       { property: "og:title", content: "ตารางเทพ — ภาพรวมบัญชีวันนี้" },
       { property: "og:description", content: "ยอดบัญชีและรายการวันนี้จากตารางเทพ" },
       { property: "og:type", content: "website" },
@@ -51,14 +53,8 @@ function Page() {
   const [operator, setOperator] = useOperator();
   const refresh = () => (qc.invalidateQueries({ queryKey: ["dashboard"] }), qc.invalidateQueries({ queryKey: ["daySummary"] }));
 
-  const totals = useMemo(() => {
-    const t = { net: 0, in: 0, out: 0 };
-    for (const a of data.accounts) { t.net += a.net; t.in += a.received + a.cashIn; t.out += a.moved + a.withdrawn; }
-    return t;
-  }, [data.accounts]);
-
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6">
+    <div className="mx-auto w-full px-4 pb-16 pt-6 sm:px-6">
       <Nav />
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -66,55 +62,33 @@ function Page() {
           <h1 className="font-display text-3xl font-bold sm:text-4xl">ตารางเทพ</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1 align-middle">
-              <button aria-label="วันก่อนหน้า" disabled={data.tabs.indexOf(data.today) <= 0} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) - 1] ?? "")} className="grid h-7 w-7 place-items-center rounded-md border border-border bg-card hover:bg-accent disabled:opacity-40"><ChevronLeft size={14} /></button>
+              <Button aria-label="วันก่อนหน้า" disabled={data.tabs.indexOf(data.today) <= 0} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) - 1] ?? "")} className="grid h-7 w-7 place-items-center rounded-md border border-border bg-card hover:bg-accent disabled:opacity-40"><ChevronLeft size={14} /></Button>
               <select value={data.today} onChange={(e) => setView(e.target.value)} className="h-7 rounded-md border border-input bg-card px-2 font-mono text-sm text-foreground">
                 {data.tabs.includes(data.today) ? null : <option value={data.today}>{data.today}</option>}
                 {data.tabs.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
-              <button aria-label="วันถัดไป" disabled={data.tabs.indexOf(data.today) < 0 || data.tabs.indexOf(data.today) >= data.tabs.length - 1} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) + 1] ?? "")} className="grid h-7 w-7 place-items-center rounded-md border border-border bg-card hover:bg-accent disabled:opacity-40"><ChevronRight size={14} /></button>
-              {data.today !== data.realToday && <button onClick={() => setView("")} className="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">กลับวันนี้</button>}
+              <Button aria-label="วันถัดไป" disabled={data.tabs.indexOf(data.today) < 0 || data.tabs.indexOf(data.today) >= data.tabs.length - 1} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) + 1] ?? "")} className="grid h-7 w-7 place-items-center rounded-md border border-border bg-card hover:bg-accent disabled:opacity-40"><ChevronRight size={14} /></Button>
+              {data.today !== data.realToday && <Button onClick={() => setView("")} className="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">กลับวันนี้</Button>}
             </span>
             {!data.hasToday && <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-xs">ยังไม่มี — จะสร้างจาก ต้นฉบับ เมื่อบันทึกครั้งแรก</span>}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <label className="text-xs text-muted-foreground">ผู้ทำรายการ</label>
           <input value={operator} onChange={(e) => setOperator(e.target.value)} className="h-9 w-28 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
           <CarryButton tab={data.today} onDone={refresh} />
           <MissingSlipsButton tab={data.today} names={data.accounts.map((a) => a.name)} onDone={refresh} />
+          <ClearDepWd tab={data.today} />
+          <Suspense fallback={null}><DailyExport tab={data.today} /></Suspense>
           <NextDayButton />
-          <button onClick={refresh} className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-card hover:bg-accent" aria-label="รีเฟรช"><RefreshCw size={16} /></button>
+          <Button onClick={refresh} className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-card hover:bg-accent" aria-label="รีเฟรช"><RefreshCw size={16} /></Button>
         </div>
       </header>
 
-      <Suspense fallback={null}><DaySummary tab={data.today} setTab={setView} /></Suspense>
-
-      <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Stat label="ยอดสุทธิรวม" value={totals.net} highlight />
-        <Stat label="รับเข้าวันนี้" value={totals.in} />
-        <Stat label="ออกวันนี้" value={totals.out} />
-      </section>
-
-      <Checks accounts={data.accounts} items={data.transactions} />
-
-      <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
-        <div className="space-y-6">
-          <CommandBar operator={operator} onDone={refresh} />
-          <p className="rounded-2xl border border-dashed border-border p-4 text-sm text-muted-foreground">สแกนสลิปได้ทางบอต Telegram @SlipOcrwingclubBot — ส่งรูปสลิปเข้าแชต ระบบจะอ่านและบันทึกลงแท็บวันนี้ให้</p>
-        </div>
-        <Transactions tab={data.today} items={data.transactions} accounts={data.accounts} onDone={refresh} />
-      </div>
-
-      <Accounts accounts={data.accounts} />
-    </div>
-  );
-}
-
-function Stat({ label, value, highlight }: { label: string; value: number; highlight?: boolean }) {
-  return (
-    <div className={`rounded-2xl border border-border p-4 ${highlight ? "bg-[image:var(--gradient-gold)] text-primary-foreground shadow-[var(--glow)]" : "bg-card"}`}>
-      <p className={`text-xs ${highlight ? "opacity-80" : "text-muted-foreground"}`}>{label}</p>
-      <p className="mt-1 font-mono text-2xl">{fmtBaht(value)} <span className="text-sm">฿</span></p>
+      <Suspense fallback={null}><DaySummary tab={data.today} /></Suspense>
+      <Checks accounts={data.accounts} items={data.transactions} slips={data.slips.missing} />
+      <Transactions tab={data.today} items={data.transactions} accounts={data.accounts} onDone={refresh} />
+      <SlipFailures entries={data.slips.missing} />
     </div>
   );
 }
@@ -131,36 +105,8 @@ function Panel({ title, icon, children, right }: { title: string; icon: React.Re
   );
 }
 
-function CommandBar({ operator, onDone }: { operator: string; onDone: () => void }) {
-  const run = useServerFn(runCommand);
-  const [cmd, setCmd] = useState("");
-  const [busy, setBusy] = useState(false);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!cmd.trim()) return;
-    setBusy(true);
-    try {
-      const r = await run({ data: { command: cmd, author: operator || "บอท" } });
-      toast.success(r.summary, { description: `บันทึกที่แท็บ ${r.tab} แถว ${r.row}` });
-      setCmd("");
-      onDone();
-    } catch (err: any) {
-      toast.error(err.message);
-    } finally { setBusy(false); }
-  };
-  return (
-    <Panel title="คำสั่งด่วน" icon={<Terminal size={18} />}>
-      <form onSubmit={submit} className="flex gap-2">
-        <input value={cmd} onChange={(e) => setCmd(e.target.value)} placeholder="U34 02.54 1000  หรือ  3955 10000 0992" className="h-11 flex-1 rounded-xl border border-input bg-background px-4 font-mono text-sm outline-none focus:ring-2 focus:ring-ring" />
-        <button disabled={busy} className="h-11 rounded-xl bg-primary px-5 font-medium text-primary-foreground disabled:opacity-60">{busy ? <Loader2 className="animate-spin" size={18} /> : "บันทึก"}</button>
-      </form>
-      <p className="mt-2 text-xs text-muted-foreground">U34 02.54 1000 [20] = กดเงินจากบัญชีแถว U34 (เลขท้าย = ค่าธรรมเนียม) · 3955 10000 0992 [hh.mm] = ย้ายเงินด้วยรหัส 4 ตัว</p>
-    </Panel>
-  );
-}
-
-function Checks({ accounts, items }: { accounts: MasterAccount[]; items: LedgerTx[] }) {
-  const w = useMemo(() => checkToday(accounts, items), [accounts, items]);
+function Checks({ accounts, items, slips }: { accounts: MasterAccount[]; items: LedgerTx[]; slips: (SlipHistory & { reason: string })[] }) {
+  const w = useMemo(() => [...checkToday(accounts, items), ...slips.map((e) => ({ level: "error" as const, text: `${e.time} · ${e.reason}${e.note ? ` — ${e.note}` : ""}` }))], [accounts, items, slips]);
   if (!w.length) return <p className="mb-6 flex items-center gap-2 rounded-2xl border border-success/40 bg-success/10 p-3 text-sm text-success"><Check size={16} />ตรวจแล้ว ไม่พบยอดผิดปกติในวันนี้</p>;
   return (
     <section className="mb-6 rounded-2xl border border-destructive/40 bg-destructive/10 p-4">
@@ -185,15 +131,16 @@ function Transactions({ tab, items, accounts, onDone }: { tab: string; items: Le
         <ul className="max-h-[560px] space-y-2 overflow-y-auto pr-1">
           {[...items].reverse().map((t) => (
             <li key={t.row} className="rounded-xl border border-border bg-background/50 p-3">
+              {checkToday(accounts, [t]).map((w, i) => <p key={i} className="mb-1 text-xs text-destructive">{w.text}</p>)}
               {edit === t.row ? <TxEditor tab={tab} t={t} onClose={() => setEdit(null)} onDone={onDone} /> : (<>
-                <button onClick={() => setOpen(open === t.row ? null : t.row)} className="w-full text-left">
+                <Button onClick={() => setOpen(open === t.row ? null : t.row)} className="w-full text-left">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs text-muted-foreground">{t.time} · แถว {t.row}</span>
                     <span className={`rounded-full px-2 py-0.5 text-xs ${t.status === "สำเร็จ" ? "bg-success/15 text-success" : "bg-secondary"}`}>{t.status || "—"}</span>
                   </div>
                   <p className="mt-1 truncate text-sm"><span className="text-primary">{t.fromType}</span> {t.from}{t.to && <> → {t.to}</>}</p>
                   <p className="font-mono text-sm">{t.out || t.in}</p>
-                </button>
+                </Button>
                 {open === t.row && (<>
                   <dl className="mt-2 grid grid-cols-2 gap-1 border-t border-border pt-2 text-xs text-muted-foreground">
                     <dt>ผู้ทำรายการ</dt><dd>{t.author}</dd>
@@ -203,8 +150,8 @@ function Transactions({ tab, items, accounts, onDone }: { tab: string; items: Le
                     {t.note && <><dt>หมายเหตุ</dt><dd className="font-mono break-all">{t.note}</dd></>}
                   </dl>
                   <div className="mt-2 flex gap-2">
-                    <button onClick={() => setEdit(t.row)} className="flex items-center gap-1 rounded-lg border border-border px-3 py-1 text-xs hover:bg-accent"><Pencil size={12} />แก้ไข</button>
-                    <button onClick={() => remove(t)} className="flex items-center gap-1 rounded-lg border border-destructive/40 px-3 py-1 text-xs text-destructive hover:bg-destructive/15"><Trash2 size={12} />ลบ</button>
+                    <Button onClick={() => setEdit(t.row)} className="flex items-center gap-1 rounded-lg border border-border px-3 py-1 text-xs hover:bg-accent"><Pencil size={12} />แก้ไข</Button>
+                    <Button onClick={() => remove(t)} className="flex items-center gap-1 rounded-lg border border-destructive/40 px-3 py-1 text-xs text-destructive hover:bg-destructive/15"><Trash2 size={12} />ลบ</Button>
                   </div>
                 </>)}
               </>)}
@@ -236,7 +183,7 @@ function TxEditor({ tab, t, onClose, onDone }: { tab: string; t: LedgerTx; onClo
   return (
     <div className="space-y-2 text-sm">
       <div className="flex gap-1 rounded-lg bg-secondary p-1">
-        {(["transfer", "withdraw"] as const).map((k) => <button key={k} onClick={() => setKind(k)} className={`flex-1 rounded-md py-1 ${kind === k ? "bg-primary text-primary-foreground" : ""}`}>{k === "transfer" ? "ย้ายเงิน" : "กดเงิน"}</button>)}
+        {(["transfer", "withdraw"] as const).map((k) => <Button key={k} onClick={() => setKind(k)} className={`flex-1 rounded-md py-1 ${kind === k ? "bg-primary text-primary-foreground" : ""}`}>{k === "transfer" ? "ย้ายเงิน" : "กดเงิน"}</Button>)}
       </div>
       <input list="acc" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="บัญชีต้นทาง" className={inp} />
       {kind === "transfer" && <input list="acc" value={to} onChange={(e) => setTo(e.target.value)} placeholder="บัญชีปลายทาง" className={inp} />}
@@ -246,8 +193,8 @@ function TxEditor({ tab, t, onClose, onDone }: { tab: string; t: LedgerTx; onClo
         <input value={time} onChange={(e) => setTime(e.target.value)} placeholder="HH:MM" className={`${inp} font-mono`} />
       </div>
       <div className="flex justify-end gap-2">
-        <button onClick={onClose} className="rounded-lg border border-border px-3 py-1.5 text-xs">ยกเลิก</button>
-        <button onClick={save} disabled={busy || !from || toNum(amount) <= 0 || !/^\d{2}:\d{2}$/.test(time)} className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={12} className="animate-spin" />}บันทึก</button>
+        <Button onClick={onClose} className="rounded-lg border border-border px-3 py-1.5 text-xs">ยกเลิก</Button>
+        <Button onClick={save} disabled={busy || !from || toNum(amount) <= 0 || !/^\d{2}:\d{2}$/.test(time)} className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={12} className="animate-spin" />}บันทึก</Button>
       </div>
     </div>
   );
@@ -274,10 +221,10 @@ function CarryButton({ tab, onDone }: { tab: string; onDone: () => void }) {
   };
   return (
     <>
-      <button onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
+      <Button onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
         {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}ดึงยอดยก
-      </button>
-      <button onClick={wipe} disabled={busy} className="h-9 rounded-lg bg-destructive px-3 text-sm text-destructive-foreground hover:opacity-90 disabled:opacity-50">ลบยอดยก</button>
+      </Button>
+      <Button onClick={wipe} disabled={busy} className="h-9 rounded-lg bg-destructive px-3 text-sm text-destructive-foreground hover:opacity-90 disabled:opacity-50">ลบยอดยก</Button>
     </>
   );
 }
@@ -294,9 +241,9 @@ function NextDayButton() {
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
   return (
-    <button onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
+    <Button onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
       {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}เพิ่มวันถัดไป
-    </button>
+    </Button>
   );
 }
 
@@ -315,71 +262,52 @@ function ClearDepWd({ tab }: { tab: string }) {
   };
   return (
     <div className="flex flex-wrap items-center gap-1">
-      {([["deposit", "ลบฝาก"], ["withdraw", "ลบถอน"], ["both", "ลบทั้งคู่"]] as const).map(([k, l]) => (
-        <button key={k} disabled={busy} onClick={() => go(k)} className="flex h-9 items-center gap-1 rounded-lg border border-destructive/50 bg-background px-3 text-sm text-destructive hover:bg-destructive/10 disabled:opacity-50">
+      {([["deposit", "ลบฝาก"], ["withdraw", "ลบถอน"]] as const).map(([k, l]) => (
+        <Button key={k} disabled={busy} onClick={() => go(k)} className="flex h-9 items-center gap-1 rounded-lg border border-destructive/50 bg-background px-3 text-sm text-destructive hover:bg-destructive/10 disabled:opacity-50">
           {busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}{l}
-        </button>
+        </Button>
       ))}
     </div>
   );
 }
 
-function DaySummary({ tab, setTab }: { tab: string; setTab: (t: string) => void }) {
-  const { data } = useSuspenseQuery(queryOptions({ queryKey: ["daySummary", tab], queryFn: () => getDaySummary({ data: { tab } }), staleTime: 60_000, retry: false }));
-  const cols = DAY_COLS;
-  const tot = cols.map((c) => data.accounts.reduce((t, a) => t + Number(a[c.k] ?? 0), 0));
-  const stick = "sticky left-0 z-10 bg-card";
+const dailyQuery = (tab: string) => queryOptions({ queryKey: ["daySummary", tab], queryFn: () => getDaySummary({ data: { tab } }), staleTime: 60_000, retry: false });
+function DaySummary({ tab }: { tab: string }) {
+  const { data } = useSuspenseQuery(dailyQuery(tab));
+  const errors = data.rows.flatMap((r) => r.values.flatMap((v, i) => /^#(?:REF!|VALUE!|DIV\/0!|N\/A|NAME\?|ERROR!|NUM!|SPILL!)/.test(v) ? [`${data.headers[i]?.column}${r.row}: ${v}`] : []));
   return (
-    <section className="mb-6 rounded-xl border border-border bg-card p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-lg font-semibold">สรุปรายบัญชีของแท็บ <span className="text-xs font-normal text-muted-foreground">เลื่อนซ้าย-ขวาเพื่อดูทุกคอลัมน์</span></h2>
-        <div className="flex flex-wrap items-center gap-2">
-        <ClearDepWd tab={data.tab} />
-        <button onClick={() => exportDay(data)} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-background px-3 text-sm hover:bg-accent"><Download size={14} />Excel</button>
-        <select value={data.tab} onChange={(e) => setTab(e.target.value)} className="h-9 rounded-lg border border-input bg-background px-3 text-sm">
-          {data.tabs.map((t) => <option key={t} value={t}>{t}</option>)}
-        </select>
-        </div>
-      </div>
-      <div className="max-h-[32rem] overflow-auto rounded-lg border border-border">
-        <table className="w-full min-w-[1100px] text-sm">
-          <thead className="sticky top-0 z-20 bg-card text-left text-xs text-muted-foreground">
-            <tr><th className={`${stick} z-30 min-w-[260px] px-3 py-2`}>บัญชี</th>{cols.map((c) => <th key={c.k} className="whitespace-nowrap px-3 text-right">{c.l}</th>)}</tr>
+    <section className="mb-6">
+      <h2 className="mb-3 font-display text-lg font-semibold">สรุปรายบัญชีรายวัน · {data.tab}</h2>
+      {errors.length > 0 && <div className="mb-3 border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">จุดที่ควรตรวจ — สูตร: {errors.join(" · ")}</div>}
+      <div className="max-h-[42rem] overflow-auto border border-border">
+        <table className="w-full min-w-[1650px] text-sm">
+          <thead className="sticky top-0 z-20 bg-card text-left">
+            <tr>{data.headers.map((h, i) => <th key={h.column} className={`px-4 py-3 ${i === 0 ? "sticky left-0 z-30 min-w-[320px] bg-card" : "min-w-[120px] text-right"}`}><span className="block font-mono text-xs text-muted-foreground">{h.column}</span><span className="whitespace-nowrap">{h.label || h.column}</span></th>)}</tr>
           </thead>
-          <tbody>
-            {data.accounts.map((a) => (
-              <tr key={a.name} className="border-t border-border">
-                <td className={`${stick} whitespace-nowrap px-3 py-2`}><span className={`${bankClass(a.name.split(" ")[1] ?? "")} bank-chip mr-2 inline-block w-14 rounded px-1.5 py-px text-center text-[10px] font-semibold`}>{a.name.split(" ")[1] ?? "-"}</span>{a.name}</td>
-                {cols.map((c) => { const v = Number(a[c.k] ?? 0); return <td key={c.k} className={`whitespace-nowrap px-3 text-right font-mono ${c.k === "balance" ? (v < 0 ? "font-semibold text-destructive" : "font-semibold") : c.k === "fee" ? "text-destructive" : ""}`}>{fmtBaht(v)}</td>; })}
-              </tr>
-            ))}
-            <tr className="border-t-2 border-border font-semibold">
-              <td className={`${stick} px-3 py-2`}>รวม</td>
-              {tot.map((v, i) => <td key={i} className="whitespace-nowrap px-3 text-right font-mono">{fmtBaht(v)}</td>)}
-            </tr>
-          </tbody>
+          <tbody>{data.rows.map((r) => <tr key={r.row} className="border-t border-border">{r.values.map((v, i) => <td key={data.headers[i]?.column} className={`whitespace-nowrap px-4 py-2 ${i === 0 ? "sticky left-0 z-10 bg-card" : "text-right font-mono"} ${v.startsWith("#") ? "text-destructive" : ""}`}>
+            {i === 1 ? <span className={`${bankClass(v)} bank-chip rounded px-2 py-1 text-xs`}>{v}</span> : v}
+          </td>)}</tr>)}</tbody>
         </table>
-        {!data.accounts.length && <p className="py-4 text-center text-sm text-muted-foreground">ไม่มีรายการ</p>}
+        {!data.rows.length && <p className="p-6 text-center text-sm text-muted-foreground">ไม่มีบัญชีในแท็บนี้</p>}
       </div>
     </section>
   );
 }
-
-const DAY_COLS = [
-  { k: "carry", l: "ยอดยก" }, { k: "received", l: "เงินเข้า" }, { k: "moved", l: "ย้ายออก" }, { k: "withdrawn", l: "กดเงิน" },
-  { k: "fee", l: "ค่าธรรมเนียม" }, { k: "deposit", l: "ฝาก" }, { k: "withdraw", l: "ถอน" }, { k: "balance", l: "ยอดสุทธิ" },
-] as const;
-
+function DailyExport({ tab }: { tab: string }) {
+  const { data } = useSuspenseQuery(dailyQuery(tab));
+  return <Button variant="outline" size="sm" onClick={() => exportDay(data)}><Download size={14} />Excel</Button>;
+}
 async function exportDay(d: Awaited<ReturnType<typeof getDaySummary>>) {
   const X = await import("xlsx");
-  const head = ["บัญชี", ...DAY_COLS.map((c) => c.l)];
-  const rows = d.accounts.map((a) => [a.name, ...DAY_COLS.map((c) => Number(a[c.k] ?? 0))]);
-  const sum = (i: number) => rows.reduce((t, r) => t + Number(r[i]), 0);
-  const ws = X.utils.aoa_to_sheet([head, ...rows, ["รวม", ...DAY_COLS.map((_, i) => sum(i + 1))]]);
-  ws["!cols"] = [{ wch: 36 }, ...Array(DAY_COLS.length).fill({ wch: 14 })];
+  const ws = X.utils.aoa_to_sheet([d.headers.map((h) => h.column), d.headers.map((h) => h.label), ...d.rows.map((r) => r.values)]);
+  ws["!cols"] = [{ wch: 42 }, ...d.headers.slice(1).map(() => ({ wch: 18 }))];
   const wb = X.utils.book_new();
   X.utils.book_append_sheet(wb, ws, "สรุปรายบัญชี");
   X.writeFile(wb, `สรุป-${d.tab.replace(/\//g, "-")}.xlsx`);
+}
+function SlipFailures({ entries }: { entries: (SlipHistory & { reason: string })[] }) {
+  if (!entries.length) return null;
+  return <section className="mt-6"><h2 className="mb-3 font-display text-lg font-semibold">รายการสลิปที่ยังไม่ลงชีต</h2><div className="overflow-auto border border-border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-card text-left text-muted-foreground"><tr><th className="p-3">เวลารับ</th><th>ยอด</th><th>เลขอ้างอิง</th><th>สถานะ / เหตุผล</th></tr></thead><tbody>{entries.map((e) => <tr key={`${e.chatId}|${e.msgId}`} className="border-t border-border"><td className="p-3 font-mono">{e.time}</td><td>{e.amount || "—"}</td><td>{e.ref || "—"}</td><td className="py-3"><span className="text-destructive">{e.reason}</span><p className="break-words text-xs text-muted-foreground">{e.note}</p></td></tr>)}</tbody></table></div></section>;
 }
 
 function MissingSlipsButton({ tab, names, onDone }: { tab: string; names: string[]; onDone: () => void }) {
@@ -392,12 +320,12 @@ function MissingSlipsButton({ tab, names, onDone }: { tab: string; names: string
   };
   return (
     <>
-      <button onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
+      <Button onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
         {busy ? <Loader2 size={14} className="animate-spin" /> : <AlertTriangle size={14} />}ตรวจสลิปตกหล่น
-      </button>
+      </Button>
       {res && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4" onClick={() => setRes(null)}>
-          <div className="max-h-[80vh] w-full max-w-2xl overflow-auto rounded-2xl border border-border bg-card p-5" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-[80vh] w-full max-w-4xl overflow-auto rounded-2xl border border-border bg-card p-5" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-display text-lg font-semibold">สลิปตกหล่น — แท็บ {res.tab}</h3>
             <p className="mt-1 text-sm text-muted-foreground">บอทได้รับ {res.received} รูป · ลงชีตครบ {res.ok} · ตกหล่น {res.missing.length}</p>
             {res.missing.length === 0 ? (
@@ -412,13 +340,13 @@ function MissingSlipsButton({ tab, names, onDone }: { tab: string; names: string
                       <td className="font-mono">{m.amount ? fmtBaht(toNum(m.amount)) : "—"}</td>
                       <td className="font-mono text-xs">{m.ref || "—"}</td>
                       <td><span className="text-destructive">{m.reason}</span>{m.note && <div className="text-xs text-muted-foreground">{m.note}</div>}</td>
-                      <td className="py-2 pl-2"><Repost tab={res.tab} msgId={m.msgId} names={names} needPick={m.reason === "จับคู่ไม่ได้"} onDone={() => { setRes({ ...res, ok: res.ok + 1, missing: res.missing.filter((x) => x !== m) }); onDone(); }} /></td>
+                      <td className="py-2 pl-2"><Repost tab={res.tab} msgId={m.msgId} chatId={m.chatId} retryRead={!m.raw || m.reason === "อ่านไม่สำเร็จ" || m.reason === "รับรูป"} names={names} needPick={m.reason === "จับคู่ไม่ได้"} onDone={() => { void go(); onDone(); }} /></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             )}
-            <button onClick={() => setRes(null)} className="mt-4 h-9 rounded-lg border border-border px-4 text-sm hover:bg-accent">ปิด</button>
+            <Button onClick={() => setRes(null)} className="mt-4 h-9 rounded-lg border border-border px-4 text-sm hover:bg-accent">ปิด</Button>
           </div>
         </div>
       )}
@@ -426,7 +354,7 @@ function MissingSlipsButton({ tab, names, onDone }: { tab: string; names: string
   );
 }
 
-function Repost({ tab, msgId, names, needPick, onDone }: { tab: string; msgId: string; names: string[]; needPick: boolean; onDone: () => void }) {
+function Repost({ tab, msgId, chatId, retryRead, names, needPick, onDone }: { tab: string; msgId: string; chatId?: string; retryRead: boolean; names: string[]; needPick: boolean; onDone: () => void }) {
   const run = useServerFn(repostSlip);
   const [busy, setBusy] = useState(false);
   const [from, setFrom] = useState("");
@@ -434,10 +362,10 @@ function Repost({ tab, msgId, names, needPick, onDone }: { tab: string; msgId: s
   const go = async () => {
     setBusy(true);
     try {
-      const r = await run({ data: { tab, msgId, from: from || undefined, to: to || undefined } });
+      const r = await run({ data: { tab, msgId, chatId, from: from || undefined, to: to || undefined } });
       toast.success(`ลงรายการแล้ว แถว ${r.row}${r.status === "รอตรวจ" ? " (รอตรวจ)" : ""}`);
       onDone();
-    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+    } catch (e) { toast.error((e as Error).message); onDone(); } finally { setBusy(false); }
   };
   return (
     <div className="flex min-w-36 flex-col gap-1">
@@ -451,9 +379,9 @@ function Repost({ tab, msgId, names, needPick, onDone }: { tab: string; msgId: s
           </select>
         </>
       )}
-      <button onClick={go} disabled={busy} className="h-8 rounded-lg bg-primary px-2 text-xs text-primary-foreground hover:opacity-90 disabled:opacity-50">
-        {busy ? "กำลังลง…" : "ลงรายการย้อนหลัง"}
-      </button>
+      <Button onClick={go} disabled={busy} className="h-8 rounded-lg bg-primary px-2 text-xs text-primary-foreground hover:opacity-90 disabled:opacity-50">
+        {busy ? "กำลังดำเนินการ…" : retryRead ? "อ่านใหม่" : "ลงรายการย้อนหลัง"}
+      </Button>
     </div>
   );
 }
