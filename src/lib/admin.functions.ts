@@ -35,7 +35,7 @@ export const updateTx = createServerFn({ method: "POST" }).middleware([requireUn
     row: z.number().int().min(2).max(800), tab: z.string().max(20).optional(), kind: z.enum(["transfer", "withdraw"]),
     from: z.string().min(1).max(200), to: z.string().max(200).optional(),
     amount: z.number().positive().max(100_000_000), fee: z.number().min(0).max(100_000).optional(),
-    time: z.string().regex(/^\d{2}:\d{2}$/), author: z.string().min(1).max(60),
+    time: z.string().regex(/^\d{2}:\d{2}$|^$/), author: z.string().min(1).max(60),
   }).parse(d))
   .handler(async ({ data }) => (await A()).updateTx(data));
 
