@@ -132,10 +132,6 @@ export async function scanImage(image: string) {
   const ref = slip.reference?.trim();
   let duplicate: string | null = null;
   if (ref && st.refs.has(`REF:${ref}`)) duplicate = "เลขอ้างอิงนี้ถูกบันทึกไปแล้ว";
-  else if (slip.amount && slip.time) {
-    const dup = st.transactions.find((t) => t.time === slip.time && Math.abs(toNum(t.out)) === slip.amount && (!from || t.from === from.name));
-    if (dup) duplicate = `พบรายการเวลาและยอดเดียวกัน (แถว ${dup.row})`;
-  }
   return { slip, fromName: from?.name ?? null, toName: to?.name ?? null, duplicate, state: st };
 }
 
