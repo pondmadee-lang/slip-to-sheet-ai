@@ -14,7 +14,8 @@ function headers() {
 }
 
 // Short read cache: Google allows ~60 reads/min, so repeated page loads reuse recent reads.
-const READ_TTL_MS = 20_000;
+// Writes clear the whole cache, so a longer TTL is safe against staleness.
+const READ_TTL_MS = 60_000;
 const cache = new Map<string, { at: number; data: Promise<unknown> }>();
 
 async function rawFetch<T>(path: string, init?: RequestInit): Promise<T> {

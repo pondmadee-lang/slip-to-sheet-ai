@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -10,7 +10,7 @@ import { Nav } from "@/components/Nav";
 import { bankClass } from "@/lib/bankStyle";
 import { Button } from "@/components/ui/button";
 import type { SlipHistory } from "@/lib/daily-review";
-import { getDashboard } from "@/lib/slip.functions";
+import { getDashboard, getSlipReview } from "@/lib/slip.functions";
 import { fmtBaht, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
 
 const dashQuery = (tab = "") => queryOptions({ queryKey: ["dashboard", tab], queryFn: () => getDashboard({ data: { tab } }), staleTime: Infinity, retry: false });
@@ -87,9 +87,9 @@ function Page() {
       </header>
 
       <Suspense fallback={null}><DaySummary tab={data.today} /></Suspense>
-      <Suspense fallback={null}><Checks tab={data.today} accounts={data.accounts} items={data.transactions} slips={data.slips.missing} /></Suspense>
+      <Suspense fallback={null}><Checks tab={data.today} accounts={data.accounts} items={data.transactions} /></Suspense>
       <Transactions tab={data.today} items={data.transactions} accounts={data.accounts} onDone={refresh} />
-      <SlipFailures entries={data.slips.missing} />
+      <SlipFailures tab={data.today} />
     </div>
   );
 }
@@ -106,10 +106,10 @@ function Panel({ title, icon, children, right }: { title: string; icon: React.Re
   );
 }
 
-function Checks({ tab, accounts, items, slips }: { tab: string; accounts: MasterAccount[]; items: LedgerTx[]; slips: (SlipHistory & { reason: string })[] }) {
+function Checks({ tab, accounts, items }: { tab: string; accounts: MasterAccount[]; items: LedgerTx[] }) {
   const { data: daily } = useSuspenseQuery(dailyQuery(tab));
   const formulaWarnings = daily.rows.flatMap((r) => r.values.flatMap((v, i) => /^#(?:REF!|VALUE!|DIV\/0!|N\/A|NAME\?|ERROR!|NUM!|SPILL!)/.test(v) ? [{ level: "error" as const, text: `สูตร ${daily.headers[i]?.column}${r.row}: ${v}` }] : []));
-  const w = [...formulaWarnings, ...checkToday(accounts, items), ...slips.map((e) => ({ level: "error" as const, text: `${e.time} · ${e.reason}${e.note ? ` — ${e.note}` : ""}` }))];
+  const w = [...formulaWarnings, ...checkToday(accounts, items)];
   if (!w.length) return <p className="mb-6 flex items-center gap-2 rounded-2xl border border-success/40 bg-success/10 p-3 text-sm text-success"><Check size={16} />ตรวจแล้ว ไม่พบรายการที่ต้องตรวจเพิ่มเติม</p>;
   return (
     <section className="mb-6 rounded-2xl border border-destructive/40 bg-destructive/10 p-4">
@@ -307,9 +307,26 @@ async function exportDay(d: Awaited<ReturnType<typeof getDaySummary>>) {
   X.utils.book_append_sheet(wb, ws, "สรุปรายบัญชี");
   X.writeFile(wb, `สรุป-${d.tab.replace(/\//g, "-")}.xlsx`);
 }
-function SlipFailures({ entries }: { entries: (SlipHistory & { reason: string })[] }) {
-  if (!entries.length) return null;
-  return <section className="mt-6"><h2 className="mb-3 font-display text-lg font-semibold">รายการสลิปที่ยังไม่ลงชีต</h2><div className="overflow-auto border border-border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-card text-left text-muted-foreground"><tr><th className="p-3">เวลารับ</th><th>ยอด</th><th>เลขอ้างอิง</th><th>สถานะ / เหตุผล</th></tr></thead><tbody>{entries.map((e) => <tr key={`${e.chatId}|${e.msgId}`} className="border-t border-border"><td className="p-3 font-mono">{e.time}</td><td>{e.amount || "—"}</td><td>{e.ref || "—"}</td><td className="py-3"><span className="text-destructive">{e.reason}</span><p className="break-words text-xs text-muted-foreground">{e.note}</p></td></tr>)}</tbody></table></div></section>;
+// Slip Log review loads only when the user asks for it, to save Sheets read quota.
+function SlipFailures({ tab }: { tab: string }) {
+  const [show, setShow] = useState(false);
+  const q = useQuery({ queryKey: ["slipReview", tab], queryFn: () => getSlipReview({ data: { tab } }), enabled: show, staleTime: Infinity, retry: false });
+  const entries = (q.data?.missing ?? []) as (SlipHistory & { reason: string })[];
+  return (
+    <section className="mt-6">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="font-display text-lg font-semibold">รายการสลิปที่ยังไม่ลงชีต</h2>
+        <Button variant="outline" onClick={() => (show ? q.refetch() : setShow(true))} disabled={q.isFetching} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
+          {q.isFetching ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}{show ? "โหลดใหม่" : "โหลดรายการสลิป"}
+        </Button>
+      </div>
+      {!show ? <p className="text-sm text-muted-foreground">กด "โหลดรายการสลิป" เพื่อดึงข้อมูลจาก Slip Log (ประหยัดโควต้าชีต)</p>
+        : q.isError ? <p className="text-sm text-destructive">{(q.error as Error).message}</p>
+        : q.isFetching ? <p className="text-sm text-muted-foreground">กำลังโหลด…</p>
+        : entries.length === 0 ? <p className="flex items-center gap-2 rounded-2xl border border-success/40 bg-success/10 p-3 text-sm text-success"><Check size={16} />ไม่มีสลิปค้างลงชีต</p>
+        : <div className="overflow-auto border border-border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-card text-left text-muted-foreground"><tr><th className="p-3">เวลารับ</th><th>ยอด</th><th>เลขอ้างอิง</th><th>สถานะ / เหตุผล</th></tr></thead><tbody>{entries.map((e) => <tr key={`${e.chatId}|${e.msgId}`} className="border-t border-border"><td className="p-3 font-mono">{e.time}</td><td>{e.amount || "—"}</td><td>{e.ref || "—"}</td><td className="py-3"><span className="text-destructive">{e.reason}</span><p className="break-words text-xs text-muted-foreground">{e.note}</p></td></tr>)}</tbody></table></div>}
+    </section>
+  );
 }
 
 type DupGroup = { key: string; kind: string; rows: LedgerTx[] };

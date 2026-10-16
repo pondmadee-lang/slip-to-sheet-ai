@@ -7,10 +7,15 @@ const L = () => import("./ledger.server");
 export const getDashboard = createServerFn({ method: "GET" }).middleware([requireUnlocked])
   .inputValidator((d: { tab?: string } | undefined) => ({ tab: String(d?.tab ?? "").slice(0, 20) }))
   .handler(async ({ data }) => {
-  const ledger = await L();
-  const [st, slips] = await Promise.all([ledger.loadState(data.tab), ledger.findMissing(data.tab)]);
-  return { tabs: st.dated, realToday: (await import("./ledger")).tabNameFor(), today: st.today, hasToday: st.hasToday, source: st.source, accounts: st.accounts, transactions: st.transactions, slips };
+   const ledger = await L();
+   const st = await ledger.loadState(data.tab);
+   return { tabs: st.dated, realToday: (await import("./ledger")).tabNameFor(), today: st.today, hasToday: st.hasToday, source: st.source, accounts: st.accounts, transactions: st.transactions };
 });
+
+// Slip Log review is loaded on demand only (button click) to save Sheets read quota.
+export const getSlipReview = createServerFn({ method: "GET" }).middleware([requireUnlocked])
+  .inputValidator((d: { tab?: string } | undefined) => ({ tab: String(d?.tab ?? "").slice(0, 20) }))
+  .handler(async ({ data }) => (await L()).findMissing(data.tab));
 
 export const runCommand = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ command: z.string().max(100), author: z.string().min(1).max(60) }).parse(d))
