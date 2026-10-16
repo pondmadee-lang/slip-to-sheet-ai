@@ -19,6 +19,18 @@ const columns = [
 type Amounts = Record<(typeof columns)[number][0], number>;
 type Monthly = Awaited<ReturnType<typeof getMonthly>>;
 const totalAmounts = (rows: Amounts[]): Amounts => Object.fromEntries(columns.map(([k]) => [k, rows.reduce((n, r) => n + r[k], 0)])) as Amounts;
+/** Sum per-account daily rows into account rows (same shape as data.accounts). */
+function aggregate(rows: Monthly["accountDays"]): Monthly["accounts"] {
+  const m = new Map<string, Monthly["accounts"][number]>();
+  for (const r of rows) {
+    const { day: _d, ...rest } = r;
+    const a = m.get(r.name);
+    if (!a) { m.set(r.name, { ...rest }); continue; }
+    for (const [k] of columns) a[k] += r[k];
+    a.count += r.count;
+  }
+  return [...m.values()].sort((x, y) => y.count - x.count);
+}
 const displayDay = (day: string) => dg(day).replace(/^(\d\d)(\d\d)(\d\d)$/, "$1/$2/$3");
 
 export const Route = createFileRoute("/monthly")({
@@ -43,9 +55,16 @@ function MonthlyPage() {
   const [account, setAccount] = useState("");
   const [search, setSearch] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const dayKeys = data.days.map((d) => d.day);
+  const fi = Math.max(0, dayKeys.indexOf(from)), tiRaw = dayKeys.indexOf(to), ti = tiRaw < 0 ? dayKeys.length - 1 : tiRaw;
+  const ranged = !!(from || to);
+  const allowed = new Set(dayKeys.slice(Math.min(fi, ti), Math.max(fi, ti) + 1));
+  const rangeAccounts = ranged ? aggregate(data.accountDays.filter((a) => allowed.has(a.day))) : data.accounts;
   const selected = data.accounts.some((a) => a.name === account) ? account : "";
-  const accounts = selected ? data.accounts.filter((a) => a.name === selected) : data.accounts;
-  const days = selected ? data.accountDays.filter((a) => a.name === selected) : data.days;
+  const accounts = selected ? rangeAccounts.filter((a) => a.name === selected) : rangeAccounts;
+  const days = (selected ? data.accountDays.filter((a) => a.name === selected) : data.days).filter((d) => allowed.has(d.day));
   const totals = totalAmounts(accounts);
   const visibleAccounts = accounts.filter((a) => a.name.toLowerCase().includes(search.trim().toLowerCase()));
   const exportData = async () => {
@@ -58,12 +77,20 @@ function MonthlyPage() {
   return <div className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6">
     <Nav />
     <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="font-display text-3xl font-bold">สรุปรายเดือน</h1><p className="mt-1 text-sm text-muted-foreground">{data.month ? label(data.month) : "ยังไม่มีข้อมูลรายเดือน"} · {data.days.length} วัน · {accounts.length} บัญชี</p></div>
-      <div className="flex flex-wrap gap-2">
-        <select aria-label="เดือน" value={data.month} onChange={(e) => { setAccount(""); setSearch(""); void navigate({ search: { m: e.target.value } }); }} className="h-10 rounded-md border border-input bg-card px-3 text-sm">
+      <div><h1 className="font-display text-3xl font-bold">สรุปรายเดือน</h1><p className="mt-1 text-sm text-muted-foreground">{data.month ? label(data.month) : "ยังไม่มีข้อมูลรายเดือน"} · {allowed.size} วัน · {accounts.length} บัญชี</p></div>
+      <div className="flex flex-wrap items-center gap-2">
+        <select aria-label="เดือน" value={data.month} onChange={(e) => { setAccount(""); setSearch(""); setFrom(""); setTo(""); void navigate({ search: { m: e.target.value } }); }} className="h-10 rounded-md border border-input bg-card px-3 text-sm">
           {!data.months.length && <option value="">ไม่มีเดือน</option>}
           {data.months.map((mm) => <option key={mm} value={mm}>{label(mm)}</option>)}
         </select>
+        <select aria-label="ตั้งแต่วันที่" value={from} onChange={(e) => setFrom(e.target.value)} className="h-10 rounded-md border border-input bg-card px-3 text-sm">
+          <option value="">ตั้งแต่วันแรก</option>{dayKeys.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}
+        </select>
+        <span className="text-sm text-muted-foreground">ถึง</span>
+        <select aria-label="ถึงวันที่" value={to} onChange={(e) => setTo(e.target.value)} className="h-10 rounded-md border border-input bg-card px-3 text-sm">
+          <option value="">ถึงวันสุดท้าย</option>{dayKeys.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}
+        </select>
+        {ranged && <Button variant="ghost" className="h-10" onClick={() => { setFrom(""); setTo(""); }}>ทั้งเดือน</Button>}
         <Button variant="outline" className="h-10" disabled={exporting || !data.month} onClick={exportData}>{exporting ? <Loader2 className="animate-spin" /> : <Download />}ดาวน์โหลด Excel</Button>
       </div>
     </header>
