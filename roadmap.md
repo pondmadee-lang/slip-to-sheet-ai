@@ -13,3 +13,4 @@
 - [x] Remove Telegram quick commands; edit/delete for manual entries; collision-safe row writes
 - [x] Preserve signed pending amounts when adding/editing and monthly totals; inspected AC/AF formulas in template and daily tabs, verified signed-in create/edit/delete with temporary values, 57 tests passed
 - [x] Add manual floating deposits with positive-only amounts; 13 relevant tests passed, unlocked UI create/edit/delete readback verified and temporary entry removed
+- [ ] Update deposit import for Matching WingClub top-ups, exclude bonuses and unfinished entries; verify bookmarklet and per-account totals
