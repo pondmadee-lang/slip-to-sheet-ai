@@ -17,9 +17,9 @@ const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;
 const inFlight = new Set<string>();
 async function handle(msg: any) {
   const key = `${msg.chat.id}|${msg.message_id}`;
-  if (inFlight.has(key)) return undefined; // Telegram resent while we are still working on it
+  if (inFlight.has(key)) return null; // Telegram resent while we are still working on it
   inFlight.add(key);
-  try { return await handleOnce(msg); } finally { inFlight.delete(key); }
+  try { await handleOnce(msg); return null; } finally { inFlight.delete(key); }
 }
 
 async function handleOnce(msg: any) {
