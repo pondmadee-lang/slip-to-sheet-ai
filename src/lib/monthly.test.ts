@@ -17,9 +17,9 @@ describe("complete monthly coverage", () => {
   const rows = [{ day: "14/10/69", name: "A", deposit: "2000", withdraw: "-500", pending: "-200" }];
   it("includes pending charges by account, category and day from AC", () => {
     const r = fullMonth([tx], rows, ["14/10/69"]);
-    expect(r.accounts.find((a) => a.name === "A")?.pending).toBe(200);
-    expect(r.types.pending).toBe(200);
-    expect(r.days[0]?.pending).toBe(200);
+    expect(r.accounts.find((a) => a.name === "A")?.pending).toBe(-200);
+    expect(r.types.pending).toBe(-200);
+    expect(r.days[0]?.pending).toBe(-200);
   });
   it("keeps deposit and withdrawal separate from cash withdrawal", () => {
     const r = fullMonth([{ ...tx, fromType: "กดเงิน", to: "", toType: "", in: "" }], rows, [tx.day]);
@@ -32,7 +32,9 @@ describe("complete monthly coverage", () => {
   });
   it("account daily totals add up to their monthly totals", () => {
     const r = fullMonth([tx, { ...tx, day: "15/10/69" }], [...rows, { ...rows[0], day: "15/10/69", name: "A", deposit: "100", withdraw: "0", pending: "50" }], [tx.day, "15/10/69"]);
-    expect(r.accountDays.filter((a) => a.name === "A").reduce((n, a) => n + a.pending, 0)).toBe(250);
+    expect(r.accountDays.filter((a) => a.name === "A").reduce((n, a) => n + a.pending, 0)).toBe(-150);
+    expect(r.accounts.find((a) => a.name === "A")?.pending).toBe(-150);
+    expect(r.types.pending).toBe(-150);
     expect(r.accounts.find((a) => a.name === "A")?.deposit).toBe(2100);
   });
   it("excludes unconfirmed transfers and unassigned pending rows", () => {

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { bangkokTime, matchAccount, normalizeBank, tabNameFor, toNum, type LedgerTx, type MasterAccount } from "./ledger";
 import * as sheets from "./sheets.server";
 import { latestSlips, visibleSlips, type SlipHistory } from "./daily-review";
+import { pendingValues } from "./pending";
 
 import { dg, isDailyTab as isDateTab } from "./ledger";
 const tabOrder = (x: string) => { const t = dg(x); return Number(t.slice(4, 6) + t.slice(2, 4) + t.slice(0, 2)); };
@@ -258,12 +259,12 @@ export async function addPending(i: { author: string; time?: string | undefined;
   const [rows = []] = await s.batchGet([s.rng(st.today, "N2:S534")], true);
   let last = 1;
   rows.forEach((r, idx) => { if (r.some((v) => String(v ?? "").trim())) last = idx + 2; });
-  const values = [i.author, i.time || bangkokTime(), i.account, i.type || "อื่นๆ", i.detail, -Math.abs(i.amount)];
+  const values = pendingValues({ ...i, time: i.time || bangkokTime() });
   const row = await s.serialize(() => s.claimRow({
     tab: st.today, start: last + 1, cols: "N#:S#",
     used: (r) => r.some((v) => String(v ?? "").trim() !== ""),
     write: (r) => writePending(st.today, r, values),
-    mine: (r) => String(r[0] ?? "") === i.author && String(r[2] ?? "") === i.account && String(r[4] ?? "") === i.detail,
+    mine: (r) => String(r[0] ?? "") === i.author && String(r[2] ?? "") === i.account && String(r[4] ?? "") === i.detail && Math.abs(toNum(r[5]) - i.amount) < 0.005,
   }));
   return { tab: st.today, row };
 }
@@ -289,7 +290,9 @@ async function checkRow(tab: string, row: number, cols: [number, number, number]
   if (row < 2) throw new Error("แถวไม่ถูกต้อง");
   const [cur = []] = await sheets.batchGet([sheets.rng(tab, range.replace(/#/g, String(row)))], true);
   const r = cur[0] ?? [];
-  const same = String(r[cols[0]] ?? "") === e.author && String(r[cols[1]] ?? "") === e.from && Math.abs(Math.abs(toNum(r[cols[2]])) - Math.abs(e.amount)) < 0.005;
+  const actual = toNum(r[cols[2]]);
+  const amountMatches = range === "N#:S#" ? Math.abs(actual - e.amount) < 0.005 : Math.abs(Math.abs(actual) - Math.abs(e.amount)) < 0.005;
+  const same = String(r[cols[0]] ?? "") === e.author && String(r[cols[1]] ?? "") === e.from && amountMatches;
   if (!same) throw new Error("ข้อมูลแถวนี้ถูกเปลี่ยนไปแล้ว — กรุณาโหลดหน้าใหม่ก่อนแก้ไข/ลบ");
 }
 
@@ -312,7 +315,7 @@ export async function deleteManualTx(tab: string, row: number, expect: Expect) {
 export async function editPending(i: { tab: string; row: number; expect: Expect; author: string; time: string; account: string; type: string; detail: string; amount: number }) {
   return sheets.serialize(async () => {
     await checkRow(i.tab, i.row, [0, 2, 5], "N#:S#", i.expect);
-    await writePending(i.tab, i.row, [i.author, i.time, i.account, i.type || "อื่นๆ", i.detail, -Math.abs(i.amount)]);
+    await writePending(i.tab, i.row, pendingValues(i));
     return { tab: i.tab, row: i.row };
   });
 }
