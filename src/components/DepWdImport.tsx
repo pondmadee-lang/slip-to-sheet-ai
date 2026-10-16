@@ -13,13 +13,14 @@ import { Button } from "@/components/ui/button";
 type Status = "idle" | "saving" | "done" | "error" | "skip";
 type Parsed = ReturnType<typeof parseBox>;
 
-function parseBox(text: string, accounts: MasterAccount[]) {
+function parseBox(text: string, accounts: MasterAccount[], kind: BoKind) {
   if (!text.trim()) return null;
   try {
     const p = JSON.parse(text) as BoPayload;
     if (!Array.isArray(p.rows) || !Array.isArray(p.headers)) throw new Error();
-    return { p, ...aggregate(p, accounts) };
-  } catch {
+    return { p, ...aggregate(p, accounts, undefined, kind) };
+  } catch (e) {
+    if (e instanceof Error && e.message.includes("บุ๊กมาร์กเก่า")) return { error: e.message } as const;
     return { error: "ข้อความไม่ถูกต้อง — กดบุ๊กมาร์กบนเว็บหลังบ้านใหม่แล้ววางอีกครั้ง" } as const;
   }
 }
@@ -33,8 +34,8 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
   const [open, setOpen] = useState(false);
   const [text, setText] = useState<Record<BoKind, string>>({ deposit: "", withdraw: "" });
   const parsed = {
-    deposit: useMemo(() => parseBox(text.deposit, accounts), [text.deposit, accounts]),
-    withdraw: useMemo(() => parseBox(text.withdraw, accounts), [text.withdraw, accounts]),
+    deposit: useMemo(() => parseBox(text.deposit, accounts, "deposit"), [text.deposit, accounts]),
+    withdraw: useMemo(() => parseBox(text.withdraw, accounts, "withdraw"), [text.withdraw, accounts]),
   };
   const [tab, setTab] = useState(today);
   const [status, setStatus] = useState<Record<BoKind, { s: Status; msg?: string }>>({ deposit: { s: "idle" }, withdraw: { s: "idle" } });
@@ -91,13 +92,13 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
             </div>
 
             <section className="mt-4 rounded-xl border border-border bg-background/50 p-3">
-              <h4 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Bookmark size={15} className="text-primary" />ขั้นที่ 1 · ติดตั้งบุ๊กมาร์ก (ครั้งเดียว)</h4>
+              <h4 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Bookmark size={15} className="text-primary" />ขั้นที่ 1 · ติดตั้งบุ๊กมาร์ก (แทนตัวเดิม)</h4>
               <p className="mb-2 text-xs text-muted-foreground">ลากปุ่มด้านล่างไปวางที่แถบบุ๊กมาร์กของเบราว์เซอร์</p>
               <BookmarkletLink />
               <p className="mt-2 text-xs text-muted-foreground">ถ้าลากไม่ได้: คลิกขวาที่แถบบุ๊กมาร์ก → เพิ่มหน้า → ตั้งชื่อ "ดึงไปตารางเทพ" แล้ววางโค้ดนี้ในช่อง URL</p>
               <button onClick={() => navigator.clipboard.writeText(BOOKMARKLET).then(() => toast.success("คัดลอกโค้ดบุ๊กมาร์กแล้ว"))} className="mt-2 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-accent">คัดลอกโค้ดบุ๊กมาร์ก</button>
               <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
-                <li>เปิดหน้า "รายการเติมเงิน" เลือกวันที่ กด GO แล้วกดบุ๊กมาร์ก → วางในช่องรายการฝาก</li>
+                <li>เปิด Summary → "รายการเติมเงิน" (ไม่รวมโบนัส เฉพาะเติมเงินแล้ว) เลือกวันที่ กด GO แล้วกดบุ๊กมาร์ก → วางในช่องรายการฝาก</li>
                 <li>เปิดหน้า "รายการถอน" ทำเหมือนกัน → วางในช่องรายการถอน</li>
                 <li>กด "บันทึกฝาก+ถอนพร้อมกัน" แล้วเลือกวันที่</li>
               </ol>
