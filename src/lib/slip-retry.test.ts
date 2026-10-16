@@ -27,4 +27,20 @@ describe("slip retry safety", () => {
     const body = JSON.parse(last?.[1]?.body ?? '{}');
     expect(body.values[0]).toEqual(['16/10/69', '10:00', '7', 'รับรูป', '', '', '', 'ดาวน์โหลดรอดำเนินการ', '', 'chat', 'telegram-file']);
   });
+  it("downloads a failed image again and writes one row from the new OCR result", async () => {
+    mocks.batchGet.mockResolvedValueOnce([[['16/10/69', '10:00', '8', 'อ่านไม่สำเร็จ', '', '', '', 'download failed', '', 'chat', 'file']], [], []]);
+    const account = ['Alice KTB 1234567890', 'KTB'];
+    mocks.batchGet.mockResolvedValueOnce([[account], [], [], []]);
+    mocks.listTabs.mockResolvedValue([{ title: 'Slip Log' }, { title: '16/10/69' }]);
+    mocks.ensureTab.mockResolvedValue(false);
+    mocks.download.mockResolvedValue('temporary-image');
+    mocks.readSlip.mockResolvedValue({ is_slip: true, amount: 100, time: '10:00', from_account: '1234567890', from_bank: 'KTB', to_account: '1234567890', to_bank: 'KTB', reference: 'NEW-REF' });
+    mocks.writeRow.mockResolvedValue({});
+    const result = await repostSlip('16/10/69', '8', undefined, undefined, 'chat');
+    expect(mocks.download).toHaveBeenCalledWith('file');
+    expect(mocks.readSlip).toHaveBeenCalledWith('temporary-image');
+    expect(mocks.writeRow).toHaveBeenCalledTimes(1);
+    expect(mocks.writeRow.mock.calls[0]?.[2]).toEqual(['บอท', '10:00', '[KTB] REF:NEW-REF', 'Alice KTB 1234567890', 'ย้ายเงิน', '', -100, 'Alice KTB 1234567890', 'รับเงิน', 100, '-', 'สำเร็จ']);
+    expect(result.row).toBe(2);
+  });
 });

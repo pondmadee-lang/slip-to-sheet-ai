@@ -341,7 +341,7 @@ function MissingSlipsButton({ tab, names, onDone }: { tab: string; names: string
                       <td className="font-mono">{m.amount ? fmtBaht(toNum(m.amount)) : "—"}</td>
                       <td className="font-mono text-xs">{m.ref || "—"}</td>
                       <td><span className="text-destructive">{m.reason}</span>{m.note && <div className="text-xs text-muted-foreground">{m.note}</div>}</td>
-                      <td className="py-2 pl-2"><Repost tab={res.tab} msgId={m.msgId} chatId={m.chatId} retryRead={Boolean(m.fileId) && (!m.raw || m.reason === "อ่านไม่สำเร็จ" || m.reason === "รับรูป")} names={names} needPick={m.reason === "จับคู่ไม่ได้"} onDone={() => { void go(); onDone(); }} /></td>
+                      <td className="py-2 pl-2">{!m.fileId && !m.raw && !toNum(m.amount) ? <span className="text-xs text-muted-foreground">ไม่มีข้อมูลรูปเดิม — ส่งรูปเข้าบอทใหม่</span> : <Repost tab={res.tab} msgId={m.msgId} chatId={m.chatId} retryRead={Boolean(m.fileId) && (!m.raw || m.reason === "อ่านไม่สำเร็จ" || m.reason === "รับรูป")} names={names} needPick={m.reason === "จับคู่ไม่ได้" || (!m.raw && !m.fileId)} onDone={() => { void go(); onDone(); }} />}</td>
                     </tr>
                   ))}
                 </tbody>
