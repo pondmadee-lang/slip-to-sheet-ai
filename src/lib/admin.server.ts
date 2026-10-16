@@ -207,7 +207,7 @@ export async function clearCarry(view?: string) {
 }
 
 /** Write per-account totals into today's AD (deposits, +) or AE (withdrawals, −); replaces the whole column. */
-export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: string; amount: number }[], tab?: string) {
+export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: string; amount: number }[], tab?: string, creditCut?: number) {
   const today = tab && isDateTab(tab) ? tab : tabNameFor();
   const tabs = (await s.listTabs()).map((t) => t.title);
   if (!tabs.includes(today)) throw new Error(`ยังไม่มีแท็บ ${today}`);
@@ -218,7 +218,30 @@ export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: s
   let written = 0;
   const values = u.map((n) => { const v = by.get(n); if (v === undefined) return [""]; written++; return [sign * v]; });
   if (values.length) await batchWrite([{ range: a1(today, `${col}2:${col}${values.length + 1}`), values }]);
+  if (kind === "withdraw") await setCreditCut(today, creditCut ?? 0);
   return { tab: today, col, written, missing: totals.filter((t) => !u.includes(t.name)).map((t) => t.name) };
+}
+
+/** Replace the day's single credit-cut N–S row (P and Q = ตัดเครดิต so no account SUMIF matches); 0 clears it. */
+async function setCreditCut(tab: string, amount: number) {
+  const { CREDIT_CUT } = await import("./pending");
+  await s.serialize(async () => {
+    const [rows = []] = await s.batchGet([s.rng(tab, `N2:S${LAST}`)], true);
+    const found = rows.map((r, i) => ({ r, row: i + 2 })).filter((x) => String(x.r[3] ?? "").trim() === CREDIT_CUT && String(x.r[2] ?? "").trim() === CREDIT_CUT);
+    const [keep, ...extra] = found;
+    if (extra.length) await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: extra.map((x) => a1(tab, `N${x.row}:S${x.row}`)) }) });
+    if (!amount) {
+      if (keep) await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [a1(tab, `N${keep.row}:S${keep.row}`)] }) });
+      return;
+    }
+    const values = ["นำเข้า", "", CREDIT_CUT, CREDIT_CUT, "จากรายการถอน", amount];
+    const write = (row: number) => batchWrite([{ range: a1(tab, `N${row}:S${row}`), values: [values as any] }]);
+    if (keep) { await write(keep.row); return; }
+    let last = 1;
+    rows.forEach((r, i) => { if (r.some((v) => String(v ?? "").trim())) last = i + 2; });
+    await s.claimRow({ tab, start: last + 1, cols: "N#:S#", used: (r) => r.some((v) => String(v ?? "").trim() !== ""), write,
+      mine: (r) => String(r[3] ?? "") === CREDIT_CUT && Math.abs(Number(String(r[5] ?? "").replace(/,/g, "")) - amount) < 0.005 });
+  });
 }
 
 /** Create the next daily tab (after the latest existing one) from the ต้นฉบับ template. */
