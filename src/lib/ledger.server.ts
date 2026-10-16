@@ -195,7 +195,7 @@ const LOG = "Slip Log";
 export type SlipLogEntry = SlipHistory;
 
 let logReady = false;
-export async function logSlip(e: Omit<SlipLogEntry, "tab" | "time"> & { tab?: string; time?: string }) {
+export async function logSlip(e: Omit<SlipLogEntry, "tab" | "time"> & { tab?: string | undefined; time?: string | undefined }) {
   if (!logReady) {
     if (!(await sheets.listTabs()).some((t) => t.title === LOG)) {
       await sheets.sheetsFetch(`:batchUpdate`, { method: "POST", body: JSON.stringify({ requests: [{ addSheet: { properties: { title: LOG } } }] }) });

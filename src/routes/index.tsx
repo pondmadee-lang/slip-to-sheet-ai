@@ -133,7 +133,7 @@ function Transactions({ tab, items, accounts, onDone }: { tab: string; items: Le
             <li key={t.row} className="rounded-xl border border-border bg-background/50 p-3">
               {checkToday(accounts, [t]).map((w, i) => <p key={i} className="mb-1 text-xs text-destructive">{w.text}</p>)}
               {edit === t.row ? <TxEditor tab={tab} t={t} onClose={() => setEdit(null)} onDone={onDone} /> : (<>
-                <Button onClick={() => setOpen(open === t.row ? null : t.row)} className="w-full text-left">
+                <Button variant="ghost" onClick={() => setOpen(open === t.row ? null : t.row)} className="block h-auto w-full whitespace-normal p-0 text-left">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs text-muted-foreground">{t.time} · แถว {t.row}</span>
                     <span className={`rounded-full px-2 py-0.5 text-xs ${t.status === "สำเร็จ" ? "bg-success/15 text-success" : "bg-secondary"}`}>{t.status || "—"}</span>
@@ -354,7 +354,7 @@ function MissingSlipsButton({ tab, names, onDone }: { tab: string; names: string
   );
 }
 
-function Repost({ tab, msgId, chatId, retryRead, names, needPick, onDone }: { tab: string; msgId: string; chatId?: string; retryRead: boolean; names: string[]; needPick: boolean; onDone: () => void }) {
+function Repost({ tab, msgId, chatId, retryRead, names, needPick, onDone }: { tab: string; msgId: string; chatId?: string | undefined; retryRead: boolean; names: string[]; needPick: boolean; onDone: () => void }) {
   const run = useServerFn(repostSlip);
   const [busy, setBusy] = useState(false);
   const [from, setFrom] = useState("");

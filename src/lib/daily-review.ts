@@ -6,7 +6,7 @@ export function sheetDaily(grid: string[][]) {
     rows: grid.slice(1).flatMap((r, i) => String(r[0] ?? "").trim() ? [{ row: i + 2, values: offsets.map((c) => String(r[c] ?? "")) }] : []),
   };
 }
-export type SlipHistory = { tab: string; time: string; msgId: string; result: string; ref: string; amount: string; row: string; note: string; raw?: string; chatId?: string; fileId?: string };
+export type SlipHistory = { tab: string; time: string; msgId: string; result: string; ref: string; amount: string; row: string; note: string; raw?: string | undefined; chatId?: string | undefined; fileId?: string | undefined };
 export const slipKey = (e: SlipHistory) => `${e.chatId ?? ""}|${e.msgId}`;
 export function latestSlips(rows: string[][], day: string): SlipHistory[] {
   const latest = new Map<string, SlipHistory>();
