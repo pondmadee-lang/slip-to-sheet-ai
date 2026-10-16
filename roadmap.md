@@ -2,3 +2,6 @@
 - [x] Home page: per-account in/out/fee summary for daily tab
 - [x] Summary: add deposit/withdraw/cash columns
 - [x] Unknown dropdown account → save with status รอตรวจ
+- [ ] Full-width daily table matching sheet; relocate controls and Master accounts; remove totals and command box
+- [ ] Text-only daily slip history and retry original Telegram images without image storage
+- [ ] Review warnings excluding negative balances; tests and signed-in verification
