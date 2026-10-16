@@ -4,5 +4,6 @@
 - [x] Unknown dropdown account → save with status รอตรวจ
 - [x] Full-width daily table matching sheet; relocate controls and Master accounts; remove totals and command box
 - [x] Text-only daily slip history and retry original Telegram images without image storage
+- [x] Move deposit/withdraw fetch onto the home page as "ดึงยอดรายการฝาก - ถอน"; drop the /import route
 - [x] Review warnings excluding negative balances; 45 tests and signed-in page verification
 - [ ] Live Telegram retry verification — requires publishing and a new failed slip with Telegram identifiers
