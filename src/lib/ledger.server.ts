@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { bangkokTime, matchAccount, normalizeBank, parseCommand, resolveCode, tabNameFor, toNum, type LedgerTx, type MasterAccount } from "./ledger";
+import { bangkokTime, matchAccount, normalizeBank, tabNameFor, toNum, type LedgerTx, type MasterAccount } from "./ledger";
 import * as sheets from "./sheets.server";
 import { latestSlips, visibleSlips, type SlipHistory } from "./daily-review";
 
 import { dg, isDailyTab as isDateTab } from "./ledger";
 const tabOrder = (x: string) => { const t = dg(x); return Number(t.slice(4, 6) + t.slice(2, 4) + t.slice(0, 2)); };
 
+const LOG = "Slip Log";
 export async function loadState(view?: string, fresh = false) {
   const s = sheets;
   const tabs = (await s.listTabs()).map((t) => t.title);
@@ -105,7 +106,6 @@ export async function save(input: z.infer<typeof SaveInput>, state?: State, tab?
   rows.forEach((r, i) => {
     if ([0, 1, 3, 6, 7, 9].some((c) => (r[c] ?? "").toString().trim())) last = i + 1;
   });
-  const row = last + 1;
   const time = input.time ?? bangkokTime();
   const fee = input.fee ? -Math.abs(input.fee) : "-";
   const bankTag = input.slipBank ? `[${normalizeBank(input.slipBank)}] ` : "";
@@ -119,7 +119,12 @@ export async function save(input: z.infer<typeof SaveInput>, state?: State, tab?
     input.kind === "withdraw"
       ? [input.author, time, note, from, "กดเงิน", "", -input.amount, "", "", "", fee, status]
       : [input.author, time, note, from, "ย้ายเงิน", "", -input.amount, to, "รับเงิน", input.amount, fee, status];
-  await s.writeRow(st.today, row, values);
+  const used = (r: string[]) => [0, 1, 3, 6, 7].some((c) => String(r[c] ?? "").trim() !== "");
+  const row = await s.serialize(() => s.claimRow({
+    tab: st.today, start: last + 1, cols: "A#:L#", used,
+    write: (r) => s.writeRow(st.today, r, values),
+    mine: (r) => String(r[0] ?? "") === String(input.author) && String(r[2] ?? "") === note && String(r[3] ?? "") === from,
+  }));
   return { tab: st.today, row, created, status, missing: bad };
 }
 
@@ -136,58 +141,8 @@ export async function scanImage(image: string) {
 }
 
 /** Resolve a 4-digit command code. Several matches → a placeholder name (not in the dropdown) so save() logs it as รอตรวจ for manual pick. */
-function pick(accounts: MasterAccount[], code: string): string | null {
-  const hit = resolveCode(accounts, code);
-  if (hit) return hit.name;
-  const many = accounts.filter((a) => a.number.endsWith(code));
-  return many.length > 1 ? `ซ้ำ ${code}: ${many.map((a) => a.name).join(" / ")}` : null;
-}
-const isDup = (n: string) => n.startsWith("ซ้ำ ");
 
-export async function executeCommand(command: string, author: string) {
-  const cmd = parseCommand(command);
-  if (cmd.kind === "error") throw new Error(cmd.message);
-  const st = await loadState();
-  if (cmd.kind === "withdraw" || cmd.kind === "withdrawCode") {
-    const accName = cmd.kind === "withdraw" ? st.accounts.find((a) => a.row === cmd.row)?.name : pick(st.accounts, cmd.code);
-    if (!accName) throw new Error(cmd.kind === "withdraw" ? `ไม่พบบัญชีที่แถว U${cmd.row}` : `ไม่พบบัญชี 4 ตัวท้าย ${cmd.code}`);
-    const acc = { name: accName };
-    const r = await save({ kind: "withdraw", from: acc.name, amount: cmd.amount, fee: cmd.fee, time: cmd.time, author });
-    return { ...r, summary: `กดเงิน ${cmd.amount.toLocaleString()} ฿ จาก ${acc.name}${cmd.fee ? ` ค่าธรรมเนียม ${cmd.fee.toLocaleString()} ฿` : ""}` };
-  }
-  if (cmd.kind === "pending") {
-    const name = pick(st.accounts, cmd.code);
-    if (!name) throw new Error(`ไม่พบบัญชี 4 ตัวท้าย ${cmd.code}`);
-    const dup = isDup(name);
-    const acc = { name: dup ? "" : name };
-    const detail = dup ? `${cmd.detail} (รอตรวจ ${name})` : cmd.detail;
-    const s = st.sheets;
-    await s.ensureTab(st.today);
-    const [rows = []] = await s.batchGet([s.rng(st.today, "N2:S534")]);
-    let last = 1;
-    rows.forEach((r, i) => { if (r.some((v) => String(v ?? "").trim())) last = i + 2; });
-    const row = last + 1;
-    const t = `'${st.today.replace(/'/g, "''")}'`;
-    await s.sheetsFetch(`/values:batchUpdate`, {
-      method: "POST",
-      body: JSON.stringify({
-        valueInputOption: "USER_ENTERED",
-        data: [{ range: `${t}!N${row}:S${row}`, values: [[cmd.author, cmd.time ?? bangkokTime(), acc.name, "อื่นๆ", detail, -cmd.amount]] }],
-      }),
-    });
-    return { tab: st.today, row, created: false, status: dup ? "รอตรวจ" : "สำเร็จ", missing: [] as string[], summary: `ค่าคงค้าง ${cmd.amount.toLocaleString()} ฿ ${detail} — ${acc.name || "รอเลือกบัญชี"} (โดย ${cmd.author}) ช่อง N–S` };
-  }
-  const fromName = pick(st.accounts, cmd.fromCode);
-  const toName = pick(st.accounts, cmd.toCode);
-  if (!fromName) throw new Error(`ไม่พบบัญชีรหัส ${cmd.fromCode}`);
-  if (!toName) throw new Error(`ไม่พบบัญชีรหัส ${cmd.toCode}`);
-  const from = { name: fromName }, to = { name: toName };
-  const r = await save({ kind: "transfer", from: from.name, to: to.name, amount: cmd.amount, time: cmd.time, author });
-  return { ...r, summary: `ย้ายเงิน ${cmd.amount.toLocaleString()} ฿ ${from.name} → ${to.name}` };
-}
 
-// ---- Slip log: every photo the bot receives is appended to "Slip Log" so missed slips can be found later. ----
-const LOG = "Slip Log";
 export type SlipLogEntry = SlipHistory;
 
 let logReady = false;
@@ -302,10 +257,70 @@ export async function addPending(i: { author: string; time?: string | undefined;
   const [rows = []] = await s.batchGet([s.rng(st.today, "N2:S534")], true);
   let last = 1;
   rows.forEach((r, idx) => { if (r.some((v) => String(v ?? "").trim())) last = idx + 2; });
-  const row = last + 1;
-  await s.sheetsFetch(`/values:batchUpdate`, {
-    method: "POST",
-    body: JSON.stringify({ valueInputOption: "USER_ENTERED", data: [{ range: `'${st.today.replace(/'/g, "''")}'!N${row}:S${row}`, values: [[i.author, i.time || bangkokTime(), i.account, i.type || "อื่นๆ", i.detail, -Math.abs(i.amount)]] }] }),
-  });
+  const values = [i.author, i.time || bangkokTime(), i.account, i.type || "อื่นๆ", i.detail, -Math.abs(i.amount)];
+  const row = await s.serialize(() => s.claimRow({
+    tab: st.today, start: last + 1, cols: "N#:S#",
+    used: (r) => r.some((v) => String(v ?? "").trim() !== ""),
+    write: (r) => writePending(st.today, r, values),
+    mine: (r) => String(r[0] ?? "") === i.author && String(r[2] ?? "") === i.account && String(r[4] ?? "") === i.detail,
+  }));
   return { tab: st.today, row };
+}
+
+async function writePending(tab: string, row: number, values: (string | number)[]) {
+  await sheets.sheetsFetch(`/values:batchUpdate`, {
+    method: "POST",
+    body: JSON.stringify({ valueInputOption: "USER_ENTERED", data: [{ range: `'${tab.replace(/'/g, "''")}'!N${row}:S${row}`, values: [values] }] }),
+  });
+}
+
+/** Rows typed by people on the web (not the bot, not slips) so they can be edited or deleted. */
+export async function listManual(tab?: string) {
+  const st = await loadState(tab);
+  const [rows = []] = await sheets.batchGet([sheets.rng(st.today, "A2:L800")], true);
+  const items = rows.map((r, i) => ({ row: i + 2, author: r[0] ?? "", time: r[1] ?? "", note: r[2] ?? "", from: r[3] ?? "", type: r[4] ?? "", out: r[6] ?? "", to: r[7] ?? "", fee: r[10] ?? "", status: r[11] ?? "" }))
+    .filter((r) => (r.type === "กดเงิน" || r.type === "ย้ายเงิน") && r.author && r.author !== "บอท" && !/REF:/.test(r.note));
+  return { tab: st.today, items };
+}
+
+type Expect = { author: string; from: string; amount: number };
+async function checkRow(tab: string, row: number, cols: [number, number, number], range: string, e: Expect) {
+  if (row < 2) throw new Error("แถวไม่ถูกต้อง");
+  const [cur = []] = await sheets.batchGet([sheets.rng(tab, range.replace(/#/g, String(row)))], true);
+  const r = cur[0] ?? [];
+  const same = String(r[cols[0]] ?? "") === e.author && String(r[cols[1]] ?? "") === e.from && Math.abs(Math.abs(toNum(r[cols[2]])) - Math.abs(e.amount)) < 0.005;
+  if (!same) throw new Error("ข้อมูลแถวนี้ถูกเปลี่ยนไปแล้ว — กรุณาโหลดหน้าใหม่ก่อนแก้ไข/ลบ");
+}
+
+export async function editManualTx(i: { tab: string; row: number; expect: Expect; kind: "transfer" | "withdraw"; from: string; to?: string | undefined; amount: number; fee?: number | undefined; time: string; author: string }) {
+  return sheets.serialize(async () => {
+    await checkRow(i.tab, i.row, [0, 3, 6], "A#:L#", i.expect);
+    const { updateTx } = await import("./admin.server");
+    return updateTx({ ...i });
+  });
+}
+
+export async function deleteManualTx(tab: string, row: number, expect: Expect) {
+  return sheets.serialize(async () => {
+    await checkRow(tab, row, [0, 3, 6], "A#:L#", expect);
+    const { deleteTx } = await import("./admin.server");
+    return deleteTx(row, tab);
+  });
+}
+
+export async function editPending(i: { tab: string; row: number; expect: Expect; author: string; time: string; account: string; type: string; detail: string; amount: number }) {
+  return sheets.serialize(async () => {
+    await checkRow(i.tab, i.row, [0, 2, 5], "N#:S#", i.expect);
+    await writePending(i.tab, i.row, [i.author, i.time, i.account, i.type || "อื่นๆ", i.detail, -Math.abs(i.amount)]);
+    return { tab: i.tab, row: i.row };
+  });
+}
+
+/** Clear (not shift) a pending row: N–S rows are independent and blanks are skipped when listing. */
+export async function deletePending(tab: string, row: number, expect: Expect) {
+  return sheets.serialize(async () => {
+    await checkRow(tab, row, [0, 2, 5], "N#:S#", expect);
+    await sheets.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [`'${tab.replace(/'/g, "''")}'!N${row}:S${row}`] }) });
+    return { tab, row };
+  });
 }

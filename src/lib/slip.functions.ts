@@ -17,9 +17,33 @@ export const getSlipReview = createServerFn({ method: "GET" }).middleware([requi
   .inputValidator((d: { tab?: string } | undefined) => ({ tab: String(d?.tab ?? "").slice(0, 20) }))
   .handler(async ({ data }) => (await L()).findMissing(data.tab));
 
-export const runCommand = createServerFn({ method: "POST" }).middleware([requireUnlocked])
-  .inputValidator((d: unknown) => z.object({ command: z.string().max(100), author: z.string().min(1).max(60) }).parse(d))
-  .handler(async ({ data }) => (await L()).executeCommand(data.command, data.author));
+const rowRef = { tab: z.string().min(1).max(20), row: z.number().int().min(2).max(800), expect: z.object({ author: z.string().max(60), from: z.string().max(200), amount: z.number() }) };
+export const listManual = createServerFn({ method: "GET" }).middleware([requireUnlocked])
+  .handler(async () => (await L()).listManual());
+
+export const editManual = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => z.object({
+    ...rowRef, kind: z.enum(["transfer", "withdraw"]), from: z.string().min(1).max(200), to: z.string().max(200).optional(),
+    amount: z.number().positive().max(100_000_000), fee: z.number().min(0).max(100_000).optional(),
+    time: z.string().regex(/^\d{2}:\d{2}$/), author: z.string().min(1).max(60),
+  }).parse(d))
+  .handler(async ({ data }) => (await L()).editManualTx(data));
+
+export const deleteManual = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => z.object(rowRef).parse(d))
+  .handler(async ({ data }) => (await L()).deleteManualTx(data.tab, data.row, data.expect));
+
+export const editPendingRow = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => z.object({
+    ...rowRef, author: z.string().trim().min(1).max(60), time: z.string().regex(/^\d{2}:\d{2}$/),
+    account: z.string().min(1).max(200), type: z.string().max(40), detail: z.string().trim().min(1).max(200),
+    amount: z.number().positive().max(100_000_000),
+  }).parse(d))
+  .handler(async ({ data }) => (await L()).editPending(data));
+
+export const deletePendingRow = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => z.object(rowRef).parse(d))
+  .handler(async ({ data }) => (await L()).deletePending(data.tab, data.row, data.expect));
 
 export const saveMapping = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ name: z.string().min(1).max(200), code: z.string().regex(/^\d{4}$|^$/) }).parse(d))

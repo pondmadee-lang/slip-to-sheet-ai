@@ -14,7 +14,15 @@ const reply = (chat_id: number, text: string, reply_to?: number) =>
 
 const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c] ?? c);
 
+const inFlight = new Set<string>();
 async function handle(msg: any) {
+  const key = `${msg.chat.id}|${msg.message_id}`;
+  if (inFlight.has(key)) return null; // Telegram resent while we are still working on it
+  inFlight.add(key);
+  try { await handleOnce(msg); return null; } finally { inFlight.delete(key); }
+}
+
+async function handleOnce(msg: any) {
   const chat = msg.chat.id as number;
   const author = "บอท";
   const L = await import("@/lib/ledger.server");
@@ -54,18 +62,13 @@ async function handle(msg: any) {
       slipBank: s.from_bank || undefined,
       author,
     }, await L.loadState(undefined, true)); } catch (e: any) { await log("บันทึกไม่สำเร็จ", "", String(e?.message ?? e)); throw e; }
-    await log(saved.status === "รอตรวจ" ? "รอตรวจ" : "บันทึก", String(saved.row), `${r.fromName} → ${r.toName ?? ""}`);
+    await log(saved.status === "รอตรวจ" ? "รอตรวจ" : "บันทึก", String(saved.row), `${r.fromName ?? "ไม่พบบัญชีต้นทาง"} → ${r.toName ?? "ไม่พบบัญชีปลายทาง"}`);
     return reply(chat, saved.status === "รอตรวจ" ? `⚠️ บันทึกเป็น "รอตรวจ" แท็บ ${saved.tab} แถว ${saved.row} — จับคู่ไม่ได้: ${saved.missing.join(", ")}${s.amount ? "" : " / อ่านยอดไม่ได้"}\n\n${info}` : `✅ บันทึกแล้ว แท็บ ${saved.tab} แถว ${saved.row}\n\n${info}`, msg.message_id);
   }
 
-  const text = (msg.text ?? "").trim();
-  if (!text) return;
-  if (text.startsWith("/start") || text.startsWith("/help"))
-    return reply(chat, "ส่งรูปสลิปมาได้เลย ระบบจะอ่านและบันทึกลงตารางเทพให้อัตโนมัติ\n\nคำสั่งด่วน (ใช้ 4 ตัวท้ายเลขบัญชี):\n<code>W 3955 1000 20 12.00</code> กดเงิน (ค่าธรรมเนียม/เวลา ไม่ใส่ก็ได้)\n<code>-3955 0992 1000 12.00</code> ย้ายเงิน ไม่ลงสลิป\n<code>N ปอน 0992 ซื้อผัดไท 200</code> ค่าคงค้าง ลงช่อง N–S");
-  const r = await L.executeCommand(text, author);
-  if (r.status === "รอตรวจ")
-    return reply(chat, `⚠️ บันทึกเป็น "รอตรวจ" แท็บ ${r.tab} แถว ${r.row} — 4 ตัวท้ายซ้ำหลายบัญชี กรุณาเลือกบัญชีในชีต\n${esc(r.summary)}`, msg.message_id);
-  return reply(chat, `✅ ${esc(r.summary)}\nแท็บ ${r.tab} แถว ${r.row}`, msg.message_id);
+  if ((msg.text ?? "").trim())
+    return reply(chat, "ส่งรูปสลิปมาได้เลย ระบบจะอ่านและบันทึกลงตารางเทพให้อัตโนมัติ\nรายการที่อ่านไม่ได้หรือจับคู่บัญชีไม่ได้ จะลงเป็น \"รอตรวจ\"\n\nกดเงิน / ย้ายเงินแบบไม่มีสลิป / ค่าคงค้าง ให้บันทึกในหน้าเว็บ \"บันทึกด้วยมือ\"", msg.message_id);
+  return null;
 }
 
 export const Route = createFileRoute("/api/public/telegram/webhook")({

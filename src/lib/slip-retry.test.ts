@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ batchGet: vi.fn(), writeRow: vi.fn(), sheetsFetch: vi.fn(), listTabs: vi.fn(), ensureTab: vi.fn(), download: vi.fn(), readSlip: vi.fn() }));
-vi.mock("./sheets.server", () => ({ ...mocks, rng: (tab: string, range: string) => `${tab}!${range}` }));
+vi.mock("./sheets.server", () => ({ ...mocks, rng: (tab: string, range: string) => `${tab}!${range}`, serialize: (f: () => unknown) => f(), claimRow: async (o: any) => { await o.write(o.start); return o.start; } }));
 vi.mock("./telegram.server", () => ({ downloadAsDataUrl: mocks.download }));
 vi.mock("./ai.server", () => ({ readSlip: mocks.readSlip }));
 import { repostSlip, logSlip } from "./ledger.server";

@@ -3,12 +3,14 @@ import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ArrowRightLeft, Banknote, ClipboardList, Loader2 } from "lucide-react";
-import { addPending, getDashboard, getPending, saveManual } from "@/lib/slip.functions";
+import { ArrowRightLeft, Banknote, ClipboardList, Loader2, Pencil, Trash2, X } from "lucide-react";
+import { addPending, deleteManual, deletePendingRow, editManual, editPendingRow, getDashboard, getPending, listManual, saveManual } from "@/lib/slip.functions";
+import { toNum } from "@/lib/ledger";
 import type { MasterAccount } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
 
 const dashQuery = queryOptions({ queryKey: ["dashboard"], queryFn: () => getDashboard(), staleTime: 60_000, retry: false });
+const manualQuery = queryOptions({ queryKey: ["manual"], queryFn: () => listManual(), staleTime: 30_000, retry: false });
 const pendingQuery = queryOptions({ queryKey: ["pending"], queryFn: () => getPending(), staleTime: 30_000, retry: false });
 
 export const Route = createFileRoute("/manual")({
@@ -22,7 +24,7 @@ export const Route = createFileRoute("/manual")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(dashQuery), context.queryClient.ensureQueryData(pendingQuery)]),
+  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(dashQuery), context.queryClient.ensureQueryData(pendingQuery), context.queryClient.ensureQueryData(manualQuery)]),
   component: ManualPage,
 });
 
@@ -70,7 +72,7 @@ function ManualPage() {
         ))}
       </div>
       <div className="mt-4">
-        {tab === "pending" ? <PendingForm accounts={data.accounts} /> : <MoveForm key={tab} kind={tab} accounts={data.accounts} />}
+        {tab === "pending" ? <PendingForm accounts={data.accounts} /> : <><MoveForm key={tab} kind={tab} accounts={data.accounts} /></>}
       </div>
     </div>
   );
@@ -86,6 +88,9 @@ function PendingForm({ accounts }: { accounts: MasterAccount[] }) {
   const { data } = useSuspenseQuery(pendingQuery);
   const qc = useQueryClient();
   const add = useServerFn(addPending);
+  const edit = useServerFn(editPendingRow);
+  const del = useServerFn(deletePendingRow);
+  const [editing, setEditing] = useState<(typeof data.items)[number] | null>(null);
   const [author, setAuthor] = useAuthor();
   const [time, setTime] = useState("");
   const [account, setAccount] = useState("");
@@ -98,9 +103,11 @@ function PendingForm({ accounts }: { accounts: MasterAccount[] }) {
     if (!accounts.some((a) => a.name === account)) { toast.error("เลือกบัญชีจากรายการ"); return; }
     setBusy(true);
     try {
-      const r = await add({ data: { author, time: time || undefined, account, type, detail, amount: Number(amount) } });
-      toast.success("ลงค่าคงค้างแล้ว", { description: `${r.tab} แถว ${r.row}` });
-      setDetail(""); setAmount(""); setTime("");
+      const r = editing
+        ? await edit({ data: { tab: data.tab, row: editing.row, expect: expectOf(editing.author, editing.account, editing.amount), author, time: time || editing.time, account, type, detail, amount: Number(amount) } })
+        : await add({ data: { author, time: time || undefined, account, type, detail, amount: Number(amount) } });
+      toast.success(editing ? "แก้ไขค่าคงค้างแล้ว" : "ลงค่าคงค้างแล้ว", { description: `${r.tab} แถว ${r.row}` });
+      setDetail(""); setAmount(""); setTime(""); setEditing(null);
       qc.invalidateQueries({ queryKey: ["pending"] });
     } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
   };
@@ -115,21 +122,33 @@ function PendingForm({ accounts }: { accounts: MasterAccount[] }) {
           <div className="sm:col-span-2"><Field label="รายละเอียด" col="R"><input required value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="เช่น ซื้อผัดไท" className={inp} /></Field></div>
           <div className="sm:col-span-2"><Field label="ยอดเงิน" col="S"><input required type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${inp} font-mono`} /></Field></div>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">เวลาว่างไว้ = เวลาปัจจุบัน · ยอดจะลงเป็นค่าติดลบ</p>
-        <button disabled={busy} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />}บันทึกค่าคงค้าง</button>
+        <p className="mt-2 text-xs text-muted-foreground">{editing ? `กำลังแก้ไขแถว ${editing.row} · เวลาว่างไว้ = เวลาเดิม` : "เวลาว่างไว้ = เวลาปัจจุบัน"} · ยอดจะลงเป็นค่าติดลบ</p>
+        <div className="mt-3 flex gap-2">
+          <button disabled={busy} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />}{editing ? `บันทึกการแก้ไขแถว ${editing.row}` : "บันทึกค่าคงค้าง"}</button>
+          {editing && <button type="button" onClick={() => { setEditing(null); setDetail(""); setAmount(""); setTime(""); }} className="flex h-11 items-center gap-1 rounded-xl border border-border px-4 text-sm"><X size={14} />ยกเลิก</button>}
+        </div>
       </form>
       <section className="mt-4 rounded-2xl border border-border bg-card p-4">
         <h2 className="mb-2 font-display font-semibold">ค่าคงค้างในแท็บ {data.tab} ({data.items.length})</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1.5">แถว</th><th>N ผู้ทำ</th><th>O เวลา</th><th>P บัญชี</th><th>Q รายการ</th><th>R รายละเอียด</th><th className="text-right">S ยอด</th></tr></thead>
+            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1.5">แถว</th><th>N ผู้ทำ</th><th>O เวลา</th><th>P บัญชี</th><th>Q รายการ</th><th>R รายละเอียด</th><th className="text-right">S ยอด</th><th /></tr></thead>
             <tbody>
               {data.items.map((r) => (
                 <tr key={r.row} className="border-t border-border">
                   <td className="py-1.5 font-mono text-muted-foreground">{r.row}</td><td>{r.author}</td><td className="font-mono">{r.time}</td><td>{r.account}</td><td>{r.type}</td><td>{r.detail}</td><td className="text-right font-mono">{r.amount}</td>
+                  <td className="whitespace-nowrap pl-2 text-right">
+                    <RowActions disabled={busy} onEdit={() => { setEditing(r); setAuthor(r.author); setTime(r.time); setAccount(r.account); setType(r.type || "อื่นๆ"); setDetail(r.detail); setAmount(String(Math.abs(toNum(r.amount)))); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                      onDelete={async () => {
+                        if (!confirm(`ลบค่าคงค้างแถว ${r.row} (${r.account} ${r.amount})?`)) return;
+                        setBusy(true);
+                        try { await del({ data: { tab: data.tab, row: r.row, expect: expectOf(r.author, r.account, r.amount) } }); toast.success("ลบแล้ว"); qc.invalidateQueries({ queryKey: ["pending"] }); }
+                        catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
+                      }} />
+                  </td>
                 </tr>
               ))}
-              {!data.items.length && <tr><td colSpan={7} className="py-4 text-center text-muted-foreground">ยังไม่มีรายการ</td></tr>}
+              {!data.items.length && <tr><td colSpan={8} className="py-4 text-center text-muted-foreground">ยังไม่มีรายการ</td></tr>}
             </tbody>
           </table>
         </div>
@@ -138,9 +157,15 @@ function PendingForm({ accounts }: { accounts: MasterAccount[] }) {
   );
 }
 
+type ManualItem = Awaited<ReturnType<typeof listManual>>["items"][number];
+
 function MoveForm({ kind, accounts }: { kind: "withdraw" | "transfer"; accounts: MasterAccount[] }) {
   const qc = useQueryClient();
+  const { data: list } = useSuspenseQuery(manualQuery);
   const save = useServerFn(saveManual);
+  const edit = useServerFn(editManual);
+  const del = useServerFn(deleteManual);
+  const [editing, setEditing] = useState<ManualItem | null>(null);
   const [author, setAuthor] = useAuthor();
   const [time, setTime] = useState("");
   const [from, setFrom] = useState("");
@@ -154,13 +179,18 @@ function MoveForm({ kind, accounts }: { kind: "withdraw" | "transfer"; accounts:
     if (!known(from) || (kind === "transfer" && !known(to))) { toast.error("เลือกบัญชีจากรายการ"); return; }
     setBusy(true);
     try {
-      const r = await save({ data: { kind, from, to: kind === "transfer" ? to : undefined, amount: Number(amount), fee: fee ? Number(fee) : undefined, time: time || undefined, author } });
-      toast.success(kind === "withdraw" ? "บันทึกกดเงินแล้ว" : "บันทึกย้ายเงินแล้ว", { description: `${r.tab} แถว ${r.row}` });
-      setAmount(""); setFee(""); setTime("");
-      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      const payload = { kind, from, to: kind === "transfer" ? to : undefined, amount: Number(amount), fee: fee ? Number(fee) : undefined, author };
+      const r = editing
+        ? await edit({ data: { ...payload, tab: list.tab, row: editing.row, expect: expectOf(editing.author, editing.from, editing.out), time: time || editing.time } })
+        : await save({ data: { ...payload, time: time || undefined } });
+      toast.success(editing ? "แก้ไขแล้ว" : kind === "withdraw" ? "บันทึกกดเงินแล้ว" : "บันทึกย้ายเงินแล้ว", { description: `${r.tab} แถว ${r.row}` });
+      setAmount(""); setFee(""); setTime(""); setEditing(null);
+      qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["manual"] });
     } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
   };
+  const rows = list.items.filter((r) => r.type === (kind === "withdraw" ? "กดเงิน" : "ย้ายเงิน"));
   return (
+    <>
     <form onSubmit={submit} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="ผู้ทำรายการ"><input required value={author} onChange={(e) => setAuthor(e.target.value)} className={inp} /></Field>
@@ -170,7 +200,49 @@ function MoveForm({ kind, accounts }: { kind: "withdraw" | "transfer"; accounts:
         <Field label="ยอดเงิน"><input required type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${inp} font-mono`} /></Field>
         <Field label="ค่าธรรมเนียม (ถ้ามี)"><input type="number" min="0" step="0.01" value={fee} onChange={(e) => setFee(e.target.value)} className={`${inp} font-mono`} /></Field>
       </div>
-      <button disabled={busy} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />}{kind === "withdraw" ? "บันทึกกดเงิน" : "บันทึกย้ายเงิน"}</button>
+      <div className="mt-4 flex gap-2">
+        <button disabled={busy} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />}{editing ? `บันทึกการแก้ไขแถว ${editing.row}` : kind === "withdraw" ? "บันทึกกดเงิน" : "บันทึกย้ายเงิน"}</button>
+        {editing && <button type="button" onClick={() => { setEditing(null); setAmount(""); setFee(""); setTime(""); }} className="flex h-11 items-center gap-1 rounded-xl border border-border px-4 text-sm"><X size={14} />ยกเลิก</button>}
+      </div>
+      {editing && <p className="mt-2 text-xs text-muted-foreground">กำลังแก้ไขแถว {editing.row} · เวลาว่างไว้ = เวลาเดิม</p>}
     </form>
+    <section className="mt-4 rounded-2xl border border-border bg-card p-4">
+      <h2 className="mb-2 font-display font-semibold">{kind === "withdraw" ? "กดเงิน" : "ย้ายเงิน"}ที่บันทึกด้วยมือ แท็บ {list.tab} ({rows.length})</h2>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1.5">แถว</th><th>ผู้ทำ</th><th>เวลา</th><th>บัญชี</th>{kind === "transfer" && <th>ปลายทาง</th>}<th className="text-right">ยอด</th><th className="text-right">ค่าธรรมเนียม</th><th>สถานะ</th><th /></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.row} className="border-t border-border">
+                <td className="py-1.5 font-mono text-muted-foreground">{r.row}</td><td>{r.author}</td><td className="font-mono">{r.time}</td><td>{r.from}</td>{kind === "transfer" && <td>{r.to}</td>}
+                <td className="text-right font-mono">{r.out}</td><td className="text-right font-mono">{r.fee}</td><td>{r.status}</td>
+                <td className="whitespace-nowrap pl-2 text-right">
+                  <RowActions disabled={busy} onEdit={() => { setEditing(r); setAuthor(r.author); setTime(r.time); setFrom(r.from); setTo(r.to); setAmount(String(Math.abs(toNum(r.out)))); setFee(toNum(r.fee) ? String(Math.abs(toNum(r.fee))) : ""); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                    onDelete={async () => {
+                      if (!confirm(`ลบรายการแถว ${r.row} (${r.from} ${r.out})? แถวด้านล่างจะเลื่อนขึ้นมาแทน`)) return;
+                      setBusy(true);
+                      try { await del({ data: { tab: list.tab, row: r.row, expect: expectOf(r.author, r.from, r.out) } }); toast.success("ลบแล้ว"); qc.invalidateQueries({ queryKey: ["manual"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); }
+                      catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
+                    }} />
+                </td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={9} className="py-4 text-center text-muted-foreground">ยังไม่มีรายการ</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    </>
+  );
+}
+
+const expectOf = (author: string, from: string, amount: string | number) => ({ author, from, amount: Math.abs(toNum(amount)) });
+
+function RowActions({ onEdit, onDelete, disabled }: { onEdit: () => void; onDelete: () => void; disabled?: boolean }) {
+  return (
+    <span className="inline-flex gap-1">
+      <button type="button" disabled={disabled} onClick={onEdit} aria-label="แก้ไข" className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs hover:bg-secondary disabled:opacity-50"><Pencil size={12} />แก้ไข</button>
+      <button type="button" disabled={disabled} onClick={onDelete} aria-label="ลบ" className="inline-flex items-center gap-1 rounded-lg border border-destructive/40 px-2 py-1 text-xs text-destructive hover:bg-destructive/10 disabled:opacity-50"><Trash2 size={12} />ลบ</button>
+    </span>
   );
 }

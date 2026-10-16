@@ -98,3 +98,33 @@ export async function writeRow(tab: string, row: number, values: (string | numbe
     }),
   });
 }
+
+// One write at a time per server instance: rows are picked by "last filled row + 1",
+// so concurrent writers must not interleave between choosing and writing a row.
+let chain: Promise<unknown> = Promise.resolve();
+export function serialize<T>(fn: () => Promise<T>): Promise<T> {
+  const run = chain.then(fn, fn);
+  chain = run.catch(() => {});
+  return run;
+}
+
+/**
+ * Write into the first free row at/after `start`, then re-read to confirm our values survived.
+ * Another instance writing the same row at the same moment makes the check fail and we move down a row.
+ */
+export async function claimRow(o: {
+  tab: string; start: number; cols: string; used: (r: string[]) => boolean;
+  write: (row: number) => Promise<unknown>; mine: (r: string[]) => boolean;
+}) {
+  let row = o.start;
+  for (let tries = 0; tries < 8; tries++) {
+    const [cur = []] = await batchGet([rng(o.tab, `${o.cols.replace(/#/g, String(row))}`)], true);
+    if (o.used(cur[0] ?? [])) { row++; continue; }
+    await o.write(row);
+    await new Promise((r) => setTimeout(r, 700));
+    const [chk = []] = await batchGet([rng(o.tab, `${o.cols.replace(/#/g, String(row))}`)], true);
+    if (o.mine(chk[0] ?? [])) return row;
+    row++;
+  }
+  throw new Error("บันทึกไม่สำเร็จ: มีการเขียนชีตพร้อมกันหลายรายการ กรุณาลองใหม่");
+}
