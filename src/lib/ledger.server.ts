@@ -250,8 +250,9 @@ export async function listPending(tab?: string) {
   return { tab: st.today, items };
 }
 
-export async function addPending(i: { author: string; time?: string | undefined; account: string; type: string; detail: string; amount: number }) {
-  const st = await loadState(undefined, true);
+export async function addPending(i: { author: string; time?: string | undefined; account: string; type: string; detail: string; amount: number; tab?: string | undefined }) {
+  const st = await loadState(i.tab || undefined, true);
+  if (i.tab && st.today !== i.tab) throw new Error(`ไม่พบแท็บ ${i.tab}`);
   const s = st.sheets;
   await s.ensureTab(st.today);
   const [rows = []] = await s.batchGet([s.rng(st.today, "N2:S534")], true);

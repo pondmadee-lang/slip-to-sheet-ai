@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ArrowRightLeft, Banknote, ClipboardList, Loader2, Pencil, Trash2, X } from "lucide-react";
 import { addPending, deleteManual, deletePendingRow, editManual, editPendingRow, getDashboard, getPending, listManual, saveManual } from "@/lib/slip.functions";
@@ -9,9 +9,9 @@ import { toNum } from "@/lib/ledger";
 import type { MasterAccount } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
 
-const dashQuery = queryOptions({ queryKey: ["dashboard"], queryFn: () => getDashboard(), staleTime: 60_000, retry: false });
-const manualQuery = queryOptions({ queryKey: ["manual"], queryFn: () => listManual(), staleTime: 30_000, retry: false });
-const pendingQuery = queryOptions({ queryKey: ["pending"], queryFn: () => getPending(), staleTime: 30_000, retry: false });
+const dashQuery = queryOptions({ queryKey: ["dashboard", ""], queryFn: () => getDashboard({ data: { tab: "" } }), staleTime: 60_000, retry: false });
+const manualQuery = (tab = "") => queryOptions({ queryKey: ["manual", tab], queryFn: () => listManual({ data: { tab } }), staleTime: 30_000, retry: false });
+const pendingQuery = (tab = "") => queryOptions({ queryKey: ["pending", tab], queryFn: () => getPending({ data: { tab } }), staleTime: 30_000, retry: false });
 
 export const Route = createFileRoute("/manual")({
   head: () => ({
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/manual")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(dashQuery), context.queryClient.ensureQueryData(pendingQuery), context.queryClient.ensureQueryData(manualQuery)]),
+  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(dashQuery), context.queryClient.ensureQueryData(pendingQuery()), context.queryClient.ensureQueryData(manualQuery())]),
   component: ManualPage,
 });
 
@@ -57,11 +57,20 @@ function AccountSelect({ accounts, value, onChange }: { accounts: MasterAccount[
 function ManualPage() {
   const { data } = useSuspenseQuery(dashQuery);
   const [tab, setTab] = useState<(typeof TABS)[number]["k"]>("pending");
+  const [day, setDay] = useState("");
+  const shown = day || data.realToday;
+  const days = data.tabs.includes(data.realToday) ? data.tabs : [...data.tabs, data.realToday];
   return (
     <div className="mx-auto max-w-4xl px-4 pb-16 pt-6 sm:px-6">
       <Nav />
       <h1 className="font-display text-3xl font-bold">บันทึกด้วยมือ</h1>
-      <p className="mt-1 text-sm text-muted-foreground">ลงในแท็บ {data.realToday}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        ลงในแท็บ
+        <select aria-label="เลือกวัน" value={shown} onChange={(e) => setDay(e.target.value === data.realToday ? "" : e.target.value)} className="h-9 rounded-lg border border-input bg-card px-2 font-mono text-foreground">
+          {days.map((t) => <option key={t} value={t}>{t}{t === data.realToday ? " (วันนี้)" : ""}</option>)}
+        </select>
+        {day && <button type="button" onClick={() => setDay("")} className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">กลับวันนี้</button>}
+      </div>
       <div className="mt-4 grid grid-cols-3 gap-2">
         {TABS.map(({ k, label, sub, icon: I }) => (
           <button key={k} onClick={() => setTab(k)} className={`rounded-2xl border p-3 text-left transition ${tab === k ? "border-primary bg-primary text-primary-foreground shadow-md" : "border-border bg-card hover:border-primary/50"}`}>
@@ -72,7 +81,7 @@ function ManualPage() {
         ))}
       </div>
       <div className="mt-4">
-        {tab === "pending" ? <PendingForm accounts={data.accounts} /> : <><MoveForm key={tab} kind={tab} accounts={data.accounts} /></>}
+        <Suspense fallback={<Loader2 className="mx-auto animate-spin" />}>{tab === "pending" ? <PendingForm key={day} day={day} accounts={data.accounts} /> : <MoveForm key={tab + day} day={day} kind={tab} accounts={data.accounts} />}</Suspense>
       </div>
     </div>
   );
@@ -84,8 +93,8 @@ function useAuthor() {
   return [author, (v: string) => { set(v); localStorage.setItem("manual-author", v); }] as const;
 }
 
-function PendingForm({ accounts }: { accounts: MasterAccount[] }) {
-  const { data } = useSuspenseQuery(pendingQuery);
+function PendingForm({ accounts, day }: { accounts: MasterAccount[]; day: string }) {
+  const { data } = useSuspenseQuery(pendingQuery(day));
   const qc = useQueryClient();
   const add = useServerFn(addPending);
   const edit = useServerFn(editPendingRow);
@@ -105,7 +114,7 @@ function PendingForm({ accounts }: { accounts: MasterAccount[] }) {
     try {
       const r = editing
         ? await edit({ data: { tab: data.tab, row: editing.row, expect: expectOf(editing.author, editing.account, editing.amount), author, time: time || editing.time, account, type, detail, amount: Number(amount) } })
-        : await add({ data: { author, time: time || undefined, account, type, detail, amount: Number(amount) } });
+        : await add({ data: { author, time: time || undefined, account, type, detail, amount: Number(amount), tab: day || undefined } });
       toast.success(editing ? "แก้ไขค่าคงค้างแล้ว" : "ลงค่าคงค้างแล้ว", { description: `${r.tab} แถว ${r.row}` });
       setDetail(""); setAmount(""); setTime(""); setEditing(null);
       qc.invalidateQueries({ queryKey: ["pending"] });
@@ -159,9 +168,9 @@ function PendingForm({ accounts }: { accounts: MasterAccount[] }) {
 
 type ManualItem = Awaited<ReturnType<typeof listManual>>["items"][number];
 
-function MoveForm({ kind, accounts }: { kind: "withdraw" | "transfer"; accounts: MasterAccount[] }) {
+function MoveForm({ kind, accounts, day }: { kind: "withdraw" | "transfer"; accounts: MasterAccount[]; day: string }) {
   const qc = useQueryClient();
-  const { data: list } = useSuspenseQuery(manualQuery);
+  const { data: list } = useSuspenseQuery(manualQuery(day));
   const save = useServerFn(saveManual);
   const edit = useServerFn(editManual);
   const del = useServerFn(deleteManual);
@@ -182,7 +191,7 @@ function MoveForm({ kind, accounts }: { kind: "withdraw" | "transfer"; accounts:
       const payload = { kind, from, to: kind === "transfer" ? to : undefined, amount: Number(amount), fee: fee ? Number(fee) : undefined, author };
       const r = editing
         ? await edit({ data: { ...payload, tab: list.tab, row: editing.row, expect: expectOf(editing.author, editing.from, editing.out), time: time || editing.time } })
-        : await save({ data: { ...payload, time: time || undefined } });
+        : await save({ data: { ...payload, time: time || undefined, tab: day || undefined } });
       toast.success(editing ? "แก้ไขแล้ว" : kind === "withdraw" ? "บันทึกกดเงินแล้ว" : "บันทึกย้ายเงินแล้ว", { description: `${r.tab} แถว ${r.row}` });
       setAmount(""); setFee(""); setTime(""); setEditing(null);
       qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["manual"] });
