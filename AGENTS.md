@@ -19,9 +19,12 @@
 - Web app is behind a shared-password gate (`src/lib/gate.functions.ts`): every web server function uses `requireUnlocked` middleware and the root route redirects to `/unlock`; the Telegram webhook is not gated because it verifies Telegram's secret token itself.
 - Never write column J of daily tabs (row-2 ARRAYFORMULA spills there); clear cells with values:batchClear, not "", because empty strings still block a spill.
 - Daily tabs are named DD/MM/YY (Buddhist year); use `dg`/`isDailyTab` from `ledger.ts` (legacy DDMMYY still accepted) and `rng` encodes "/" so ranges stay valid in URL paths.
-- Slip matching takes each account's last 5 digits: KBANK-issued slips show the first 4 of them, other issuers the last 4 (both parties); quick commands always use the last 4.
+- Slip matching takes each account's last 5 digits: KBANK-issued slips show the first 4 of them, other issuers the last 4 (both parties).
 - Every Telegram image is logged as text before processing; Slip Log J/K hold chat/file identifiers, not image bytes, so retries work without image storage. Shared downloads live in telegram.server.ts.
 - Daily account tables use daily-review.ts to project the sheet's formatted U:AF cells, preserving sheet calculations and row order rather than recomputing balances.
 - MasterAccounts is shared on the accounts page; daily-review.ts centralizes text-history deduplication by chat/message and status filtering for consistent review.
 - Slip Log column I stores the raw OCR JSON so `repostSlip` can back-fill a missed slip without the photo; `save()` reuses the caller's fresh `loadState` to keep a bot slip at ~2 Sheets calls, and `sheets.server` retries 429/5xx with exponential backoff.
 - Monthly aggregation and account/day projections share pure rules in `monthly.ts`; read pending charges from calculated AC in the existing batch and preserve the existing transaction-net definition to avoid quota growth and balance-semantic changes.
+
+- Telegram quick text commands were removed; manual entries are made, edited and deleted only on the web /manual page.
+- Every row-appending write goes through `serialize` + `claimRow` in sheets.server (re-check free row, write, re-read to confirm) so simultaneous slips cannot overwrite each other; edits/deletes verify the row's author/account/amount first so shifted rows are never changed by mistake.

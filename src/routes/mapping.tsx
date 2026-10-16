@@ -43,7 +43,7 @@ function MappingPage() {
     <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
       <Nav />
       <h1 className="font-display text-3xl font-bold">Slip Mapping</h1>
-      <p className="mt-1 text-sm text-muted-foreground">ใช้ 5 ตัวท้ายของทุกบัญชี: สลิปจากกสิกร ใช้ 4 ตัวหน้า (xxx-x-x####-x) · สลิปจาก SCB / KTB / อื่นๆ และคำสั่งด่วน ใช้ 4 ตัวท้าย · รหัสซ้ำแต่คนละธนาคาร ระบบแยกให้เอง</p>
+      <p className="mt-1 text-sm text-muted-foreground">ใช้ 5 ตัวท้ายของทุกบัญชี: สลิปจากกสิกร ใช้ 4 ตัวหน้า (xxx-x-x####-x) · สลิปจาก SCB / KTB / อื่นๆ ใช้ 4 ตัวท้าย · รหัสซ้ำแต่คนละธนาคาร ระบบแยกให้เอง</p>
 
       <Simulator accounts={data.accounts} />
 
@@ -55,7 +55,7 @@ function MappingPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground">
-              <tr><th className="py-2">แถว</th><th>บัญชี</th><th>ธนาคาร</th><th>5 ตัวท้าย</th><th>สลิปกสิกร</th><th>สลิปอื่น / คำสั่งด่วน</th></tr>
+              <tr><th className="py-2">แถว</th><th>บัญชี</th><th>ธนาคาร</th><th>5 ตัวท้าย</th><th>สลิปกสิกร</th><th>สลิปอื่น</th></tr>
             </thead>
             <tbody>
               {rows.map((a) => {

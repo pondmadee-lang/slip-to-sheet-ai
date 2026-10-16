@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bangkokTime, matchAccount, normalizeBank, parseCommand, resolveCode, tabNameFor, toNum, type LedgerTx, type MasterAccount } from "./ledger";
+import { bangkokTime, matchAccount, normalizeBank, tabNameFor, toNum, type LedgerTx, type MasterAccount } from "./ledger";
 import * as sheets from "./sheets.server";
 import { latestSlips, visibleSlips, type SlipHistory } from "./daily-review";
 
@@ -140,13 +140,7 @@ export async function scanImage(image: string) {
 }
 
 /** Resolve a 4-digit command code. Several matches → a placeholder name (not in the dropdown) so save() logs it as รอตรวจ for manual pick. */
-function pick(accounts: MasterAccount[], code: string): string | null {
-  const hit = resolveCode(accounts, code);
-  if (hit) return hit.name;
-  const many = accounts.filter((a) => a.number.endsWith(code));
-  return many.length > 1 ? `ซ้ำ ${code}: ${many.map((a) => a.name).join(" / ")}` : null;
-}
-const isDup = (n: string) => n.startsWith("ซ้ำ ");
+
 
 export type SlipLogEntry = SlipHistory;
 
