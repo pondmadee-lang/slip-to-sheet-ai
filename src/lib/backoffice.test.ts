@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { aggregate, guessKind } from "./backoffice";
+import { describe, expect, it, vi } from "vitest";
+import { aggregate, BOOKMARKLET, detectColumns, guessKind, type BoPayload } from "./backoffice";
 import type { MasterAccount } from "./ledger";
 
 const acc = (row: number, name: string): MasterAccount => {
@@ -40,5 +40,64 @@ describe("deposit page format", () => {
       ["2", "100.71", "to:kbank 2211233640/สุกัญญา (5)"],
     ] };
     expect(aggregate(d, accounts).totals[0]?.amount).toBe(150);
+  });
+});
+
+const topup = (rows: string[][]): BoPayload => ({
+  title: "Matching WingClub รายการเติมเงิน",
+  headers: ["ID", "Refer", "เวลาโอน", "Username", "ชื่อ-นามสกุล", "รายละเอียด", "To", "ยอดเงิน", "Credit", "เวลาเติม", "สถานะ", "แอดมิน"],
+  rows,
+});
+const to = "to:kbank 2211233640/สุกัญญา (5)";
+const topupRow = (detail: string, amount: string, status = "เติมเงินแล้ว", account = to) =>
+  ["1", "ref", "10:00", "user", "name", detail, account, amount, "99999", "10:01", status, "admin"];
+
+describe("Matching WingClub top-ups", () => {
+  it("uses To and ยอดเงิน, not Credit", () => {
+    const p = topup([topupRow("bank", "1,000.00")]);
+    expect(detectColumns(p)).toEqual({ accCol: 6, amtCol: 7 });
+    expect(aggregate(p, accounts).totals).toEqual([{ name: accounts[1]?.name, amount: 1000, count: 1 }]);
+  });
+  it("excludes all bonus labels even with a bank account", () => {
+    const p = topup([topupRow("bank", "49.29"), ...["bonus-com", "BONUS", "โบนัส"].map((d) => topupRow(d, "500"))]);
+    expect(aggregate(p, accounts).totals[0]?.amount).toBe(49.29);
+  });
+  it("accepts only เติมเงินแล้ว when status exists", () => {
+    const p = topup([topupRow("bank", "70"), topupRow("bank", "500", "รอดำเนินการ"), topupRow("bank", "600", "ยกเลิก"), topupRow("bank", "700", "")]);
+    expect(aggregate(p, accounts).totals[0]?.amount).toBe(70);
+  });
+  it("does not include entries without a destination bank account", () => {
+    expect(aggregate(topup([topupRow("bank", "100"), topupRow("bank", "500", "เติมเงินแล้ว", "")]), accounts).totals[0]?.amount).toBe(100);
+  });
+  it("detects To even after fifty bonus-only rows", () => {
+    const p = topup([...Array.from({ length: 60 }, () => topupRow("bonus-com", "5", "เติมเงินแล้ว", "")), topupRow("bank", "100")]);
+    expect(aggregate(p, accounts).totals[0]?.amount).toBe(100);
+  });
+  it("refuses old deposit summaries that cannot be filtered again", () => {
+    expect(() => aggregate({ title: "รายการเติมเงิน", headers: ["To", "ยอดเงิน", "n"], rows: [[to, "999", "2"]], summed: true }, accounts)).toThrow("บุ๊กมาร์กเก่า");
+  });
+  it("preserves withdrawal aggregation regardless of deposit status or bonus labels", () => {
+    const p = { title: "รายการถอน", headers: ["โอนจากธนาคาร", "ยอดโอนได้", "รายละเอียด", "สถานะ"], rows: [["BBL/อัครพล/0988423331", "200", "bonus", "สำเร็จ"]] };
+    expect(aggregate(p, accounts).totals[0]?.amount).toBe(200);
+  });
+  it("runs the actual bookmarklet and imports its filtered summary", async () => {
+    const p = topup([topupRow("bank", "49.29"), topupRow("bank", "100.71"), topupRow("bonus-com", "500"), topupRow("bank", "600", "ยกเลิก")]);
+    document.body.innerHTML = `<table><thead><tr>${p.headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${p.rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("isSecureContext", true);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    vi.spyOn(window, "alert").mockImplementation(() => {});
+    try {
+      window.eval(BOOKMARKLET.replace(/^javascript:/, ""));
+      await Promise.resolve();
+      expect(writeText).toHaveBeenCalledTimes(1);
+      const copied = JSON.parse(writeText.mock.calls[0]?.[0] ?? "null") as BoPayload;
+      expect(copied.depositFilterVersion).toBe(1);
+      expect(aggregate(copied, accounts).totals).toEqual([{ name: accounts[1]?.name, amount: 150, count: 2 }]);
+    } finally {
+      document.body.innerHTML = "";
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
   });
 });
