@@ -102,14 +102,17 @@ export async function monthly(month: string) {
   const months = [...new Set(tabs.map((t) => dg(t).slice(2)))].sort((a, b) => Number(b.slice(2) + b.slice(0, 2)) - Number(a.slice(2) + a.slice(0, 2)));
   const pick = month || months[0] || "";
   const days = tabs.filter((t) => dg(t).slice(2) === pick).sort((a, b) => dg(a).localeCompare(dg(b)));
-  const data = days.length ? await s.batchGet([...days.map((t) => s.rng(t, "A2:L800")), ...days.map((t) => s.rng(t, `U2:AE${LAST}`))]) : [];
+  const n = days.length;
+  const data = n ? await s.batchGet([...days.map((t) => s.rng(t, "A2:L800")), ...days.map((t) => s.rng(t, `U2:AE${LAST}`)), ...days.map((t) => s.rng(t, `Q2:S${LAST}`))]) : [];
+  const { floatingTotal } = await import("./pending");
+  const floating = days.map((day, di) => ({ day, ...floatingTotal((data[2 * n + di] ?? []).map((r) => ({ type: String(r?.[0] ?? ""), amount: r?.[2] }))) }));
   const dw: DepWdRow[] = [];
-  days.forEach((day, di) => { for (const r of data[days.length + di] ?? []) dw.push({ day, name: r[0] ?? "", deposit: r[9] ?? "", withdraw: r[10] ?? "", pending: r[8] ?? "" }); });
+  days.forEach((day, di) => { for (const r of data[n + di] ?? []) dw.push({ day, name: r[0] ?? "", deposit: r[9] ?? "", withdraw: r[10] ?? "", pending: r[8] ?? "" }); });
   const txs: MonthTx[] = [];
   days.forEach((day, di) => {
     for (const r of data[di] ?? []) txs.push({ day, from: r[3] ?? "", fromType: r[4] ?? "", out: r[6] ?? "", to: r[7] ?? "", toType: r[8] ?? "", in: r[9] ?? "", fee: r[10] ?? "", status: r[11] ?? "" });
   });
-  return { month: pick, months, ...fullMonth(txs, dw, days) };
+  return { month: pick, months, floating, ...fullMonth(txs, dw, days) };
 }
 
 export async function scanFormulas(): Promise<{ tabs: string[]; issues: FormulaIssue[] }> {

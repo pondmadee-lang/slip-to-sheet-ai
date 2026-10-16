@@ -67,6 +67,9 @@ function MonthlyPage() {
   const days = (selected ? data.accountDays.filter((a) => a.name === selected) : data.days).filter((d) => allowed.has(d.day));
   const totals = totalAmounts(accounts);
   const visibleAccounts = accounts.filter((a) => a.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const floatDays = (data.floating ?? []).filter((f) => allowed.has(f.day) && f.count > 0);
+  const floatTotal = Math.round(floatDays.reduce((n, f) => n + f.total, 0) * 100) / 100;
+  const floatCount = floatDays.reduce((n, f) => n + f.count, 0);
   const exportData = async () => {
     setExporting(true);
     try { await exportXlsx(data.month, selected, accounts, days, totals); }
@@ -102,8 +105,10 @@ function MonthlyPage() {
     </div>
     <section aria-label="ยอดรวมแต่ละหมวดหมู่" className="mb-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-border py-5 lg:grid-cols-4">
       {columns.map(([k, l]) => <div key={k} className="min-w-0"><p className="text-xs text-muted-foreground">{l}</p><p className={`mt-1 break-words font-mono text-xl ${k === "net" ? (totals[k] < 0 ? "text-destructive" : "text-success") : ""}`}>{fmtBaht(totals[k])}<span className="ml-1 text-xs text-muted-foreground">฿</span></p></div>)}
+      {!selected && <div className="min-w-0"><p className="text-xs text-muted-foreground">ฝากลอย (ไม่เข้าบัญชีใด) · {floatCount} รายการ</p><p className="mt-1 break-words font-mono text-xl text-success">+{fmtBaht(floatTotal)}<span className="ml-1 text-xs text-muted-foreground">฿</span></p></div>}
     </section>
-    <p className="mb-4 text-xs leading-relaxed text-muted-foreground">สุทธิรายการเงิน = รับเงิน − ย้ายเงิน − กดเงิน − ค่าธรรมเนียม (ตามสรุปเดิม ไม่ใช่ยอดคงเหลือปลายเดือน) · ฝาก / ถอน / ค่าคงค้าง แสดงแยกจากยอดสุทธิ · รายการเงินนับเฉพาะสถานะสำเร็จ</p>
+    {!selected && floatDays.length > 0 && <div className="mb-6 rounded-md border border-border p-3 text-sm"><p className="mb-2 text-xs text-muted-foreground">ฝากลอยรายวัน (แยกจากยอดบัญชี)</p><div className="flex flex-wrap gap-x-5 gap-y-1">{floatDays.map((f) => <span key={f.day} className="font-mono">{displayDay(f.day)}: +{fmtBaht(f.total)}</span>)}</div></div>}
+    <p className="mb-4 text-xs leading-relaxed text-muted-foreground">สุทธิรายการเงิน = รับเงิน − ย้ายเงิน − กดเงิน − ค่าธรรมเนียม (ตามสรุปเดิม ไม่ใช่ยอดคงเหลือปลายเดือน) · ฝาก / ถอน / ค่าคงค้าง แสดงแยกจากยอดสุทธิ · ฝากลอยแสดงแยก ไม่บวกเข้าบัญชีใด · รายการเงินนับเฉพาะสถานะสำเร็จ</p>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div role="tablist" aria-label="รูปแบบสรุป" className="flex gap-1 rounded-md bg-secondary p-1">
         {([["acc", "รายบัญชี"], ["category", "หมวดหมู่"], ["day", "รายวัน"]] as const).map(([k, l]) => <Button key={k} role="tab" aria-selected={tab === k} variant={tab === k ? "default" : "ghost"} onClick={() => setTab(k)}>{l}</Button>)}
