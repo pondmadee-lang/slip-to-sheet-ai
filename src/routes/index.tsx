@@ -253,44 +253,6 @@ function TxEditor({ tab, t, onClose, onDone }: { tab: string; t: LedgerTx; onClo
   );
 }
 
-function Accounts({ accounts }: { accounts: MasterAccount[] }) {
-  const banks = useMemo(() => [...new Set(accounts.map((a) => a.bank))], [accounts]);
-  const [bank, setBank] = useState("ทั้งหมด");
-  const [active, setActive] = useState(false);
-  const list = accounts.filter((a) => (bank === "ทั้งหมด" || a.bank === bank) && (!active || a.net || a.received || a.moved || a.withdrawn));
-  return (
-    <section className="mt-6">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="mr-2 font-display text-lg font-semibold">บัญชี Master</h2>
-        {["ทั้งหมด", ...banks].map((b) => (
-          <button key={b} onClick={() => setBank(b)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${b === "ทั้งหมด" ? (bank === b ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card") : `${bankClass(b)} ${bank === b ? "bank-chip-on" : "bank-chip"}`}`}>{b}</button>
-        ))}
-        <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />เฉพาะที่มีความเคลื่อนไหว</label>
-      </div>
-      <Suspense>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {list.map((a) => (
-            <div key={a.row} className={`bank-card ${bankClass(a.bank)} rounded-xl border border-border bg-card p-3 shadow-sm transition hover:-translate-y-0.5`}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{a.name.replace(/\s\S+\s\d+$/, "")}</p>
-                  <p className="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-muted-foreground"><span className={`${bankClass(a.bank)} bank-chip rounded px-1.5 py-px font-sans text-[10px] font-semibold`}>{a.bank}</span>{a.number}</p>
-                </div>
-                <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px]">U{a.row}{a.code ? ` · ${a.code}` : ""}</span>
-              </div>
-              <p className={`mt-2 font-mono text-lg ${a.net < 0 ? "text-destructive" : ""}`}>{fmtBaht(a.net)}</p>
-              <div className="mt-1 flex gap-3 text-[11px] text-muted-foreground">
-                <span>รับ {fmtBaht(a.received)}</span><span>ย้าย {fmtBaht(a.moved)}</span><span>กด {fmtBaht(a.withdrawn)}</span>
-              </div>
-              {a.status && <p className="mt-1 truncate text-[11px] text-primary">{a.status}</p>}
-            </div>
-          ))}
-        </div>
-      </Suspense>
-    </section>
-  );
-}
-
 function CarryButton({ tab, onDone }: { tab: string; onDone: () => void }) {
   const run = useServerFn(carryForward);
   const [busy, setBusy] = useState(false);
