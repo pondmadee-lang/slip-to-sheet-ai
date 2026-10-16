@@ -307,9 +307,26 @@ async function exportDay(d: Awaited<ReturnType<typeof getDaySummary>>) {
   X.utils.book_append_sheet(wb, ws, "สรุปรายบัญชี");
   X.writeFile(wb, `สรุป-${d.tab.replace(/\//g, "-")}.xlsx`);
 }
-function SlipFailures({ entries }: { entries: (SlipHistory & { reason: string })[] }) {
-  if (!entries.length) return null;
-  return <section className="mt-6"><h2 className="mb-3 font-display text-lg font-semibold">รายการสลิปที่ยังไม่ลงชีต</h2><div className="overflow-auto border border-border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-card text-left text-muted-foreground"><tr><th className="p-3">เวลารับ</th><th>ยอด</th><th>เลขอ้างอิง</th><th>สถานะ / เหตุผล</th></tr></thead><tbody>{entries.map((e) => <tr key={`${e.chatId}|${e.msgId}`} className="border-t border-border"><td className="p-3 font-mono">{e.time}</td><td>{e.amount || "—"}</td><td>{e.ref || "—"}</td><td className="py-3"><span className="text-destructive">{e.reason}</span><p className="break-words text-xs text-muted-foreground">{e.note}</p></td></tr>)}</tbody></table></div></section>;
+// Slip Log review loads only when the user asks for it, to save Sheets read quota.
+function SlipFailures({ tab }: { tab: string }) {
+  const [show, setShow] = useState(false);
+  const q = useQuery({ queryKey: ["slipReview", tab], queryFn: () => getSlipReview({ data: { tab } }), enabled: show, staleTime: Infinity, retry: false });
+  const entries = (q.data?.missing ?? []) as (SlipHistory & { reason: string })[];
+  return (
+    <section className="mt-6">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="font-display text-lg font-semibold">รายการสลิปที่ยังไม่ลงชีต</h2>
+        <Button variant="outline" onClick={() => (show ? q.refetch() : setShow(true))} disabled={q.isFetching} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
+          {q.isFetching ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}{show ? "โหลดใหม่" : "โหลดรายการสลิป"}
+        </Button>
+      </div>
+      {!show ? <p className="text-sm text-muted-foreground">กด "โหลดรายการสลิป" เพื่อดึงข้อมูลจาก Slip Log (ประหยัดโควต้าชีต)</p>
+        : q.isError ? <p className="text-sm text-destructive">{(q.error as Error).message}</p>
+        : q.isFetching ? <p className="text-sm text-muted-foreground">กำลังโหลด…</p>
+        : entries.length === 0 ? <p className="flex items-center gap-2 rounded-2xl border border-success/40 bg-success/10 p-3 text-sm text-success"><Check size={16} />ไม่มีสลิปค้างลงชีต</p>
+        : <div className="overflow-auto border border-border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-card text-left text-muted-foreground"><tr><th className="p-3">เวลารับ</th><th>ยอด</th><th>เลขอ้างอิง</th><th>สถานะ / เหตุผล</th></tr></thead><tbody>{entries.map((e) => <tr key={`${e.chatId}|${e.msgId}`} className="border-t border-border"><td className="p-3 font-mono">{e.time}</td><td>{e.amount || "—"}</td><td>{e.ref || "—"}</td><td className="py-3"><span className="text-destructive">{e.reason}</span><p className="break-words text-xs text-muted-foreground">{e.note}</p></td></tr>)}</tbody></table></div>}
+    </section>
+  );
 }
 
 type DupGroup = { key: string; kind: string; rows: LedgerTx[] };
