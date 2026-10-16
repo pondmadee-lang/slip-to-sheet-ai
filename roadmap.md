@@ -11,4 +11,4 @@
 - [x] Update daily sheets 14–16 from the supplied source spreadsheet: appended 44 transactions and 38 pending rows, updated balance/deposit/withdraw inputs; verified all writes, original transactions, formulas, and signed-in daily pages
 - [x] Resolve 8 existing transactions whose account differs from source (14th: 4; 15th: 3; 16th: 1) — user confirmed seven source accounts as สุกัญญา SCB and one destination as อัมรินทร์ KBANK; updated only eight account cells and verified readback, preserving times, amounts, references, and adjacent row 42
 - [x] Remove Telegram quick commands; edit/delete for manual entries; collision-safe row writes
-- [ ] Preserve signed pending amounts when adding/editing, verify sheet formulas and monthly totals
+- [x] Preserve signed pending amounts when adding/editing and monthly totals; inspected AC/AF formulas in template and daily tabs, verified signed-in create/edit/delete with temporary values, 57 tests passed
