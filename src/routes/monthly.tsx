@@ -2,29 +2,36 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
-import { Download } from "lucide-react";
+import { Download, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { getMonthly } from "@/lib/admin.functions";
-import { fmtBaht } from "@/lib/ledger";
+import { fmtBaht, dg } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
+import { Button } from "@/components/ui/button";
 
-const monthQuery = (month: string) => queryOptions({ queryKey: ["monthly", month], queryFn: () => getMonthly({ data: { month } }), staleTime: 60_000, retry: false });
+const monthQuery = (month: string) => queryOptions({ queryKey: ["monthly", month], queryFn: () => getMonthly({ data: { month } }), staleTime: Infinity, retry: false });
 const MONTHS = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-const label = (mm: string) => `${MONTHS[Number(mm.slice(0, 2))] ?? mm} ${mm.slice(2)}`;
+const label = (mm: string) => `${MONTHS[Number(mm.slice(0, 2))] ?? mm} 25${mm.slice(2)}`;
+const columns = [
+  ["deposit", "ฝาก"], ["withdraw", "ถอน"], ["pending", "ค่าคงค้าง"], ["fee", "ค่าธรรมเนียม"],
+  ["withdrawn", "กดเงิน"], ["moved", "ย้ายเงิน"], ["received", "รับเงิน"], ["net", "สุทธิรายการเงิน"],
+] as const;
+type Amounts = Record<(typeof columns)[number][0], number>;
+type Monthly = Awaited<ReturnType<typeof getMonthly>>;
+const totalAmounts = (rows: Amounts[]): Amounts => Object.fromEntries(columns.map(([k]) => [k, rows.reduce((n, r) => n + r[k], 0)])) as Amounts;
+const displayDay = (day: string) => dg(day).replace(/^(\d\d)(\d\d)(\d\d)$/, "$1/$2/$3");
 
 export const Route = createFileRoute("/monthly")({
   validateSearch: z.object({ m: z.string().regex(/^\d{4}$/).optional() }),
   loaderDeps: ({ search }) => ({ m: search.m ?? "" }),
   loader: ({ context, deps }) => context.queryClient.ensureQueryData(monthQuery(deps.m)),
-  head: () => ({
-    meta: [
-      { title: "สรุปรายเดือน — ตารางเทพ" },
-      { name: "description", content: "สรุปยอดรายเดือนแยกรายบัญชี แยกประเภทรายการ และรายวัน จากแท็บประจำวันในตารางเทพ" },
-      { property: "og:title", content: "สรุปรายเดือน — ตารางเทพ" },
-      { property: "og:description", content: "ยอดรายบัญชี แยกประเภท และรายวันของทั้งเดือน" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  head: () => ({ meta: [
+    { title: "สรุปรายเดือน — ตารางเทพ" },
+    { name: "description", content: "ยอดรายเดือนแยกบัญชี หมวดหมู่ และรายวัน พร้อมฝาก ถอน ค่าคงค้าง ค่าธรรมเนียม กดเงิน ย้ายเงิน และส่งออก Excel" },
+    { property: "og:title", content: "สรุปรายเดือน — ตารางเทพ" },
+    { property: "og:description", content: "สรุปรายบัญชีและทุกหมวดหมู่ของทั้งเดือนจากตารางเทพ" },
+    { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
+  ] }),
   component: MonthlyPage,
 });
 
@@ -32,93 +39,72 @@ function MonthlyPage() {
   const { m } = Route.useSearch();
   const { data } = useSuspenseQuery(monthQuery(m ?? ""));
   const navigate = useNavigate({ from: "/monthly" });
-  const [tab, setTab] = useState<"acc" | "day">("acc");
-  const max = Math.max(1, ...data.days.map((d) => d.received + d.moved + d.withdrawn));
+  const [tab, setTab] = useState<"acc" | "category" | "day">("acc");
+  const [account, setAccount] = useState("");
+  const [search, setSearch] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const selected = data.accounts.some((a) => a.name === account) ? account : "";
+  const accounts = selected ? data.accounts.filter((a) => a.name === selected) : data.accounts;
+  const days = selected ? data.accountDays.filter((a) => a.name === selected) : data.days;
+  const totals = totalAmounts(accounts);
+  const visibleAccounts = accounts.filter((a) => a.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const exportData = async () => {
+    setExporting(true);
+    try { await exportXlsx(data.month, selected, accounts, days, totals); }
+    catch { toast.error("ดาวน์โหลดไม่สำเร็จ กรุณาลองใหม่"); }
+    finally { setExporting(false); }
+  };
 
-  return (
-    <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
-      <Nav />
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-bold">สรุปรายเดือน</h1>
-          <p className="mt-1 text-sm text-muted-foreground">รวม {data.days.length} วัน · นับเฉพาะรายการสถานะ "สำเร็จ"</p>
-        </div>
-        <div className="flex gap-2">
-        <button onClick={() => exportXlsx(data)} className="flex h-10 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent"><Download size={14} />ดาวน์โหลด Excel</button>
-        <select value={data.month} onChange={(e) => navigate({ search: { m: e.target.value } })} className="h-10 rounded-lg border border-input bg-card px-3 text-sm">
+  return <div className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6">
+    <Nav />
+    <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div><h1 className="font-display text-3xl font-bold">สรุปรายเดือน</h1><p className="mt-1 text-sm text-muted-foreground">{data.month ? label(data.month) : "ยังไม่มีข้อมูลรายเดือน"} · {data.days.length} วัน · {accounts.length} บัญชี</p></div>
+      <div className="flex flex-wrap gap-2">
+        <select aria-label="เดือน" value={data.month} onChange={(e) => { setAccount(""); setSearch(""); void navigate({ search: { m: e.target.value } }); }} className="h-10 rounded-md border border-input bg-card px-3 text-sm">
+          {!data.months.length && <option value="">ไม่มีเดือน</option>}
           {data.months.map((mm) => <option key={mm} value={mm}>{label(mm)}</option>)}
         </select>
-        </div>
+        <Button variant="outline" className="h-10" disabled={exporting || !data.month} onClick={exportData}>{exporting ? <Loader2 className="animate-spin" /> : <Download />}ดาวน์โหลด Excel</Button>
       </div>
-
-      <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="รับเงิน" value={data.types.received} />
-        <Stat label="ย้ายเงิน" value={data.types.moved} />
-        <Stat label="กดเงิน" value={data.types.withdrawn} />
-        <Stat label="ค่าธรรมเนียม" value={data.types.fee} />
-        <Stat label="ฝาก" value={data.types.deposit} />
-        <Stat label="ถอน" value={data.types.withdraw} />
-      </section>
-
-      <div className="mb-3 flex gap-1 rounded-lg bg-secondary p-1 text-sm sm:w-80">
-        {([["acc", "รายบัญชี"], ["day", "รายวัน"]] as const).map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-md py-1.5 ${tab === k ? "bg-primary text-primary-foreground" : ""}`}>{l}</button>
-        ))}
-      </div>
-
-      <section className="overflow-x-auto rounded-2xl border border-border bg-card p-4">
-        {tab === "acc" ? (
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">บัญชี</th><th className="text-right">รับเงิน</th><th className="text-right">ย้ายเงิน</th><th className="text-right">กดเงิน</th><th className="text-right">ค่าธรรมเนียม</th><th className="text-right">ฝาก</th><th className="text-right">ถอน</th><th className="text-right">สุทธิ</th><th className="text-right">รายการ</th></tr></thead>
-            <tbody className="font-mono">
-              {data.accounts.map((a) => (
-                <tr key={a.name} className="border-t border-border">
-                  <td className="py-2 font-sans">{a.name}</td>
-                  <td className="text-right">{fmtBaht(a.received)}</td><td className="text-right">{fmtBaht(a.moved)}</td><td className="text-right">{fmtBaht(a.withdrawn)}</td><td className="text-right">{fmtBaht(a.fee)}</td><td className="text-right">{fmtBaht(a.deposit)}</td><td className="text-right">{fmtBaht(a.withdraw)}</td>
-                  <td className={`text-right ${a.net < 0 ? "text-destructive" : "text-success"}`}>{fmtBaht(a.net)}</td><td className="text-right text-muted-foreground">{a.count}</td>
-                </tr>
-              ))}
-              {!data.accounts.length && <tr><td colSpan={9} className="py-10 text-center font-sans text-muted-foreground">ไม่มีรายการในเดือนนี้</td></tr>}
-            </tbody>
-          </table>
-        ) : (
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">วัน</th><th className="w-1/3" /><th className="text-right">รับเงิน</th><th className="text-right">ย้ายเงิน</th><th className="text-right">กดเงิน</th><th className="text-right">ค่าธรรมเนียม</th><th className="text-right">ฝาก</th><th className="text-right">ถอน</th><th className="text-right">รายการ</th></tr></thead>
-            <tbody className="font-mono">
-              {data.days.map((d) => (
-                <tr key={d.day} className="border-t border-border">
-                  <td className="py-2">{d.day.replace(/\//g, "").slice(0, 2)}/{d.day.replace(/\//g, "").slice(2, 4)}</td>
-                  <td className="pr-3"><div className="flex h-3 overflow-hidden rounded-full bg-secondary">
-                    <div className="bg-success" style={{ width: `${(d.received / max) * 100}%` }} />
-                    <div className="bg-primary" style={{ width: `${(d.moved / max) * 100}%` }} />
-                    <div className="bg-destructive" style={{ width: `${(d.withdrawn / max) * 100}%` }} />
-                  </div></td>
-                  <td className="text-right">{fmtBaht(d.received)}</td><td className="text-right">{fmtBaht(d.moved)}</td><td className="text-right">{fmtBaht(d.withdrawn)}</td><td className="text-right">{fmtBaht(d.fee)}</td><td className="text-right">{fmtBaht(d.deposit)}</td><td className="text-right">{fmtBaht(d.withdraw)}</td><td className="text-right text-muted-foreground">{d.count}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-      {tab === "day" && <p className="mt-2 flex gap-4 text-xs text-muted-foreground"><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-success" />รับเงิน</span><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-primary" />ย้ายเงิน</span><span className="flex items-center gap-1"><i className="h-2 w-2 rounded-full bg-destructive" />กดเงิน</span></p>}
+    </header>
+    <div className="mb-5 flex flex-wrap items-center gap-3">
+      <label htmlFor="monthly-account" className="text-sm text-muted-foreground">บัญชี</label>
+      <select id="monthly-account" value={selected} onChange={(e) => { setAccount(e.target.value); setSearch(""); }} className="h-10 w-full max-w-md min-w-0 rounded-md border border-input bg-card px-3 text-sm">
+        <option value="">ทุกบัญชี</option>{data.accounts.map((a) => <option key={a.name} value={a.name}>{a.name}</option>)}
+      </select>
     </div>
-  );
+    <section aria-label="ยอดรวมแต่ละหมวดหมู่" className="mb-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-border py-5 lg:grid-cols-4">
+      {columns.map(([k, l]) => <div key={k} className="min-w-0"><p className="text-xs text-muted-foreground">{l}</p><p className={`mt-1 break-words font-mono text-xl ${k === "net" ? (totals[k] < 0 ? "text-destructive" : "text-success") : ""}`}>{fmtBaht(totals[k])}<span className="ml-1 text-xs text-muted-foreground">฿</span></p></div>)}
+    </section>
+    <p className="mb-4 text-xs leading-relaxed text-muted-foreground">สุทธิรายการเงิน = รับเงิน − ย้ายเงิน − กดเงิน − ค่าธรรมเนียม (ตามสรุปเดิม ไม่ใช่ยอดคงเหลือปลายเดือน) · ฝาก / ถอน / ค่าคงค้าง แสดงแยกจากยอดสุทธิ · รายการเงินนับเฉพาะสถานะสำเร็จ</p>
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div role="tablist" aria-label="รูปแบบสรุป" className="flex gap-1 rounded-md bg-secondary p-1">
+        {([["acc", "รายบัญชี"], ["category", "หมวดหมู่"], ["day", "รายวัน"]] as const).map(([k, l]) => <Button key={k} role="tab" aria-selected={tab === k} variant={tab === k ? "default" : "ghost"} onClick={() => setTab(k)}>{l}</Button>)}
+      </div>
+      {tab === "acc" && <input aria-label="ค้นหาบัญชี" placeholder="ค้นหาชื่อ / ธนาคาร / เลขบัญชี" value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-72" />}
+    </div>
+    <section role="tabpanel" aria-label={tab === "acc" ? "สรุปรายบัญชี" : tab === "day" ? "สรุปรายวัน" : "สรุปหมวดหมู่"}>
+      {tab === "category" ? <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-border text-xs text-muted-foreground"><th className="py-3 text-left">หมวดหมู่</th><th className="text-right">ยอดรวม (บาท)</th><th className="text-right">บัญชีที่มียอด</th></tr></thead><tbody>{columns.map(([k, l]) => <tr key={k} className="border-b border-border"><td className="py-3">{l}</td><td className="text-right font-mono">{fmtBaht(totals[k])}</td><td className="text-right font-mono text-muted-foreground">{accounts.filter((a) => a[k] !== 0).length}</td></tr>)}</tbody></table></div> : <SummaryTable rows={tab === "acc" ? visibleAccounts.map((a) => ({ ...a, title: a.name })) : days.map((d) => ({ ...d, title: displayDay(d.day) }))} label={tab === "acc" ? "บัญชี" : "วัน"} />}
+    </section>
+  </div>;
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
-  return <div className="rounded-2xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 font-mono text-xl">{fmtBaht(value)} <span className="text-sm">฿</span></p></div>;
+function SummaryTable({ rows, label }: { rows: (Amounts & { title: string; count: number })[]; label: string }) {
+  const totals = totalAmounts(rows);
+  return <div className="overflow-x-auto"><table className="w-full min-w-[1120px] text-sm"><thead className="text-xs text-muted-foreground"><tr className="border-b border-border"><th className="min-w-52 py-3 pr-5 text-left">{label}</th>{columns.map(([k, l]) => <th key={k} className="whitespace-nowrap px-3 text-right">{l}</th>)}<th className="px-3 text-right">รายการเงิน</th></tr></thead><tbody>{rows.map((r) => <tr key={r.title} className="border-b border-border hover:bg-accent/30"><td className="py-3 pr-5">{r.title}</td>{columns.map(([k]) => <td key={k} className={`px-3 text-right font-mono ${k === "net" ? (r[k] < 0 ? "text-destructive" : "text-success") : ""}`}>{fmtBaht(r[k])}</td>)}<td className="px-3 text-right font-mono text-muted-foreground">{r.count}</td></tr>)}{!rows.length && <tr><td colSpan={10} className="py-10 text-center text-muted-foreground">ไม่มีข้อมูลที่ตรงกับการเลือก</td></tr>}</tbody>{rows.length > 0 && <tfoot><tr className="border-t-2 border-border bg-secondary/40 font-semibold"><td className="py-3 pr-5">รวม</td>{columns.map(([k]) => <td key={k} className="px-3 text-right font-mono">{fmtBaht(totals[k])}</td>)}<td className="px-3 text-right font-mono">{rows.reduce((n, r) => n + r.count, 0)}</td></tr></tfoot>}</table></div>;
 }
 
-type Monthly = Awaited<ReturnType<typeof getMonthly>>;
-async function exportXlsx(d: Monthly) {
+async function exportXlsx(month: string, account: string, accounts: Monthly["accounts"], days: (Amounts & { day: string; count: number })[], totals: Amounts) {
   const X = await import("xlsx");
   const wb = X.utils.book_new();
-  const acc = X.utils.aoa_to_sheet([["บัญชี", "รับเงิน", "ย้ายเงิน", "กดเงิน", "ค่าธรรมเนียม", "ฝาก", "ถอน", "สุทธิ", "จำนวนรายการ"], ...d.accounts.map((a) => [a.name, a.received, a.moved, a.withdrawn, a.fee, a.deposit, a.withdraw, a.net, a.count])]);
-  const days = X.utils.aoa_to_sheet([["วัน", "รับเงิน", "ย้ายเงิน", "กดเงิน", "ค่าธรรมเนียม", "ฝาก", "ถอน", "จำนวนรายการ"], ...d.days.map((x) => [x.day.replace(/\//g, "").replace(/^(\d\d)(\d\d)(\d\d)$/, "$1/$2/$3"), x.received, x.moved, x.withdrawn, x.fee, x.deposit, x.withdraw, x.count])]);
-  const types = X.utils.aoa_to_sheet([["ประเภท", "ยอดรวม"], ["รับเงิน", d.types.received], ["ย้ายเงิน", d.types.moved], ["กดเงิน", d.types.withdrawn], ["ค่าธรรมเนียม", d.types.fee], ["ฝาก", d.types.deposit], ["ถอน", d.types.withdraw]]);
-  acc["!cols"] = [{ wch: 36 }, ...Array(6).fill({ wch: 14 })];
-  X.utils.book_append_sheet(wb, acc, "รายบัญชี");
-  X.utils.book_append_sheet(wb, types, "แยกประเภท");
-  X.utils.book_append_sheet(wb, days, "รายวัน");
-  X.writeFile(wb, `สรุป-${d.month}.xlsx`);
+  const headers = columns.map(([, l]) => l);
+  const values = (r: Amounts) => columns.map(([k]) => r[k]);
+  const acc = X.utils.aoa_to_sheet([["บัญชี", ...headers, "รายการเงิน"], ...accounts.map((a) => [a.name, ...values(a), a.count]), ["รวม", ...values(totals), accounts.reduce((n, a) => n + a.count, 0)]]);
+  const daily = X.utils.aoa_to_sheet([["วัน", ...headers, "รายการเงิน"], ...days.map((d) => [displayDay(d.day), ...values(d), d.count])]);
+  const categories = X.utils.aoa_to_sheet([["หมวดหมู่", "ยอดรวม (บาท)", "บัญชีที่มียอด"], ...columns.map(([k, l]) => [l, totals[k], accounts.filter((a) => a[k] !== 0).length]), [], ["สุทธิรายการเงิน", "รับเงิน − ย้ายเงิน − กดเงิน − ค่าธรรมเนียม; ไม่ใช่ยอดคงเหลือปลายเดือน"], ["ขอบเขต", account || "ทุกบัญชี"], ["รายการเงิน", "นับเฉพาะสถานะสำเร็จ; ฝาก ถอน ค่าคงค้างแสดงแยกจากสุทธิ"]]);
+  acc["!cols"] = [{ wch: 45 }, ...Array(9).fill({ wch: 19 })];
+  daily["!cols"] = [{ wch: 16 }, ...Array(9).fill({ wch: 19 })];
+  categories["!cols"] = [{ wch: 24 }, { wch: 85 }, { wch: 18 }];
+  X.utils.book_append_sheet(wb, acc, "รายบัญชี"); X.utils.book_append_sheet(wb, categories, "หมวดหมู่"); X.utils.book_append_sheet(wb, daily, "รายวัน");
+  X.writeFile(wb, `สรุป-${month}${account ? "-รายบัญชี" : ""}.xlsx`);
 }
