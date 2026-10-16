@@ -68,6 +68,7 @@ async function handleOnce(msg: any) {
 
   if ((msg.text ?? "").trim())
     return reply(chat, "ส่งรูปสลิปมาได้เลย ระบบจะอ่านและบันทึกลงตารางเทพให้อัตโนมัติ\nรายการที่อ่านไม่ได้หรือจับคู่บัญชีไม่ได้ จะลงเป็น \"รอตรวจ\"\n\nกดเงิน / ย้ายเงินแบบไม่มีสลิป / ค่าคงค้าง ให้บันทึกในหน้าเว็บ \"บันทึกด้วยมือ\"", msg.message_id);
+  return null;
 }
 
 export const Route = createFileRoute("/api/public/telegram/webhook")({
