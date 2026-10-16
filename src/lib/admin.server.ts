@@ -140,12 +140,14 @@ export async function fixFormulas(fixes: { tab: string; cell: string; formula: s
 export async function updateTx(i: { row: number; tab?: string | undefined; kind: "transfer" | "withdraw"; from: string; to?: string | undefined; amount: number; fee?: number | undefined; time: string; author: string }) {
   const tab = i.tab && isDateTab(i.tab) ? i.tab : tabNameFor();
   if (i.row < 2) throw new Error("แถวไม่ถูกต้อง");
-  const [cur = []] = await s.batchGet([s.rng(tab, `C${i.row}:C${i.row}`)]);
-  const note = cur[0]?.[0] ?? "";
+  const [cur = []] = await s.batchGet([s.rng(tab, `B${i.row}:C${i.row}`)]);
+  const note = cur[0]?.[1] ?? "";
+  // Editing must never stamp the current time: keep the row's original time unless a valid new one is given.
+  const time = /^\d{2}:\d{2}$/.test(i.time) ? i.time : (cur[0]?.[0] ?? "");
   const fee = i.fee ? -Math.abs(i.fee) : "-";
   const values = i.kind === "withdraw"
-    ? [i.author, i.time, note, i.from, "กดเงิน", "", -i.amount, "", "", "", fee, "สำเร็จ"]
-    : [i.author, i.time, note, i.from, "ย้ายเงิน", "", -i.amount, i.to ?? "", "รับเงิน", "", fee, "สำเร็จ"];
+    ? [i.author, time, note, i.from, "กดเงิน", "", -i.amount, "", "", "", fee, "สำเร็จ"]
+    : [i.author, time, note, i.from, "ย้ายเงิน", "", -i.amount, i.to ?? "", "รับเงิน", "", fee, "สำเร็จ"];
   await s.writeRow(tab, i.row, values);
   return { tab, row: i.row };
 }
