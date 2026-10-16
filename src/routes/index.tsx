@@ -13,7 +13,7 @@ import type { SlipHistory } from "@/lib/daily-review";
 import { getDashboard } from "@/lib/slip.functions";
 import { fmtBaht, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
 
-const dashQuery = (tab = "") => queryOptions({ queryKey: ["dashboard", tab], queryFn: () => getDashboard({ data: { tab } }), staleTime: 60_000, retry: false });
+const dashQuery = (tab = "") => queryOptions({ queryKey: ["dashboard", tab], queryFn: () => getDashboard({ data: { tab } }), staleTime: Infinity, retry: false });
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -273,7 +273,7 @@ function ClearDepWd({ tab }: { tab: string }) {
   );
 }
 
-const dailyQuery = (tab: string) => queryOptions({ queryKey: ["daySummary", tab], queryFn: () => getDaySummary({ data: { tab } }), staleTime: 60_000, retry: false });
+const dailyQuery = (tab: string) => queryOptions({ queryKey: ["daySummary", tab], queryFn: () => getDaySummary({ data: { tab } }), staleTime: Infinity, retry: false });
 function DaySummary({ tab }: { tab: string }) {
   const { data } = useSuspenseQuery(dailyQuery(tab));
   return (
