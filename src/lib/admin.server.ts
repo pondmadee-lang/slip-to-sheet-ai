@@ -1,7 +1,7 @@
 // Server-only sheet maintenance: account add/edit/delete, monthly summary, formula error scan/fix.
 import * as s from "./sheets.server";
 import { normalizeBank, slipKeyFor, tabNameFor } from "./ledger";
-import { summarizeMonth, addDepWd, type MonthTx, type DepWdRow } from "./monthly";
+import { fullMonth, type MonthTx, type DepWdRow } from "./monthly";
 import { findFormulaErrors, type FormulaIssue } from "./formulas";
 
 const MASTER = "ต้นฉบับ";
@@ -104,12 +104,12 @@ export async function monthly(month: string) {
   const days = tabs.filter((t) => dg(t).slice(2) === pick).sort((a, b) => dg(a).localeCompare(dg(b)));
   const data = days.length ? await s.batchGet([...days.map((t) => s.rng(t, "A2:L800")), ...days.map((t) => s.rng(t, `U2:AE${LAST}`))]) : [];
   const dw: DepWdRow[] = [];
-  days.forEach((day, di) => { for (const r of data[days.length + di] ?? []) dw.push({ day, name: r[0] ?? "", deposit: r[9] ?? "", withdraw: r[10] ?? "" }); });
+  days.forEach((day, di) => { for (const r of data[days.length + di] ?? []) dw.push({ day, name: r[0] ?? "", deposit: r[9] ?? "", withdraw: r[10] ?? "", pending: r[8] ?? "" }); });
   const txs: MonthTx[] = [];
   days.forEach((day, di) => {
     for (const r of data[di] ?? []) txs.push({ day, from: r[3] ?? "", fromType: r[4] ?? "", out: r[6] ?? "", to: r[7] ?? "", toType: r[8] ?? "", in: r[9] ?? "", fee: r[10] ?? "", status: r[11] ?? "" });
   });
-  return { month: pick, months, ...addDepWd(summarizeMonth(txs), dw) };
+  return { month: pick, months, ...fullMonth(txs, dw, days) };
 }
 
 export async function scanFormulas(): Promise<{ tabs: string[]; issues: FormulaIssue[] }> {
