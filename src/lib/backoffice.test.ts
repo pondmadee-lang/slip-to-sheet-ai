@@ -101,3 +101,24 @@ describe("Matching WingClub top-ups", () => {
     }
   });
 });
+
+import { aggregate as agg2, BOOKMARKLET as BM } from "./backoffice";
+describe("credit cut withdrawals", () => {
+  const accounts = [{ name: "อัครพล BBL 0988423331", bank: "BBL", number: "0988423331" }] as any;
+  const headers = ["Datetime", "ยอดถอน", "โอนจากธนาคาร", "ยอดโอนได้"];
+  it("sums rows without an account from ยอดถอน, apart from accounts", () => {
+    const r = agg2({ title: "รายการถอน", headers, rows: [["t", "200.00", "BBL/อัครพล (2)/0988423331", "200.00"], ["t", "1,500.00", "", "0"], ["t", "300.00", "-", ""]] }, accounts, undefined, "withdraw");
+    expect(r.creditCut).toEqual({ amount: 1800, count: 2 });
+    expect(r.totals).toEqual([{ name: "อัครพล BBL 0988423331", amount: 200, count: 1 }]);
+    expect(r.unmatched).toEqual([]);
+  });
+  it("reads the bookmarklet's summed ตัดเครดิต row", () => {
+    const r = agg2({ title: "รายการถอน", headers: ["โอนจากธนาคาร", "ยอดโอนได้", "n"], rows: [["ตัดเครดิต", "1800", "2"]], summed: true }, accounts, undefined, "withdraw");
+    expect(r.creditCut).toEqual({ amount: 1800, count: 2 });
+  });
+  it("deposits never produce credit cuts", () => {
+    const r = agg2({ title: "รายการเติมเงิน", headers: ["To", "ยอดเงิน"], rows: [["", "50"]] }, accounts, undefined, "deposit");
+    expect(r.creditCut.count).toBe(0);
+    expect(BM).toContain("ตัดเครดิต");
+  });
+});

@@ -15,13 +15,18 @@ export function pendingValues(entry: PendingEntry): (string | number)[] {
   return [entry.author, entry.time, floating ? FLOATING_ACCOUNT : entry.account, entry.type.trim() || "อื่นๆ", entry.detail, amount];
 }
 
-/** Sum of floating-deposit rows (type in Q, amount in S). */
-export function floatingTotal(rows: { type: string; amount: unknown }[]) {
+/** Imported credit-cut withdrawals: one N–S row per day (type and P both this marker) so no account balance changes. */
+export const CREDIT_CUT = "ตัดเครดิต";
+
+/** Sum of N–S rows of one type (type in Q, amount in S). */
+export function typeTotal(rows: { type: string; amount: unknown }[], type: string) {
   let total = 0, count = 0;
   for (const r of rows) {
-    if (r.type.trim() !== FLOATING_DEPOSIT) continue;
+    if (r.type.trim() !== type) continue;
     const n = Number(String(r.amount ?? "").replace(/[,\s฿]/g, ""));
     if (Number.isFinite(n)) { total += n; count++; }
   }
   return { total: Math.round(total * 100) / 100, count };
 }
+export const floatingTotal = (rows: { type: string; amount: unknown }[]) => typeTotal(rows, FLOATING_DEPOSIT);
+export const creditCutTotal = (rows: { type: string; amount: unknown }[]) => typeTotal(rows, CREDIT_CUT);

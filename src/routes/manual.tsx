@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ArrowRightLeft, Banknote, ClipboardList, Loader2, Pencil, Trash2, X } from "lucide-react";
 import { addPending, deleteManual, deletePendingRow, editManual, editPendingRow, getDashboard, getPending, listManual, saveManual } from "@/lib/slip.functions";
 import { toNum } from "@/lib/ledger";
-import { FLOATING_ACCOUNT, FLOATING_DEPOSIT, floatingTotal } from "@/lib/pending";
+import { CREDIT_CUT, FLOATING_ACCOUNT, FLOATING_DEPOSIT, floatingTotal } from "@/lib/pending";
 import type { MasterAccount } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
 import { Button } from "@/components/ui/button";
@@ -112,7 +112,7 @@ function PendingForm({ accounts, day, floating = false }: { accounts: MasterAcco
   const [busy, setBusy] = useState(false);
   const positiveOnly = floating || type.trim() === FLOATING_DEPOSIT;
   const label = floating ? FLOATING_DEPOSIT : "ค่าคงค้าง";
-  const rows = data.items.filter((r) => floating ? r.type.trim() === FLOATING_DEPOSIT : r.type.trim() !== FLOATING_DEPOSIT);
+  const rows = data.items.filter((r) => floating ? r.type.trim() === FLOATING_DEPOSIT : r.type.trim() !== FLOATING_DEPOSIT && r.type.trim() !== CREDIT_CUT);
   const floatSum = floatingTotal(rows.map((r) => ({ type: r.type, amount: r.amount })));
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

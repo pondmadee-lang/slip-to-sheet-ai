@@ -63,7 +63,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
       if (!ok(p) || !p || !("totals" in p)) { setStatus((s) => ({ ...s, [k]: { s: "skip", msg: "ไม่มีข้อมูล — ข้าม" } })); continue; }
       setStatus((s) => ({ ...s, [k]: { s: "saving" } }));
       try {
-        const r = await save({ data: { kind: k, tab, totals: p.totals.map(({ name, amount }) => ({ name, amount })) } });
+        const r = await save({ data: { kind: k, tab, totals: p.totals.map(({ name, amount }) => ({ name, amount })), ...(k === "withdraw" ? { creditCut: p.creditCut.amount } : {}) } });
         setStatus((s) => ({ ...s, [k]: { s: "done", msg: `คอลัมน์ ${r.col} · ${r.written} บัญชี` } }));
       } catch (e) { setStatus((s) => ({ ...s, [k]: { s: "error", msg: (e as Error).message } })); }
     }
@@ -99,7 +99,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
               <button onClick={() => navigator.clipboard.writeText(BOOKMARKLET).then(() => toast.success("คัดลอกโค้ดบุ๊กมาร์กแล้ว"))} className="mt-2 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-accent">คัดลอกโค้ดบุ๊กมาร์ก</button>
               <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
                 <li>เปิด Summary → "รายการเติมเงิน" (ไม่รวมโบนัส เฉพาะเติมเงินแล้ว) เลือกวันที่ กด GO แล้วกดบุ๊กมาร์ก → วางในช่องรายการฝาก</li>
-                <li>เปิดหน้า "รายการถอน" ทำเหมือนกัน → วางในช่องรายการถอน</li>
+                <li>เปิดหน้า "รายการถอน" ทำเหมือนกัน → วางในช่องรายการถอน (รายการตัดเครดิตที่ไม่มีบัญชีจะรวมแยกให้อัตโนมัติ)</li>
                 <li>กด "บันทึกฝาก+ถอนพร้อมกัน" แล้วเลือกวันที่</li>
               </ol>
             </section>
@@ -164,6 +164,7 @@ function Box({ kind, text, parsed, onChange, onClear }: { kind: BoKind; text: st
             <tbody>{parsed.totals.map((t) => <tr key={t.name} className="border-t border-border"><td className="py-1">{t.name}</td><td className="text-right font-mono">{t.count}</td><td className="text-right font-mono">{fmtBaht(t.amount)}</td></tr>)}</tbody>
           </table>
         </div>
+        {kind === "withdraw" && parsed.creditCut.count > 0 && <p className="mt-2 rounded-lg border border-border bg-secondary/40 p-2 text-sm">ตัดเครดิต (ไม่มีบัญชี ไม่เข้าบัญชีใด) · {parsed.creditCut.count} รายการ · <span className="font-mono">{fmtBaht(parsed.creditCut.amount)}</span> ฿</p>}
         {parsed.unmatched.length > 0 && (
           <div className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-xs">
             <p className="font-medium text-destructive">จับคู่ไม่ได้ {parsed.unmatched.length} รายการ (ไม่บันทึก)</p>

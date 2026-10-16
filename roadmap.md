@@ -15,3 +15,4 @@
 - [x] Add manual floating deposits with positive-only amounts; 13 relevant tests passed, unlocked UI create/edit/delete readback verified and temporary entry removed
 - [x] Update deposit import for Matching WingClub top-ups, exclude bonuses and unfinished entries; 68 tests passed and actual Chromium bookmarklet verified against screenshot-format rows
 - [ ] Verify deposit import against the live Matching WingClub page and read back a real saved day — requires freshly copied data from the user's backoffice and an unlocked app session
+- [x] Import ตัดเครดิต (no-account withdraw rows, ยอดถอน) with withdrawals; show separately on daily and monthly summaries
