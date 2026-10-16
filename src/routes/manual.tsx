@@ -246,7 +246,7 @@ function MoveForm({ kind, accounts, day }: { kind: "withdraw" | "transfer"; acco
   );
 }
 
-const expectOf = (author: string, from: string, amount: string | number) => ({ author, from, amount: Math.abs(toNum(amount)) });
+const expectOf = (author: string, from: string, amount: string | number) => ({ author, from, amount: toNum(amount) });
 
 function RowActions({ onEdit, onDelete, disabled }: { onEdit: () => void; onDelete: () => void; disabled?: boolean }) {
   return (
