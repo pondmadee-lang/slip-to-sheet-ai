@@ -45,7 +45,7 @@ describe("today checks", () => {
     const w = checkToday([acc("A")], [{ ...base, from: "A", to: "ZZ" }]);
     expect(w.some((x) => x.level === "error" && x.row === 3)).toBe(true);
   });
-  it("flags a negative account balance", () => {
-    expect(checkToday([acc("A", -5)], []).length).toBe(1);
+  it("negative balances are normal and do not trigger warnings", () => {
+    expect(checkToday([acc("A", -5)], [])).toEqual([]);
   });
 });

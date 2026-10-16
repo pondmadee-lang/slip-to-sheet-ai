@@ -13,6 +13,5 @@ export function checkToday(accounts: MasterAccount[], txs: LedgerTx[]): Warning[
     if ((t.fromType === "ย้ายเงิน" || t.fromType === "กดเงิน") && toNum(t.out) === 0) out.push({ level: "warn", row: t.row, text: `แถว ${t.row}: ไม่มียอดเงินออก` });
     if (t.from && t.status !== "สำเร็จ") out.push({ level: "warn", row: t.row, text: `แถว ${t.row}: สถานะไม่ใช่ "สำเร็จ" ยอดจะไม่ถูกนับ` });
   }
-  for (const a of accounts) if (a.net < 0) out.push({ level: "warn", text: `${a.name} ยอดสุทธิติดลบ ${a.net.toLocaleString("th-TH")} ฿` });
   return out;
 }
