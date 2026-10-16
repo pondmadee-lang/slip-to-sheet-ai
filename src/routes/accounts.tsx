@@ -67,7 +67,7 @@ function AccountsPage() {
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">แถว</th><th>บัญชี</th><th>ธนาคาร</th><th>เลขบัญชี</th><th className="text-right">วงเงิน</th><th className="text-right">วันนี้ใช้ไป</th><th /></tr></thead>
             <tbody>
               {list.map((a) => {
-                const usedToday = a.moved + a.withdrawn;
+                const used = a.moved + a.withdrawn;
                 return (
                 <tr key={a.row} className="border-t border-border">
                   <td className="py-2 font-mono text-muted-foreground">U{a.row}</td>
@@ -75,7 +75,7 @@ function AccountsPage() {
                   <td>{a.bank}</td>
                   <td className="font-mono">{a.number || "—"}</td>
                   <td className="text-right font-mono text-muted-foreground">—</td>
-                  <td className="text-right font-mono">{fmtBaht(usedToday)}</td>
+                  <td className="text-right font-mono">{fmtBaht(used)}</td>
                   <td className="whitespace-nowrap pl-2 text-right">
                     <button onClick={() => { setEditing(a); setAdding(false); }} aria-label="แก้ไข" className="rounded p-1.5 hover:bg-accent"><Pencil size={14} /></button>
                     <DeleteButton account={a} usedToday={usedToday.has(a.name)} onDone={refresh} />
