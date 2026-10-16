@@ -3,7 +3,7 @@ import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-
 import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Check, ChevronLeft, ChevronRight, Loader2, Pencil, RefreshCw, Terminal, Trash2, AlertTriangle, Download } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Loader2, Pencil, RefreshCw, Trash2, AlertTriangle, Download } from "lucide-react";
 import { addNextDay, clearCarry, clearDepWd, findMissingSlips, repostSlip, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
 import { checkToday } from "@/lib/checks";
 import { Nav } from "@/components/Nav";
@@ -62,13 +62,13 @@ function Page() {
           <h1 className="font-display text-3xl font-bold sm:text-4xl">ตารางเทพ</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1 align-middle">
-              <Button aria-label="วันก่อนหน้า" disabled={data.tabs.indexOf(data.today) <= 0} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) - 1] ?? "")} className="grid h-7 w-7 place-items-center rounded-md border border-border bg-card hover:bg-accent disabled:opacity-40"><ChevronLeft size={14} /></Button>
+              <Button variant="outline" aria-label="วันก่อนหน้า" disabled={data.tabs.indexOf(data.today) <= 0} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) - 1] ?? "")} className="grid h-7 w-7 p-0 place-items-center rounded-md border border-border bg-card hover:bg-accent disabled:opacity-40"><ChevronLeft size={14} /></Button>
               <select value={data.today} onChange={(e) => setView(e.target.value)} className="h-7 rounded-md border border-input bg-card px-2 font-mono text-sm text-foreground">
                 {data.tabs.includes(data.today) ? null : <option value={data.today}>{data.today}</option>}
                 {data.tabs.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
-              <Button aria-label="วันถัดไป" disabled={data.tabs.indexOf(data.today) < 0 || data.tabs.indexOf(data.today) >= data.tabs.length - 1} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) + 1] ?? "")} className="grid h-7 w-7 place-items-center rounded-md border border-border bg-card hover:bg-accent disabled:opacity-40"><ChevronRight size={14} /></Button>
-              {data.today !== data.realToday && <Button onClick={() => setView("")} className="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">กลับวันนี้</Button>}
+              <Button variant="outline" aria-label="วันถัดไป" disabled={data.tabs.indexOf(data.today) < 0 || data.tabs.indexOf(data.today) >= data.tabs.length - 1} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) + 1] ?? "")} className="grid h-7 w-7 p-0 place-items-center rounded-md border border-border bg-card hover:bg-accent disabled:opacity-40"><ChevronRight size={14} /></Button>
+              {data.today !== data.realToday && <Button variant="outline" onClick={() => setView("")} className="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">กลับวันนี้</Button>}
             </span>
             {!data.hasToday && <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-xs">ยังไม่มี — จะสร้างจาก ต้นฉบับ เมื่อบันทึกครั้งแรก</span>}
           </p>
@@ -81,12 +81,12 @@ function Page() {
           <ClearDepWd tab={data.today} />
           <Suspense fallback={null}><DailyExport tab={data.today} /></Suspense>
           <NextDayButton />
-          <Button onClick={refresh} className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-card hover:bg-accent" aria-label="รีเฟรช"><RefreshCw size={16} /></Button>
+          <Button variant="outline" onClick={refresh} className="grid h-9 w-9 p-0 place-items-center rounded-lg border border-border bg-card hover:bg-accent" aria-label="รีเฟรช"><RefreshCw size={16} /></Button>
         </div>
       </header>
 
       <Suspense fallback={null}><DaySummary tab={data.today} /></Suspense>
-      <Checks accounts={data.accounts} items={data.transactions} slips={data.slips.missing} />
+      <Suspense fallback={null}><Checks tab={data.today} accounts={data.accounts} items={data.transactions} slips={data.slips.missing} /></Suspense>
       <Transactions tab={data.today} items={data.transactions} accounts={data.accounts} onDone={refresh} />
       <SlipFailures entries={data.slips.missing} />
     </div>
@@ -95,7 +95,7 @@ function Page() {
 
 function Panel({ title, icon, children, right }: { title: string; icon: React.ReactNode; children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+    <section className="py-4">
       <div className="mb-4 flex items-center justify-between">
         <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><span className="text-primary">{icon}</span>{title}</h2>
         {right}
@@ -105,9 +105,11 @@ function Panel({ title, icon, children, right }: { title: string; icon: React.Re
   );
 }
 
-function Checks({ accounts, items, slips }: { accounts: MasterAccount[]; items: LedgerTx[]; slips: (SlipHistory & { reason: string })[] }) {
-  const w = useMemo(() => [...checkToday(accounts, items), ...slips.map((e) => ({ level: "error" as const, text: `${e.time} · ${e.reason}${e.note ? ` — ${e.note}` : ""}` }))], [accounts, items, slips]);
-  if (!w.length) return <p className="mb-6 flex items-center gap-2 rounded-2xl border border-success/40 bg-success/10 p-3 text-sm text-success"><Check size={16} />ตรวจแล้ว ไม่พบยอดผิดปกติในวันนี้</p>;
+function Checks({ tab, accounts, items, slips }: { tab: string; accounts: MasterAccount[]; items: LedgerTx[]; slips: (SlipHistory & { reason: string })[] }) {
+  const { data: daily } = useSuspenseQuery(dailyQuery(tab));
+  const formulaWarnings = daily.rows.flatMap((r) => r.values.flatMap((v, i) => /^#(?:REF!|VALUE!|DIV\/0!|N\/A|NAME\?|ERROR!|NUM!|SPILL!)/.test(v) ? [{ level: "error" as const, text: `สูตร ${daily.headers[i]?.column}${r.row}: ${v}` }] : []));
+  const w = [...formulaWarnings, ...checkToday(accounts, items), ...slips.map((e) => ({ level: "error" as const, text: `${e.time} · ${e.reason}${e.note ? ` — ${e.note}` : ""}` }))];
+  if (!w.length) return <p className="mb-6 flex items-center gap-2 rounded-2xl border border-success/40 bg-success/10 p-3 text-sm text-success"><Check size={16} />ตรวจแล้ว ไม่พบรายการที่ต้องตรวจเพิ่มเติม</p>;
   return (
     <section className="mb-6 rounded-2xl border border-destructive/40 bg-destructive/10 p-4">
       <h2 className="mb-2 flex items-center gap-2 font-display font-semibold text-destructive"><AlertTriangle size={16} />พบ {w.length} จุดที่ควรตรวจ</h2>
@@ -150,8 +152,8 @@ function Transactions({ tab, items, accounts, onDone }: { tab: string; items: Le
                     {t.note && <><dt>หมายเหตุ</dt><dd className="font-mono break-all">{t.note}</dd></>}
                   </dl>
                   <div className="mt-2 flex gap-2">
-                    <Button onClick={() => setEdit(t.row)} className="flex items-center gap-1 rounded-lg border border-border px-3 py-1 text-xs hover:bg-accent"><Pencil size={12} />แก้ไข</Button>
-                    <Button onClick={() => remove(t)} className="flex items-center gap-1 rounded-lg border border-destructive/40 px-3 py-1 text-xs text-destructive hover:bg-destructive/15"><Trash2 size={12} />ลบ</Button>
+                    <Button variant="outline" onClick={() => setEdit(t.row)} className="flex items-center gap-1 rounded-lg border border-border px-3 py-1 text-xs hover:bg-accent"><Pencil size={12} />แก้ไข</Button>
+                    <Button variant="outline" onClick={() => remove(t)} className="flex items-center gap-1 rounded-lg border border-destructive/40 px-3 py-1 text-xs text-destructive hover:bg-destructive/15"><Trash2 size={12} />ลบ</Button>
                   </div>
                 </>)}
               </>)}
@@ -183,7 +185,7 @@ function TxEditor({ tab, t, onClose, onDone }: { tab: string; t: LedgerTx; onClo
   return (
     <div className="space-y-2 text-sm">
       <div className="flex gap-1 rounded-lg bg-secondary p-1">
-        {(["transfer", "withdraw"] as const).map((k) => <Button key={k} onClick={() => setKind(k)} className={`flex-1 rounded-md py-1 ${kind === k ? "bg-primary text-primary-foreground" : ""}`}>{k === "transfer" ? "ย้ายเงิน" : "กดเงิน"}</Button>)}
+        {(["transfer", "withdraw"] as const).map((k) => <Button variant="outline" key={k} onClick={() => setKind(k)} className={`flex-1 rounded-md py-1 ${kind === k ? "bg-primary text-primary-foreground" : ""}`}>{k === "transfer" ? "ย้ายเงิน" : "กดเงิน"}</Button>)}
       </div>
       <input list="acc" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="บัญชีต้นทาง" className={inp} />
       {kind === "transfer" && <input list="acc" value={to} onChange={(e) => setTo(e.target.value)} placeholder="บัญชีปลายทาง" className={inp} />}
@@ -193,8 +195,8 @@ function TxEditor({ tab, t, onClose, onDone }: { tab: string; t: LedgerTx; onClo
         <input value={time} onChange={(e) => setTime(e.target.value)} placeholder="HH:MM" className={`${inp} font-mono`} />
       </div>
       <div className="flex justify-end gap-2">
-        <Button onClick={onClose} className="rounded-lg border border-border px-3 py-1.5 text-xs">ยกเลิก</Button>
-        <Button onClick={save} disabled={busy || !from || toNum(amount) <= 0 || !/^\d{2}:\d{2}$/.test(time)} className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={12} className="animate-spin" />}บันทึก</Button>
+        <Button variant="outline" onClick={onClose} className="rounded-lg border border-border px-3 py-1.5 text-xs">ยกเลิก</Button>
+        <Button variant="outline" onClick={save} disabled={busy || !from || toNum(amount) <= 0 || !/^\d{2}:\d{2}$/.test(time)} className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={12} className="animate-spin" />}บันทึก</Button>
       </div>
     </div>
   );
@@ -221,10 +223,10 @@ function CarryButton({ tab, onDone }: { tab: string; onDone: () => void }) {
   };
   return (
     <>
-      <Button onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
+      <Button variant="outline" onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
         {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}ดึงยอดยก
       </Button>
-      <Button onClick={wipe} disabled={busy} className="h-9 rounded-lg bg-destructive px-3 text-sm text-destructive-foreground hover:opacity-90 disabled:opacity-50">ลบยอดยก</Button>
+      <Button variant="outline" onClick={wipe} disabled={busy} className="h-9 rounded-lg bg-destructive px-3 text-sm text-destructive-foreground hover:opacity-90 disabled:opacity-50">ลบยอดยก</Button>
     </>
   );
 }
@@ -241,7 +243,7 @@ function NextDayButton() {
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
   return (
-    <Button onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
+    <Button variant="outline" onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
       {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}เพิ่มวันถัดไป
     </Button>
   );
@@ -263,7 +265,7 @@ function ClearDepWd({ tab }: { tab: string }) {
   return (
     <div className="flex flex-wrap items-center gap-1">
       {([["deposit", "ลบฝาก"], ["withdraw", "ลบถอน"]] as const).map(([k, l]) => (
-        <Button key={k} disabled={busy} onClick={() => go(k)} className="flex h-9 items-center gap-1 rounded-lg border border-destructive/50 bg-background px-3 text-sm text-destructive hover:bg-destructive/10 disabled:opacity-50">
+        <Button variant="outline" key={k} disabled={busy} onClick={() => go(k)} className="flex h-9 items-center gap-1 rounded-lg border border-destructive/50 bg-background px-3 text-sm text-destructive hover:bg-destructive/10 disabled:opacity-50">
           {busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}{l}
         </Button>
       ))}
@@ -274,11 +276,10 @@ function ClearDepWd({ tab }: { tab: string }) {
 const dailyQuery = (tab: string) => queryOptions({ queryKey: ["daySummary", tab], queryFn: () => getDaySummary({ data: { tab } }), staleTime: 60_000, retry: false });
 function DaySummary({ tab }: { tab: string }) {
   const { data } = useSuspenseQuery(dailyQuery(tab));
-  const errors = data.rows.flatMap((r) => r.values.flatMap((v, i) => /^#(?:REF!|VALUE!|DIV\/0!|N\/A|NAME\?|ERROR!|NUM!|SPILL!)/.test(v) ? [`${data.headers[i]?.column}${r.row}: ${v}`] : []));
   return (
     <section className="mb-6">
       <h2 className="mb-3 font-display text-lg font-semibold">สรุปรายบัญชีรายวัน · {data.tab}</h2>
-      {errors.length > 0 && <div className="mb-3 border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">จุดที่ควรตรวจ — สูตร: {errors.join(" · ")}</div>}
+
       <div className="max-h-[42rem] overflow-auto border border-border">
         <table className="w-full min-w-[1650px] text-sm">
           <thead className="sticky top-0 z-20 bg-card text-left">
@@ -320,7 +321,7 @@ function MissingSlipsButton({ tab, names, onDone }: { tab: string; names: string
   };
   return (
     <>
-      <Button onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
+      <Button variant="outline" onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
         {busy ? <Loader2 size={14} className="animate-spin" /> : <AlertTriangle size={14} />}ตรวจสลิปตกหล่น
       </Button>
       {res && (
@@ -331,7 +332,7 @@ function MissingSlipsButton({ tab, names, onDone }: { tab: string; names: string
             {res.missing.length === 0 ? (
               <p className="mt-4 rounded-lg bg-primary/15 px-3 py-2 text-sm text-primary">✓ ไม่มีสลิปตกหล่น</p>
             ) : (
-              <table className="mt-4 w-full text-sm">
+              <div className="overflow-x-auto"><table className="mt-4 w-full min-w-[620px] text-sm">
                 <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">เวลารับ</th><th>ยอด</th><th>เลขอ้างอิง</th><th>สาเหตุ</th><th></th></tr></thead>
                 <tbody>
                   {res.missing.map((m, i) => (
@@ -340,13 +341,13 @@ function MissingSlipsButton({ tab, names, onDone }: { tab: string; names: string
                       <td className="font-mono">{m.amount ? fmtBaht(toNum(m.amount)) : "—"}</td>
                       <td className="font-mono text-xs">{m.ref || "—"}</td>
                       <td><span className="text-destructive">{m.reason}</span>{m.note && <div className="text-xs text-muted-foreground">{m.note}</div>}</td>
-                      <td className="py-2 pl-2"><Repost tab={res.tab} msgId={m.msgId} chatId={m.chatId} retryRead={!m.raw || m.reason === "อ่านไม่สำเร็จ" || m.reason === "รับรูป"} names={names} needPick={m.reason === "จับคู่ไม่ได้"} onDone={() => { void go(); onDone(); }} /></td>
+                      <td className="py-2 pl-2"><Repost tab={res.tab} msgId={m.msgId} chatId={m.chatId} retryRead={Boolean(m.fileId) && (!m.raw || m.reason === "อ่านไม่สำเร็จ" || m.reason === "รับรูป")} names={names} needPick={m.reason === "จับคู่ไม่ได้"} onDone={() => { void go(); onDone(); }} /></td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
-            <Button onClick={() => setRes(null)} className="mt-4 h-9 rounded-lg border border-border px-4 text-sm hover:bg-accent">ปิด</Button>
+            <Button variant="outline" onClick={() => setRes(null)} className="mt-4 h-9 rounded-lg border border-border px-4 text-sm hover:bg-accent">ปิด</Button>
           </div>
         </div>
       )}
@@ -379,7 +380,7 @@ function Repost({ tab, msgId, chatId, retryRead, names, needPick, onDone }: { ta
           </select>
         </>
       )}
-      <Button onClick={go} disabled={busy} className="h-8 rounded-lg bg-primary px-2 text-xs text-primary-foreground hover:opacity-90 disabled:opacity-50">
+      <Button variant="outline" onClick={go} disabled={busy} className="h-8 rounded-lg bg-primary px-2 text-xs text-primary-foreground hover:opacity-90 disabled:opacity-50">
         {busy ? "กำลังดำเนินการ…" : retryRead ? "อ่านใหม่" : "ลงรายการย้อนหลัง"}
       </Button>
     </div>

@@ -21,7 +21,7 @@ async function handle(msg: any) {
 
   const photoId = msg.photo?.length ? msg.photo[msg.photo.length - 1].file_id : msg.document?.mime_type?.startsWith("image/") ? msg.document.file_id : null;
   if (photoId) {
-    await tg("sendChatAction", { chat_id: chat, action: "typing" });
+    try { await tg("sendChatAction", { chat_id: chat, action: "typing" }); } catch { /* cosmetic notification must not prevent receipt */ }
     const mid = String(msg.message_id);
     const metadata = { msgId: mid, chatId: String(chat), fileId: String(photoId) };
     // Persist only text identifiers before attempting download/OCR.
@@ -48,7 +48,7 @@ async function handle(msg: any) {
       reference: s.reference?.trim() || undefined,
       slipBank: s.from_bank || undefined,
       author,
-    }, r.state); } catch (e: any) { await log("บันทึกไม่สำเร็จ", "", String(e?.message ?? e)); throw e; }
+    }, await L.loadState(undefined, true)); } catch (e: any) { await log("บันทึกไม่สำเร็จ", "", String(e?.message ?? e)); throw e; }
     await log(saved.status === "รอตรวจ" ? "รอตรวจ" : "บันทึก", String(saved.row), `${r.fromName} → ${r.toName ?? ""}`);
     return reply(chat, saved.status === "รอตรวจ" ? `⚠️ บันทึกเป็น "รอตรวจ" แท็บ ${saved.tab} แถว ${saved.row} — ไม่พบใน dropdown: ${saved.missing.join(", ")}\n\n${info}` : `✅ บันทึกแล้ว แท็บ ${saved.tab} แถว ${saved.row}\n\n${info}`, msg.message_id);
   }

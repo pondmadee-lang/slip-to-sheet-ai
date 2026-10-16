@@ -248,7 +248,7 @@ async function repostOnce(tab: string, msgId: string, pickFrom?: string, pickTo?
   if (row[3] === "ซ้ำ" || row[3] === "ไม่ใช่สลิป") throw new Error("รูปนี้ไม่ต้องลงรายการ");
   let slip: any = null;
   try { slip = row[8] ? JSON.parse(row[8]) : null; } catch { /* legacy entry */ }
-  if (!slip?.amount || row[3] === "อ่านไม่สำเร็จ" || row[3] === "รับรูป") {
+  if ((!slip?.amount && !toNum(row[5])) || (row[10] && (row[3] === "อ่านไม่สำเร็จ" || row[3] === "รับรูป"))) {
     if (!row[10]) throw new Error("ไม่มีรหัสรูปเดิม — กรุณาส่งรูปเข้าบอทใหม่");
     try {
       const { downloadAsDataUrl } = await import("./telegram.server");
@@ -274,10 +274,18 @@ async function repostOnce(tab: string, msgId: string, pickFrom?: string, pickTo?
   }
   const ref = (slip?.reference ?? row[4] ?? "").trim() || undefined;
   if (!ref && st.transactions.some((t) => t.from === from && t.to === to && t.time === slip?.time && Math.abs(toNum(t.out)) === amount)) throw new Error("พบรายการเวลา บัญชี และยอดเดียวกันแล้ว — ไม่ลงซ้ำ");
-  const saved = await save({ kind: "transfer", from, to, amount, fee: slip?.fee || undefined,
+  if (ref && st.refs.has(`REF:${ref}`)) {
+    await logSlip({ tab, time: row[1], msgId, chatId: row[9], fileId: row[10], result: "ซ้ำ", ref, amount: String(amount), row: "", note: "เลขอ้างอิงนี้ลงชีตแล้ว", raw: JSON.stringify(slip) });
+    throw new Error("สลิปนี้ลงชีตแล้ว — ไม่ลงซ้ำ");
+  }
+  let saved: Awaited<ReturnType<typeof save>>;
+  try { saved = await save({ kind: "transfer", from, to, amount, fee: slip?.fee || undefined,
     time: slip?.time && /^\d{2}:\d{2}$/.test(slip.time) ? slip.time : undefined,
     reference: ref, slipBank: slip?.from_bank || undefined, author: "บอท",
-  }, st, tab);
+  }, st, tab); } catch (error) {
+    await logSlip({ tab, time: row[1], msgId, chatId: row[9], fileId: row[10], result: "บันทึกไม่สำเร็จ", ref: ref ?? "", amount: String(amount), row: "", note: String(error), raw: JSON.stringify(slip) });
+    throw error;
+  }
   await logSlip({ tab, time: row[1], msgId, chatId: row[9], fileId: row[10], result: saved.status === "รอตรวจ" ? "รอตรวจ" : "บันทึก", ref: ref ?? "", amount: String(amount), row: String(saved.row), note: `ลงย้อนหลัง ${from} → ${to}`, raw: JSON.stringify(slip) });
   return saved;
 }

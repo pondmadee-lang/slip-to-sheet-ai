@@ -1,4 +1,5 @@
 import { Suspense, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { bankClass } from "@/lib/bankStyle";
 import { fmtBaht, type MasterAccount } from "@/lib/ledger";
 
@@ -12,7 +13,7 @@ export function MasterAccounts({ accounts }: { accounts: MasterAccount[] }) {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <h2 className="mr-2 font-display text-lg font-semibold">บัญชี Master</h2>
         {["ทั้งหมด", ...banks].map((b) => (
-          <button key={b} onClick={() => setBank(b)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${b === "ทั้งหมด" ? (bank === b ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card") : `${bankClass(b)} ${bank === b ? "bank-chip-on" : "bank-chip"}`}`}>{b}</button>
+          <Button variant="ghost" key={b} onClick={() => setBank(b)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${b === "ทั้งหมด" ? (bank === b ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card") : `${bankClass(b)} ${bank === b ? "bank-chip-on" : "bank-chip"}`}`}>{b}</Button>
         ))}
         <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />เฉพาะที่มีความเคลื่อนไหว</label>
       </div>
