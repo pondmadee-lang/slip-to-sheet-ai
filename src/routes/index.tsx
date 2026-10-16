@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Check, ChevronLeft, ChevronRight, Loader2, Pencil, RefreshCw, Trash2, AlertTriangle, Download } from "lucide-react";
-import { addNextDay, clearCarry, clearDepWd, findMissingSlips, repostSlip, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
+import { addNextDay, clearCarry, clearDepWd, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
 import { checkToday } from "@/lib/checks";
 import { Nav } from "@/components/Nav";
 import { DepWdImport } from "@/components/DepWdImport";
@@ -78,8 +78,6 @@ function Page() {
           <label className="text-xs text-muted-foreground">ผู้ทำรายการ</label>
           <input value={operator} onChange={(e) => setOperator(e.target.value)} className="h-9 w-28 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
           <CarryButton tab={data.today} onDone={refresh} />
-          <MissingSlipsButton tab={data.today} names={data.accounts.map((a) => a.name)} onDone={refresh} />
-          <DupCheckButton tab={data.today} items={data.transactions} onDone={refresh} />
           <DepWdImport accounts={data.accounts} tabs={data.tabs} today={data.today} onDone={refresh} />
           <ClearDepWd tab={data.today} />
           <Suspense fallback={null}><DailyExport tab={data.today} /></Suspense>
@@ -328,146 +326,5 @@ function SlipFailures({ tab }: { tab: string }) {
         : entries.length === 0 ? <p className="flex items-center gap-2 rounded-2xl border border-success/40 bg-success/10 p-3 text-sm text-success"><Check size={16} />ไม่มีสลิปค้างลงชีต</p>
         : <div className="overflow-auto border border-border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-card text-left text-muted-foreground"><tr><th className="p-3">เวลารับ</th><th>ยอด</th><th>เลขอ้างอิง</th><th>สถานะ / เหตุผล</th></tr></thead><tbody>{entries.map((e) => <tr key={`${e.chatId}|${e.msgId}`} className="border-t border-border"><td className="p-3 font-mono">{e.time}</td><td>{e.amount || "—"}</td><td>{e.ref || "—"}</td><td className="py-3"><span className="text-destructive">{e.reason}</span><p className="break-words text-xs text-muted-foreground">{e.note}</p></td></tr>)}</tbody></table></div>}
     </section>
-  );
-}
-
-type DupGroup = { key: string; kind: string; rows: LedgerTx[] };
-function findDuplicates(items: LedgerTx[]): DupGroup[] {
-  const byRef = new Map<string, LedgerTx[]>();
-  const bySig = new Map<string, LedgerTx[]>();
-  for (const t of items) {
-    const ref = t.note.match(/REF:(\S+)/)?.[1];
-    if (ref) byRef.set(ref, [...(byRef.get(ref) ?? []), t]);
-    const amt = Math.abs(toNum(t.out) || toNum(t.in));
-    if (t.time && amt) {
-      const sig = `${t.time}|${amt}|${t.from}|${t.to}`;
-      bySig.set(sig, [...(bySig.get(sig) ?? []), t]);
-    }
-  }
-  const groups: DupGroup[] = [];
-  const seen = new Set<number>();
-  for (const [ref, rows] of byRef) if (rows.length > 1) { groups.push({ key: `ref:${ref}`, kind: `เลขอ้างอิงซ้ำ ${ref}`, rows }); rows.forEach((r) => seen.add(r.row)); }
-  for (const [sig, rows] of bySig) if (rows.length > 1 && rows.some((r) => !seen.has(r.row))) groups.push({ key: `sig:${sig}`, kind: "เวลา บัญชี และยอดเดียวกัน", rows });
-  return groups;
-}
-
-function DupCheckButton({ tab, items, onDone }: { tab: string; items: LedgerTx[]; onDone: () => void }) {
-  const [open, setOpen] = useState(false);
-  const del = useServerFn(deleteTx);
-  const groups = useMemo(() => findDuplicates(items), [items]);
-  const remove = async (t: LedgerTx) => {
-    if (!window.confirm(`ลบรายการแถว ${t.row} (${t.time} ${t.from}${t.to ? " → " + t.to : ""} ${t.out})?`)) return;
-    try { await del({ data: { row: t.row, tab } }); toast.success(`ลบรายการแถว ${t.row} แล้ว`); onDone(); } catch (e: any) { toast.error(e.message); }
-  };
-  return (
-    <>
-      <Button variant="outline" onClick={() => setOpen(true)} className={`flex h-9 items-center gap-1 rounded-lg border px-3 text-sm hover:bg-accent ${groups.length ? "border-destructive/50 bg-destructive/10 text-destructive" : "border-border bg-card"}`}>
-        <AlertTriangle size={14} />ตรวจรายการซ้ำ{groups.length ? ` (${groups.length})` : ""}
-      </Button>
-      {open && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4" onClick={() => setOpen(false)}>
-          <div className="max-h-[80vh] w-full max-w-3xl overflow-auto rounded-2xl border border-border bg-card p-5" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-display text-lg font-semibold">ตรวจรายการซ้ำ — แท็บ {tab}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">ตรวจจากรายการ {items.length} แถวที่โหลดไว้ · พบ {groups.length} กลุ่มที่น่าสงสัย</p>
-            {groups.length === 0 ? (
-              <p className="mt-4 rounded-lg bg-primary/15 px-3 py-2 text-sm text-primary">✓ ไม่พบรายการซ้ำ</p>
-            ) : (
-              <div className="mt-4 space-y-4">
-                {groups.map((g) => (
-                  <div key={g.key} className="rounded-xl border border-destructive/40 p-3">
-                    <p className="mb-2 text-sm font-medium text-destructive">{g.kind}</p>
-                    <ul className="space-y-1 text-sm">
-                      {g.rows.map((t) => (
-                        <li key={t.row} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background/50 px-3 py-2">
-                          <span><span className="font-mono text-xs text-muted-foreground">{t.time} · แถว {t.row}</span> {t.from}{t.to && <> → {t.to}</>} <span className="font-mono">{t.out || t.in}</span>{t.note && <span className="ml-1 break-all font-mono text-xs text-muted-foreground">{t.note}</span>}</span>
-                          <Button variant="outline" onClick={() => remove(t)} className="flex items-center gap-1 rounded-lg border border-destructive/40 px-2 py-1 text-xs text-destructive hover:bg-destructive/15"><Trash2 size={12} />ลบ</Button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            )}
-            <Button variant="outline" onClick={() => setOpen(false)} className="mt-4 h-9 rounded-lg border border-border px-4 text-sm hover:bg-accent">ปิด</Button>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-function MissingSlipsButton({ tab, names, onDone }: { tab: string; names: string[]; onDone: () => void }) {
-  const run = useServerFn(findMissingSlips);
-  const [busy, setBusy] = useState(false);
-  const [res, setRes] = useState<Awaited<ReturnType<typeof run>> | null>(null);
-  const go = async () => {
-    setBusy(true);
-    try { setRes(await run({ data: { tab } })); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
-  };
-  return (
-    <>
-      <Button variant="outline" onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
-        {busy ? <Loader2 size={14} className="animate-spin" /> : <AlertTriangle size={14} />}ตรวจสลิปตกหล่น
-      </Button>
-      {res && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-background/80 p-4" onClick={() => setRes(null)}>
-          <div className="max-h-[80vh] w-full max-w-4xl overflow-auto rounded-2xl border border-border bg-card p-5" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-display text-lg font-semibold">สลิปตกหล่น — แท็บ {res.tab}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">บอทได้รับ {res.received} รูป · ลงชีตครบ {res.ok} · ตกหล่น {res.missing.length}</p>
-            {res.missing.length === 0 ? (
-              <p className="mt-4 rounded-lg bg-primary/15 px-3 py-2 text-sm text-primary">✓ ไม่มีสลิปตกหล่น</p>
-            ) : (
-              <div className="overflow-x-auto"><table className="mt-4 w-full min-w-[620px] text-sm">
-                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">เวลารับ</th><th>ยอด</th><th>เลขอ้างอิง</th><th>สาเหตุ</th><th></th></tr></thead>
-                <tbody>
-                  {res.missing.map((m, i) => (
-                    <tr key={i} className="border-t border-border align-top">
-                      <td className="py-2 font-mono">{m.time}</td>
-                      <td className="font-mono">{m.amount ? fmtBaht(toNum(m.amount)) : "—"}</td>
-                      <td className="font-mono text-xs">{m.ref || "—"}</td>
-                      <td><span className="text-destructive">{m.reason}</span>{m.note && <div className="text-xs text-muted-foreground">{m.note}</div>}</td>
-                      <td className="py-2 pl-2">{!m.fileId && !m.raw && !toNum(m.amount) ? <span className="text-xs text-muted-foreground">ไม่มีข้อมูลรูปเดิม — ส่งรูปเข้าบอทใหม่</span> : <Repost tab={res.tab} msgId={m.msgId} chatId={m.chatId} retryRead={Boolean(m.fileId) && (!m.raw || m.reason === "อ่านไม่สำเร็จ" || m.reason === "รับรูป")} names={names} needPick={m.reason === "จับคู่ไม่ได้" || (!m.raw && !m.fileId)} onDone={() => { void go(); onDone(); }} />}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table></div>
-            )}
-            <Button variant="outline" onClick={() => setRes(null)} className="mt-4 h-9 rounded-lg border border-border px-4 text-sm hover:bg-accent">ปิด</Button>
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-function Repost({ tab, msgId, chatId, retryRead, names, needPick, onDone }: { tab: string; msgId: string; chatId?: string | undefined; retryRead: boolean; names: string[]; needPick: boolean; onDone: () => void }) {
-  const run = useServerFn(repostSlip);
-  const [busy, setBusy] = useState(false);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const go = async () => {
-    setBusy(true);
-    try {
-      const r = await run({ data: { tab, msgId, chatId, from: from || undefined, to: to || undefined } });
-      toast.success(`ลงรายการแล้ว แถว ${r.row}${r.status === "รอตรวจ" ? " (รอตรวจ)" : ""}`);
-      onDone();
-    } catch (e) { toast.error((e as Error).message); onDone(); } finally { setBusy(false); }
-  };
-  return (
-    <div className="flex min-w-36 flex-col gap-1">
-      {needPick && (
-        <>
-          <select value={from} onChange={(e) => setFrom(e.target.value)} className="h-8 rounded border border-border bg-background px-1 text-xs">
-            <option value="">ต้นทาง…</option>{names.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-          <select value={to} onChange={(e) => setTo(e.target.value)} className="h-8 rounded border border-border bg-background px-1 text-xs">
-            <option value="">ปลายทาง (อัตโนมัติ)</option>{names.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </>
-      )}
-      <Button variant="outline" onClick={go} disabled={busy} className="h-8 rounded-lg bg-primary px-2 text-xs text-primary-foreground hover:opacity-90 disabled:opacity-50">
-        {busy ? "กำลังดำเนินการ…" : retryRead ? "อ่านใหม่" : "ลงรายการย้อนหลัง"}
-      </Button>
-    </div>
   );
 }
