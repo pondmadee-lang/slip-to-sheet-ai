@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Check, ChevronLeft, ChevronRight, Loader2, Pencil, RefreshCw, Terminal, Trash2, AlertTriangle, Download } from "lucide-react";
-import { addNextDay, clearCarry, clearDepWd, findMissingSlips, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
+import { addNextDay, clearCarry, clearDepWd, findMissingSlips, repostSlip, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
 import { checkToday } from "@/lib/checks";
 import { Nav } from "@/components/Nav";
 import { bankClass } from "@/lib/bankStyle";
@@ -81,7 +81,7 @@ function Page() {
           <label className="text-xs text-muted-foreground">ผู้ทำรายการ</label>
           <input value={operator} onChange={(e) => setOperator(e.target.value)} className="h-9 w-28 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
           <CarryButton tab={data.today} onDone={refresh} />
-          <MissingSlipsButton tab={data.today} />
+          <MissingSlipsButton tab={data.today} names={data.accounts.map((a) => a.name)} onDone={refresh} />
           <NextDayButton />
           <button onClick={refresh} className="grid h-9 w-9 place-items-center rounded-lg border border-border bg-card hover:bg-accent" aria-label="รีเฟรช"><RefreshCw size={16} /></button>
         </div>
@@ -420,7 +420,7 @@ async function exportDay(d: Awaited<ReturnType<typeof getDaySummary>>) {
   X.writeFile(wb, `สรุป-${d.tab.replace(/\//g, "-")}.xlsx`);
 }
 
-function MissingSlipsButton({ tab }: { tab: string }) {
+function MissingSlipsButton({ tab, names, onDone }: { tab: string; names: string[]; onDone: () => void }) {
   const run = useServerFn(findMissingSlips);
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState<Awaited<ReturnType<typeof run>> | null>(null);
@@ -442,7 +442,7 @@ function MissingSlipsButton({ tab }: { tab: string }) {
               <p className="mt-4 rounded-lg bg-primary/15 px-3 py-2 text-sm text-primary">✓ ไม่มีสลิปตกหล่น</p>
             ) : (
               <table className="mt-4 w-full text-sm">
-                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">เวลารับ</th><th>ยอด</th><th>เลขอ้างอิง</th><th>สาเหตุ</th></tr></thead>
+                <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">เวลารับ</th><th>ยอด</th><th>เลขอ้างอิง</th><th>สาเหตุ</th><th></th></tr></thead>
                 <tbody>
                   {res.missing.map((m, i) => (
                     <tr key={i} className="border-t border-border align-top">
@@ -450,6 +450,7 @@ function MissingSlipsButton({ tab }: { tab: string }) {
                       <td className="font-mono">{m.amount ? fmtBaht(toNum(m.amount)) : "—"}</td>
                       <td className="font-mono text-xs">{m.ref || "—"}</td>
                       <td><span className="text-destructive">{m.reason}</span>{m.note && <div className="text-xs text-muted-foreground">{m.note}</div>}</td>
+                      <td className="py-2 pl-2"><Repost tab={res.tab} msgId={m.msgId} names={names} needPick={m.reason === "จับคู่ไม่ได้"} onDone={() => { setRes({ ...res, ok: res.ok + 1, missing: res.missing.filter((x) => x !== m) }); onDone(); }} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -460,5 +461,37 @@ function MissingSlipsButton({ tab }: { tab: string }) {
         </div>
       )}
     </>
+  );
+}
+
+function Repost({ tab, msgId, names, needPick, onDone }: { tab: string; msgId: string; names: string[]; needPick: boolean; onDone: () => void }) {
+  const run = useServerFn(repostSlip);
+  const [busy, setBusy] = useState(false);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const go = async () => {
+    setBusy(true);
+    try {
+      const r = await run({ data: { tab, msgId, from: from || undefined, to: to || undefined } });
+      toast.success(`ลงรายการแล้ว แถว ${r.row}${r.status === "รอตรวจ" ? " (รอตรวจ)" : ""}`);
+      onDone();
+    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="flex min-w-36 flex-col gap-1">
+      {needPick && (
+        <>
+          <select value={from} onChange={(e) => setFrom(e.target.value)} className="h-8 rounded border border-border bg-background px-1 text-xs">
+            <option value="">ต้นทาง…</option>{names.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+          <select value={to} onChange={(e) => setTo(e.target.value)} className="h-8 rounded border border-border bg-background px-1 text-xs">
+            <option value="">ปลายทาง (อัตโนมัติ)</option>{names.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </>
+      )}
+      <button onClick={go} disabled={busy} className="h-8 rounded-lg bg-primary px-2 text-xs text-primary-foreground hover:opacity-90 disabled:opacity-50">
+        {busy ? "กำลังลง…" : "ลงรายการย้อนหลัง"}
+      </button>
+    </div>
   );
 }
