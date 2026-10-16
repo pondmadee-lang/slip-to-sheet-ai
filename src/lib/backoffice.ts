@@ -52,15 +52,25 @@ function findAccount(accounts: MasterAccount[], cell: string) {
   return tail.length === 1 ? tail[0] ?? null : null;
 }
 
-/** Sum amounts per master account; unmatched cells are reported. */
+export const CREDIT_CUT_CELL = "ตัดเครดิต";
+
+/** Sum amounts per master account; unmatched cells are reported.
+ * Withdraw rows without a bank account are credit cuts: summed separately from their ยอดถอน amount, never assigned to an account. */
 export function aggregate(p: BoPayload, accounts: MasterAccount[], cols = detectColumns(p), kind: BoKind = guessKind(p.title)) {
   validateDepositSummary(p, kind);
   const totals = new Map<string, { name: string; amount: number; count: number }>();
   const unmatched = new Map<string, number>();
-  if (cols.accCol < 0 || cols.amtCol < 0) return { totals: [], unmatched: [], cols };
+  const creditCut = { amount: 0, count: 0 };
+  if (cols.accCol < 0 || cols.amtCol < 0) return { totals: [], unmatched: [], cols, creditCut };
+  const wdCol = p.headers.findIndex((x) => x.includes("ยอดถอน"));
   for (const r of p.rows) {
     if (!includeRow(p, r, kind)) continue;
     const cell = (r[cols.accCol] ?? "").trim();
+    if (kind === "withdraw" && (p.summed ? cell === CREDIT_CUT_CELL : !ACC_RE.test(cell))) {
+      const v = Math.abs(toNum(p.summed ? r[cols.amtCol] : r[wdCol >= 0 ? wdCol : cols.amtCol]));
+      if (v) { creditCut.amount = Math.round((creditCut.amount + v) * 100) / 100; creditCut.count += p.summed ? Number(r[2]) || 1 : 1; }
+      continue;
+    }
     const amt = Math.abs(toNum(r[cols.amtCol]));
     if (!cell || !amt) continue;
     const a = findAccount(accounts, cell);
@@ -69,7 +79,7 @@ export function aggregate(p: BoPayload, accounts: MasterAccount[], cols = detect
     t.amount = Math.round((t.amount + amt) * 100) / 100; t.count += p.summed ? Number(r[2]) || 1 : 1;
     totals.set(a.name, t);
   }
-  return { totals: [...totals.values()], unmatched: [...unmatched].map(([cell, amount]) => ({ cell, amount })), cols };
+  return { totals: [...totals.values()], unmatched: [...unmatched].map(([cell, amount]) => ({ cell, amount })), cols, creditCut };
 }
 
 /** Bookmarklet: reads every row (all DataTables pages when available) and copies JSON to the clipboard.
