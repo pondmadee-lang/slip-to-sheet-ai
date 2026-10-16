@@ -81,7 +81,7 @@ function ManualPage() {
         ))}
       </div>
       <div className="mt-4">
-        <Suspense fallback={<Loader2 className="mx-auto animate-spin" />}>{tab === "pending" ? <PendingForm key={day} day={day} accounts={data.accounts} /> : <MoveForm key={tab + day} day={day} kind={tab} accounts={data.accounts} />}</Suspense>}
+        <Suspense fallback={<Loader2 className="mx-auto animate-spin" />}>{tab === "pending" ? <PendingForm key={day} day={day} accounts={data.accounts} /> : <MoveForm key={tab + day} day={day} kind={tab} accounts={data.accounts} />}</Suspense>
       </div>
     </div>
   );
