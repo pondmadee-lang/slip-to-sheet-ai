@@ -70,3 +70,7 @@ export const clearDepWd = createServerFn({ method: "POST" }).middleware([require
 export const findMissingSlips = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ tab: z.string().max(20).optional() }).parse(d ?? {}))
   .handler(async ({ data }) => (await import("./ledger.server")).findMissing(data.tab));
+
+export const repostSlip = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => z.object({ tab: z.string().min(1).max(20), msgId: z.string().min(1).max(40), from: z.string().max(200).optional(), to: z.string().max(200).optional() }).parse(d))
+  .handler(async ({ data }) => (await import("./ledger.server")).repostSlip(data.tab, data.msgId, data.from, data.to));
