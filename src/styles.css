@@ -66,41 +66,41 @@
 }
 
 :root {
-  --radius: 0.875rem;
-  --background: oklch(0.17 0.02 170);
-  --foreground: oklch(0.95 0.015 90);
-  --card: oklch(0.21 0.022 170);
-  --card-foreground: oklch(0.95 0.015 90);
-  --popover: oklch(0.22 0.022 170);
-  --popover-foreground: oklch(0.95 0.015 90);
-  --primary: oklch(0.8 0.12 82);
-  --primary-foreground: oklch(0.18 0.02 170);
-  --secondary: oklch(0.26 0.025 170);
-  --secondary-foreground: oklch(0.93 0.015 90);
-  --muted: oklch(0.25 0.02 170);
-  --muted-foreground: oklch(0.7 0.02 120);
-  --accent: oklch(0.3 0.04 165);
-  --accent-foreground: oklch(0.95 0.015 90);
-  --destructive: oklch(0.65 0.2 25);
+  --radius: 0.9rem;
+  --background: oklch(0.16 0.03 255);
+  --foreground: oklch(0.96 0.01 240);
+  --card: oklch(0.205 0.035 255);
+  --card-foreground: oklch(0.96 0.01 240);
+  --popover: oklch(0.22 0.035 255);
+  --popover-foreground: oklch(0.96 0.01 240);
+  --primary: oklch(0.82 0.14 170);
+  --primary-foreground: oklch(0.18 0.04 255);
+  --secondary: oklch(0.26 0.035 255);
+  --secondary-foreground: oklch(0.94 0.01 240);
+  --muted: oklch(0.24 0.03 255);
+  --muted-foreground: oklch(0.7 0.03 250);
+  --accent: oklch(0.29 0.05 230);
+  --accent-foreground: oklch(0.96 0.01 240);
+  --destructive: oklch(0.66 0.2 22);
   --destructive-foreground: oklch(0.98 0 0);
-  --success: oklch(0.75 0.14 155);
-  --border: oklch(0.32 0.02 170);
-  --input: oklch(0.3 0.02 170);
-  --ring: oklch(0.8 0.12 82);
-  --chart-1: oklch(0.8 0.12 82);
-  --chart-2: oklch(0.75 0.14 155);
-  --chart-3: oklch(0.65 0.2 25);
-  --chart-4: oklch(0.7 0.1 230);
-  --chart-5: oklch(0.7 0.12 300);
-  --sidebar: oklch(0.2 0.02 170);
-  --sidebar-foreground: oklch(0.95 0.015 90);
-  --sidebar-primary: oklch(0.8 0.12 82);
-  --sidebar-primary-foreground: oklch(0.18 0.02 170);
-  --sidebar-accent: oklch(0.26 0.025 170);
-  --sidebar-accent-foreground: oklch(0.95 0.015 90);
-  --sidebar-border: oklch(0.32 0.02 170);
-  --sidebar-ring: oklch(0.8 0.12 82);
-  --gradient-gold: linear-gradient(135deg, oklch(0.86 0.11 88), oklch(0.72 0.13 70));
+  --success: oklch(0.78 0.15 160);
+  --border: oklch(0.31 0.035 255);
+  --input: oklch(0.3 0.035 255);
+  --ring: oklch(0.82 0.14 170);
+  --chart-1: oklch(0.82 0.14 170);
+  --chart-2: oklch(0.72 0.14 230);
+  --chart-3: oklch(0.66 0.2 22);
+  --chart-4: oklch(0.82 0.13 85);
+  --chart-5: oklch(0.7 0.14 300);
+  --sidebar: oklch(0.19 0.035 255);
+  --sidebar-foreground: oklch(0.96 0.01 240);
+  --sidebar-primary: oklch(0.82 0.14 170);
+  --sidebar-primary-foreground: oklch(0.18 0.04 255);
+  --sidebar-accent: oklch(0.26 0.035 255);
+  --sidebar-accent-foreground: oklch(0.96 0.01 240);
+  --sidebar-border: oklch(0.31 0.035 255);
+  --sidebar-ring: oklch(0.82 0.14 170);
+  --gradient-gold: linear-gradient(135deg, oklch(0.86 0.13 175), oklch(0.72 0.14 220));
   --glow: 0 20px 60px -25px color-mix(in oklab, var(--primary) 45%, transparent);
 }
 
@@ -113,7 +113,8 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
-    background-image: radial-gradient(ellipse at top, color-mix(in oklab, var(--primary) 10%, transparent), transparent 60%);
+    background-image: radial-gradient(60rem 30rem at 10% -10%, color-mix(in oklab, var(--primary) 12%, transparent), transparent 70%), radial-gradient(50rem 30rem at 100% 0%, color-mix(in oklab, var(--chart-2) 12%, transparent), transparent 70%);
+    background-attachment: fixed;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -145,3 +146,12 @@
 .bank-chip { background: color-mix(in oklab, var(--bank) 22%, transparent); color: color-mix(in oklab, var(--bank) 55%, var(--foreground)); border: 1px solid color-mix(in oklab, var(--bank) 55%, transparent); }
 .bank-chip-on { background: var(--bank); color: var(--foreground); border-color: var(--bank); }
 .bank-card { border-left: 4px solid var(--bank); background-image: linear-gradient(135deg, color-mix(in oklab, var(--bank) 14%, transparent), transparent 55%); }
+
+@layer base {
+  h1, h2, h3 { font-family: var(--font-display); }
+  table th { font-weight: 500; color: var(--color-muted-foreground); }
+  table tbody tr { transition: background-color .15s; }
+  table tbody tr:hover { background: color-mix(in oklab, var(--primary) 6%, transparent); }
+  ::selection { background: color-mix(in oklab, var(--primary) 35%, transparent); }
+}
+.glass { background: color-mix(in oklab, var(--card) 75%, transparent); backdrop-filter: blur(14px); }
