@@ -232,9 +232,10 @@ export async function daySummary(tab: string) {
   const { sheetDaily } = await import("./daily-review");
   const tabs = (await s.listTabs()).map((t) => t.title).filter(isDateTab).sort((a, b) => { const k = (x: string) => dg(x).slice(4) + dg(x).slice(2, 4) + dg(x).slice(0, 2); return k(b).localeCompare(k(a)); });
   const pick = tab || tabs[0] || "";
-  if (!tabs.includes(pick)) return { tab: pick, tabs, ...sheetDaily([]) };
-  const [grid = []] = await s.batchGet([s.rng(pick, `U1:AF${LAST}`)]);
-  return { tab: pick, tabs, ...sheetDaily(grid) };
+  if (!tabs.includes(pick)) return { tab: pick, tabs, floating: { total: 0, count: 0 }, ...sheetDaily([]) };
+  const [grid = [], ns = []] = await s.batchGet([s.rng(pick, `U1:AF${LAST}`), s.rng(pick, `Q2:S${LAST}`)]);
+  const { floatingTotal } = await import("./pending");
+  return { tab: pick, tabs, floating: floatingTotal(ns.map((r) => ({ type: String(r?.[0] ?? ""), amount: r?.[2] }))), ...sheetDaily(grid) };
 }
 
 /** Clear a daily tab's hand-typed deposit (AD) and/or withdrawal (AE) column. */

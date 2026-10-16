@@ -113,9 +113,11 @@ function PendingForm({ accounts, day, floating = false }: { accounts: MasterAcco
   const positiveOnly = floating || type.trim() === FLOATING_DEPOSIT;
   const label = floating ? FLOATING_DEPOSIT : "ค่าคงค้าง";
   const rows = data.items.filter((r) => floating ? r.type.trim() === FLOATING_DEPOSIT : r.type.trim() !== FLOATING_DEPOSIT);
+  const floatSum = floatingTotal(rows.map((r) => ({ type: r.type, amount: r.amount })));
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!accounts.some((a) => a.name === account)) { toast.error("เลือกบัญชีจากรายการ"); return; }
+    if (floating) account = FLOATING_ACCOUNT;
+    else if (!accounts.some((a) => a.name === account)) { toast.error("เลือกบัญชีจากรายการ"); return; }
     if (positiveOnly && Number(amount) <= 0) { toast.error("ยอดฝากลอยต้องเป็นบวก"); return; }
     setBusy(true);
     try {
