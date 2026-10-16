@@ -61,9 +61,11 @@ export async function listTabs(): Promise<{ title: string; sheetId: number }[]> 
   return d.sheets.map((s: any) => s.properties);
 }
 
-export async function batchGet(ranges: string[]): Promise<string[][][]> {
+/** `fresh` skips the read cache (needed for duplicate checks right before a write). */
+export async function batchGet(ranges: string[], fresh = false): Promise<string[][][]> {
   const qs = ranges.map((r) => `ranges=${r}`).join("&");
-  const d = await sheetsFetch<any>(`/values:batchGet?${qs}`);
+  const path = `/values:batchGet?${qs}`;
+  const d = fresh ? await rawFetch<any>(path) : await sheetsFetch<any>(path);
   return (d.valueRanges ?? []).map((v: any) => v.values ?? []);
 }
 

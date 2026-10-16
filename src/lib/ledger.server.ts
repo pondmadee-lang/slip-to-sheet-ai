@@ -236,11 +236,24 @@ export async function findMissing(tab?: string) {
 }
 
 /** Post a missed slip from its Slip Log entry into its daily tab (no need to resend the photo). */
+const reposting = new Set<string>();
 export async function repostSlip(tab: string, msgId: string, pickFrom?: string, pickTo?: string) {
+  // Lock per slip: a second click/tab while the first is still writing is rejected instead of writing twice.
+  const key = `${tab}|${msgId}`;
+  if (reposting.has(key)) throw new Error("สลิปนี้กำลังลงรายการอยู่ กรุณารอสักครู่");
+  reposting.add(key);
+  try { return await repostOnce(tab, msgId, pickFrom, pickTo); } finally { reposting.delete(key); }
+}
+
+async function repostOnce(tab: string, msgId: string, pickFrom?: string, pickTo?: string) {
   const s = sheets;
-  const [log = []] = await s.batchGet([s.rng(LOG, "A2:I5000")]);
+  const [log = [], notes = [], times = []] = await s.batchGet([s.rng(LOG, "A2:I5000"), s.rng(tab, "C2:C800"), s.rng(tab, "A2:L800")], true);
   const row = [...log].reverse().find((r) => r[0] === tab && r[2] === msgId);
   if (!row) throw new Error("ไม่พบรายการใน Slip Log");
+  const sheetRefs = new Set(notes.map((r) => String(r[0] ?? "").match(/REF:(\S+)/)?.[1]).filter(Boolean));
+  const logRef = (row[4] ?? "").trim();
+  if (logRef && sheetRefs.has(logRef)) throw new Error("สลิปนี้ลงชีตแล้ว (เลขอ้างอิงซ้ำ)");
+  if (!logRef && String(row[7] ?? "").startsWith("ลงย้อนหลัง") && times.some((r, i) => String(i + 2) === row[6] && r[3])) throw new Error("สลิปนี้ลงรายการย้อนหลังไปแล้ว");
   let slip: any = null;
   try { slip = row[8] ? JSON.parse(row[8]) : null; } catch { /* old entry */ }
   const amount = Number(slip?.amount ?? toNum(row[5]));
