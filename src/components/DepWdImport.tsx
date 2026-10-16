@@ -13,14 +13,14 @@ import { Button } from "@/components/ui/button";
 type Status = "idle" | "saving" | "done" | "error" | "skip";
 type Parsed = ReturnType<typeof parseBox>;
 
-function parseBox(text: string, accounts: MasterAccount[], kind: BoKind) {
+function parseBox(text: string, accounts: MasterAccount[], kind: BoKind, tab: string) {
   if (!text.trim()) return null;
   try {
     const p = JSON.parse(text) as BoPayload;
     if (!Array.isArray(p.rows) || !Array.isArray(p.headers)) throw new Error();
-    return { p, ...aggregate(p, accounts, undefined, kind) };
+    return { p, ...aggregate(p, accounts, undefined, kind, tab) };
   } catch (e) {
-    if (e instanceof Error && e.message.includes("บุ๊กมาร์กเก่า")) return { error: e.message } as const;
+    if (e instanceof Error && /บุ๊กมาร์กเก่า|เวลาเติม/.test(e.message)) return { error: e.message } as const;
     return { error: "ข้อความไม่ถูกต้อง — กดบุ๊กมาร์กบนเว็บหลังบ้านใหม่แล้ววางอีกครั้ง" } as const;
   }
 }
@@ -33,11 +33,11 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
   const save = useServerFn(writeDepWd);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState<Record<BoKind, string>>({ deposit: "", withdraw: "" });
-  const parsed = {
-    deposit: useMemo(() => parseBox(text.deposit, accounts, "deposit"), [text.deposit, accounts]),
-    withdraw: useMemo(() => parseBox(text.withdraw, accounts, "withdraw"), [text.withdraw, accounts]),
-  };
   const [tab, setTab] = useState(today);
+  const parsed = {
+    deposit: useMemo(() => parseBox(text.deposit, accounts, "deposit", tab), [text.deposit, accounts, tab]),
+    withdraw: useMemo(() => parseBox(text.withdraw, accounts, "withdraw", tab), [text.withdraw, accounts, tab]),
+  };
   const [status, setStatus] = useState<Record<BoKind, { s: Status; msg?: string }>>({ deposit: { s: "idle" }, withdraw: { s: "idle" } });
   const running = status.deposit.s === "saving" || status.withdraw.s === "saving";
   const anyData = ok(parsed.deposit) || ok(parsed.withdraw);
@@ -159,6 +159,7 @@ function Box({ kind, text, parsed, onChange, onClear }: { kind: BoKind; text: st
         <p className="mt-2 text-sm text-destructive">หาคอลัมน์บัญชีหรือยอดเงินไม่เจอ (หัวตาราง: {parsed.p.headers.join(", ")})</p>
       ) : (<>
         <p className="my-2 text-sm text-muted-foreground">{parsed.p.summed ? `${parsed.totals.reduce((s, t) => s + t.count, 0)} รายการ` : `${parsed.p.rows.length} แถว`} · รวม <span className="font-mono text-foreground">{fmtBaht(total)}</span> ฿</p>
+        {kind === "deposit" && parsed.otherDates.count > 0 && <p className="mb-2 text-sm text-muted-foreground">เวลาเติมคนละวัน · ไม่รวม {parsed.otherDates.count} รายการ · {fmtBaht(parsed.otherDates.amount)} ฿</p>}
         <div className="max-h-40 overflow-auto">
           <table className="w-full text-sm">
             <tbody>{parsed.totals.map((t) => <tr key={t.name} className="border-t border-border"><td className="py-1">{t.name}</td><td className="text-right font-mono">{t.count}</td><td className="text-right font-mono">{fmtBaht(t.amount)}</td></tr>)}</tbody>
