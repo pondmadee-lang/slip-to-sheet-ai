@@ -13,7 +13,7 @@ import { bankClass } from "@/lib/bankStyle";
 import { Button } from "@/components/ui/button";
 import type { SlipHistory } from "@/lib/daily-review";
 import { getDashboard, getSlipReview } from "@/lib/slip.functions";
-import { amtOf, amtTone, fmtBaht, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
+import { amtOf, amtTone, fmtBaht, isDailyTab, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
 
 const dashQuery = (tab = "") => queryOptions({ queryKey: ["dashboard", tab], queryFn: () => getDashboard({ data: { tab } }), staleTime: Infinity, retry: false });
 
@@ -87,7 +87,7 @@ function Page() {
         </div>
       </header>
 
-      <Suspense fallback={null}><DaySummary tab={data.today} /></Suspense>
+      <Suspense fallback={null}><DaySummary tab={data.today} tabs={data.tabs} /></Suspense>
       <Suspense fallback={null}><Checks tab={data.today} accounts={data.accounts} items={data.transactions} /></Suspense>
       <Transactions tab={data.today} items={data.transactions} accounts={data.accounts} onDone={refresh} />
       <SlipFailures tab={data.today} />
@@ -276,14 +276,46 @@ function ClearDepWd({ tab }: { tab: string }) {
 }
 
 const dailyQuery = (tab: string) => queryOptions({ queryKey: ["daySummary", tab], queryFn: () => getDaySummary({ data: { tab } }), staleTime: Infinity, retry: false });
-function DaySummary({ tab }: { tab: string }) {
+type DaySum = Awaited<ReturnType<typeof getDaySummary>>;
+function DaySummary({ tab, tabs }: { tab: string; tabs: string[] }) {
   const { data } = useSuspenseQuery(dailyQuery(tab));
+  const [other, setOther] = useState("");
+  const otherQ = useQuery({ ...dailyQuery(other), enabled: !!other });
+  const dayTabs = tabs.filter(isDailyTab);
+  const figures = (d: DaySum) => {
+    const ci = d.headers.findIndex((h) => h.column === "AF");
+    const net = ci < 0 ? 0 : d.rows.reduce((n, r) => n + toNum(r.values[ci] ?? ""), 0);
+    return { float: d.floating.total, cut: -Math.abs(d.creditCut.total), net, grand: netWithExtras(net, d.floating.total, d.creditCut.total) };
+  };
   return (
     <section className="mb-6">
       <h2 className="mb-3 font-display text-lg font-semibold">สรุปรายบัญชีรายวัน · {data.tab}</h2>
-      <div className="mb-3 inline-block rounded-2xl border border-success/40 bg-success/10 px-4 py-2"><span className="text-sm text-muted-foreground">ฝากลอย ({data.floating.count} รายการ, ไม่รวมในบัญชี) </span><span className="font-mono font-semibold text-success">+{data.floating.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</span></div>
-      <div className="mb-3 ml-2 inline-block rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2"><span className="text-sm text-muted-foreground">ตัดเครดิต ({data.creditCut.count} รายการ, ไม่รวมในบัญชี) </span><span className="font-mono font-semibold text-destructive">{data.creditCut.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</span></div>
-      {(() => { const ci = data.headers.findIndex((h) => h.column === "AF"); const net = ci < 0 ? 0 : data.rows.reduce((n, r) => n + toNum(r.values[ci] ?? ""), 0); const total = netWithExtras(net, data.floating.total, data.creditCut.total); return <div className="mb-3 ml-2 inline-block rounded-2xl border border-primary/40 bg-primary/10 px-4 py-2"><span className="text-sm text-muted-foreground">ยอดสุทธิรวมวันนี้ (สุทธิบัญชี {fmtBaht(net)} + ฝากลอย − ตัดเครดิต) </span><span className={`font-mono font-semibold ${total < 0 ? "text-destructive" : "text-success"}`}>{fmtBaht(total)}</span></div>; })()}
+      <div className="mb-3 inline-block rounded-2xl border border-success/40 bg-success/10 px-4 py-2"><span className="text-sm text-muted-foreground">ฝากลอย ({data.floating.count} รายการ, ไม่รวมในบัญชี) </span><span className={`font-mono font-semibold ${amtTone(data.floating.total)}`}>+{data.floating.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</span></div>
+      <div className="mb-3 ml-2 inline-block rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2"><span className="text-sm text-muted-foreground">ตัดเครดิต ({data.creditCut.count} รายการ, ไม่รวมในบัญชี) </span><span className={`font-mono font-semibold ${amtTone(-Math.abs(data.creditCut.total))}`}>{data.creditCut.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</span></div>
+      {(() => { const ci = data.headers.findIndex((h) => h.column === "AF"); const net = ci < 0 ? 0 : data.rows.reduce((n, r) => n + toNum(r.values[ci] ?? ""), 0); const total = netWithExtras(net, data.floating.total, data.creditCut.total); return <div className="mb-3 ml-2 inline-block rounded-2xl border border-primary/40 bg-primary/10 px-4 py-2"><span className="text-sm text-muted-foreground">ยอดสุทธิรวมวันนี้ (สุทธิบัญชี {fmtBaht(net)} + ฝากลอย − ตัดเครดิต) </span><span className={`font-mono font-semibold ${amtTone(total)}`}>{fmtBaht(total)}</span></div>; })()}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" className="rounded-lg border-border bg-card" onClick={() => setOther(other ? "" : (dayTabs[dayTabs.indexOf(tab) - 1] ?? dayTabs[dayTabs.length - 1] ?? ""))}>{other ? "ปิดการเปรียบเทียบ" : "เปรียบเทียบกับวันอื่น"}</Button>
+        {other && <select value={other} onChange={(e) => setOther(e.target.value)} aria-label="วันเปรียบเทียบ" className="h-8 rounded-md border border-input bg-card px-2 font-mono text-sm">{dayTabs.filter((t) => t !== tab).map((t) => <option key={t} value={t}>{t}</option>)}</select>}
+        {other && otherQ.isFetching && <Loader2 size={14} className="animate-spin text-muted-foreground" />}
+      </div>
+      {other && otherQ.data && (() => {
+        const a = figures(data), b = figures(otherQ.data);
+        const rows: [string, number, number, boolean][] = [["ฝากลอย", a.float, b.float, false], ["ตัดเครดิต", a.cut, b.cut, true], ["ยอดสุทธิรวม", a.grand, b.grand, false]];
+        const cell = (v: number, neg: boolean) => `${neg ? "−" : ""}${fmtBaht(neg ? Math.abs(v) : v)}`;
+        return (
+          <div className="mb-3 rounded-2xl border border-border bg-card p-4">
+            <p className="mb-2 text-xs text-muted-foreground">เปรียบเทียบ {tab} กับ {other} · ผลต่าง = {other} − {tab}</p>
+            <table className="w-full max-w-xl text-sm">
+              <thead><tr className="text-xs text-muted-foreground"><th className="py-1 text-left">ยอด</th><th className="text-right">{tab}</th><th className="text-right">{other}</th><th className="text-right">ผลต่าง</th></tr></thead>
+              <tbody>{rows.map(([l, va, vb, neg]) => {
+                const da = neg ? -Math.abs(va) : va, db = neg ? -Math.abs(vb) : vb;
+                const diff = Math.round((db - da) * 100) / 100;
+                return <tr key={l} className="border-t border-border"><td className="py-1.5">{l}</td><td className={`text-right font-mono ${amtTone(da)}`}>{cell(da, neg)}</td><td className={`text-right font-mono ${amtTone(db)}`}>{cell(db, neg)}</td><td className={`text-right font-mono font-semibold ${amtTone(diff)}`}>{cell(diff, neg)}</td></tr>;
+              })}</tbody>
+            </table>
+          </div>
+        );
+      })()}
 
       <div className="max-h-[42rem] overflow-auto border border-border">
         <table className="w-full min-w-[1650px] text-sm">
