@@ -122,6 +122,11 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // Restore the saved text-size choice on every page, before Nav mounts.
+  useEffect(() => {
+    const s = parseFloat(localStorage.getItem("tt-font-scale") ?? "1");
+    if (s >= 0.8 && s <= 2) document.documentElement.style.setProperty("--font-scale", String(s));
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
