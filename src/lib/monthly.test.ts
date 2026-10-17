@@ -1,5 +1,23 @@
 import { describe, it, expect } from "vitest";
-import { summarizeMonth, addDepWd, fullMonth } from "./monthly";
+import { summarizeMonth, addDepWd, fullMonth, overallNet, standaloneSummary } from "./monthly";
+
+describe("standalone overall net", () => {
+  it("adds floating deposits and subtracts credit cuts from the existing net", () => {
+    expect(overallNet(-550130, 680.03, 640)).toBe(-550089.97);
+  });
+  const days = [{ day: "16/10/69", net: -550130 }, { day: "17/10/69", net: -100 }];
+  const floating = [{ day: "16/10/69", total: 680.03, count: 1 }, { day: "17/10/69", total: 200, count: 2 }];
+  const creditCut = [{ day: "16/10/69", total: 640, count: 1 }, { day: "17/10/69", total: 50, count: 1 }];
+  it("includes only the selected day, without leaking the next day's totals", () => {
+    expect(standaloneSummary(days.slice(0, 1), floating, creditCut)).toMatchObject({ floating: 680.03, creditCut: 640, overall: -550089.97, floatingCount: 1 });
+  });
+  it("sums standalone amounts and adjusted net across the month", () => {
+    const result = standaloneSummary(days, floating, creditCut);
+    expect(result).toMatchObject({ floating: 880.03, creditCut: 690, overall: -550039.97 });
+    expect(result.rows[1]).toMatchObject({ floating: 200, creditCut: 50, overall: 50 });
+    expect(days[0]?.net).toBe(-550130);
+  });
+});
 describe("addDepWd", () => {
   it("sums deposits and withdrawals per account as positive", () => {
     const r = addDepWd(summarizeMonth([]), [
