@@ -70,6 +70,10 @@ describe("Matching WingClub top-ups", () => {
     const p = topup([topupRow("bank", "70", "✓ เติมเงิน\u200bแล้ว "), topupRow("bank", "500", "ยังไม่เติมเงินแล้ว"), topupRow("bank", "600", "ยกเลิก เติมเงินแล้ว")]);
     expect(aggregate(p, accounts).totals).toEqual([{ name: accounts[1]?.name, amount: 70, count: 1 }]);
   });
+  it("accepts เติมเงินแล้ว typed with two เ and rejects pending/sos states", () => {
+    const p = topup([topupRow("bank", "70", "เติมเงินเเล้ว"), topupRow("bank", "500", "รอทำรายการ"), topupRow("bank", "600", "sos")]);
+    expect(aggregate(p, accounts).totals).toEqual([{ name: accounts[1]?.name, amount: 70, count: 1 }]);
+  });
   it("does not include entries without a destination bank account", () => {
     expect(aggregate(topup([topupRow("bank", "100"), topupRow("bank", "500", "เติมเงินแล้ว", "")]), accounts).totals[0]?.amount).toBe(100);
   });
