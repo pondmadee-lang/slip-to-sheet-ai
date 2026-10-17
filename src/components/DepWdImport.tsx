@@ -158,7 +158,7 @@ function Box({ kind, text, parsed, onChange, onClear }: { kind: BoKind; text: st
       {parsed && "totals" in parsed && (parsed.cols.accCol < 0 || parsed.cols.amtCol < 0 ? (
         <p className="mt-2 text-sm text-destructive">หาคอลัมน์บัญชีหรือยอดเงินไม่เจอ (หัวตาราง: {parsed.p.headers.join(", ")})</p>
       ) : (<>
-        <p className="my-2 text-sm text-muted-foreground">{parsed.p.summed ? `${parsed.totals.reduce((s, t) => s + t.count, 0)} รายการ` : `${parsed.p.rows.length} แถว`} · รวม <span className="font-mono text-foreground">{fmtBaht(total)}</span> ฿</p>
+        <p className="my-2 text-sm text-muted-foreground">{parsed.totals.reduce((s, t) => s + t.count, 0) + parsed.floating.count + parsed.creditCut.count} รายการ · ยอดบัญชี <span className="font-mono text-foreground">{fmtBaht(total)}</span> ฿</p>
         {kind === "deposit" && parsed.otherDates.count > 0 && <p className="mb-2 text-sm text-muted-foreground">เวลาเติมคนละวัน · ไม่รวม {parsed.otherDates.count} รายการ · {fmtBaht(parsed.otherDates.amount)} ฿</p>}
         <div className="max-h-40 overflow-auto">
           <table className="w-full text-sm">
