@@ -33,8 +33,10 @@ export function includeRow(p: BoPayload, row: string[], kind: BoKind): boolean {
   if (detail >= 0 && /bonus|โบนัส/i.test(row[detail] ?? "")) return false;
   const status = headers.findIndex((h) => h === "สถานะ" || /^status$/i.test(h));
   if (status < 0) return true;
-  const value = (row[status] ?? "").replace(/\s|[\u200B-\u200D\uFEFF]/g, "");
-  return value.includes("เติมเงินแล้ว") && !/ยังไม่|ไม่เติมเงิน|ยกเลิก|รอดำเนินการ/.test(value);
+  // Back-office text varies (เเ typed for แ, icons, invisible chars), so reject known non-completed states instead of exact-matching.
+  const value = (row[status] ?? "").normalize("NFC").replace(/\s|[\u200B-\u200D\uFEFF]/g, "").replace(/เเ/g, "แ").toLowerCase();
+  if (!value) return false;
+  return !/ยังไม่|ไม่|ยกเลิก|รอ|cancel|pending|wait|fail|reject|sos|โบนัส|bonus/.test(value);
 }
 
 export function validateDepositSummary(p: BoPayload, kind: BoKind) {
@@ -74,15 +76,24 @@ export function aggregate(p: BoPayload, accounts: MasterAccount[], cols = detect
   return { totals: [...totals.values()], unmatched: [...unmatched].map(([cell, amount]) => ({ cell, amount })), cols };
 }
 
-/** Preserve all available DataTables pages, but fall back to visible rows if its API is empty or fails. */
+/** Preserve all available DataTables pages (including rows not yet drawn), but fall back to visible rows if its API is empty or fails. */
 export function readTableRows(t: HTMLTableElement): string[][] {
   const text = (e: Element) => ((e as HTMLElement).innerText || e.textContent || "").trim();
   const dom = [...t.querySelectorAll<HTMLTableRowElement>("tbody tr")].filter((r) => r.cells.length > 1).map((r) => [...r.cells].map(text));
   const jq = (window as unknown as { jQuery?: any }).jQuery;
   try {
     if (jq?.fn?.dataTable?.isDataTable(t)) {
-      const nodes = jq(t).DataTable().rows({ search: "applied" }).nodes().toArray() as HTMLTableRowElement[];
-      const rows = nodes.filter((r) => r.cells?.length > 1).map((r) => [...r.cells].map(text));
+      const api = jq(t).DataTable();
+      const sel = api.rows({ search: "applied" });
+      const idx = sel.indexes().toArray() as number[];
+      const nodes = sel.nodes().toArray() as (HTMLTableRowElement | null)[];
+      const tmp = document.createElement("div");
+      const html = (v: unknown) => { tmp.innerHTML = String(v ?? ""); return (tmp.textContent || "").trim(); };
+      const rows = idx.map((ri, i) => {
+        const n = nodes[i];
+        // Deferred rendering leaves undrawn rows without a <tr>; read their cells from the DataTables data instead.
+        return n && n.cells?.length > 1 ? [...n.cells].map(text) : (api.cells(ri, ":visible").render("display").toArray() as unknown[]).map(html);
+      }).filter((r) => r.length > 1);
       if (rows.length) return rows;
     }
   } catch { /* Some backoffice tables expose an unavailable DataTables API. */ }
