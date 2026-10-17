@@ -34,7 +34,7 @@ function aggregate(rows: Monthly["accountDays"]): Monthly["accounts"] {
 }
 const displayDay = (day: string) => dg(day).replace(/^(\d\d)(\d\d)(\d\d)$/, "$1/$2/$3");
 /** Deposit merged with floating deposits; withdraw merged with credit cuts. */
-const mergeKey = (k: string, base: number, float: number, cut: number) => (k === "deposit" ? base + float : k === "withdraw" ? base + cut : base);
+const mergeKey = (k: (typeof columns)[number][0], base: number, float: number, cut: number) => (k === "deposit" ? base + float : k === "withdraw" ? base + cut : base);
 const mergedLabel = (k: string, l: string, withExtras: boolean) => (withExtras && k === "deposit" ? "ฝาก (รวมฝากลอย)" : withExtras && k === "withdraw" ? "ถอน (รวมตัดเครดิต)" : l);
 
 export const Route = createFileRoute("/monthly")({
@@ -194,7 +194,7 @@ function MonthlyPage() {
 function SummaryTable({ rows, label, extra }: { rows: (Amounts & { title: string; count: number; day?: string })[]; label: string; extra?: Map<string, { float: number; cut: number }> | undefined }) {
   const totals = totalAmounts(rows);
   const ex = (r: { day?: string }) => extra?.get(r.day ?? "") ?? { float: 0, cut: 0 };
-  const merged = (r: Amounts & { day?: string }, k: string) => mergeKey(k, r[k], ex(r).float, ex(r).cut);
+  const merged = (r: Amounts & { day?: string }, k: (typeof columns)[number][0]) => mergeKey(k, r[k], ex(r).float, ex(r).cut);
   const profitOf = (r: Amounts & { day?: string }) => Math.round((r.deposit + ex(r).float - (r.withdraw + ex(r).cut)) * 100) / 100;
   const sumF = rows.reduce((n, r) => n + ex(r).float, 0), sumC = rows.reduce((n, r) => n + ex(r).cut, 0);
   const totProfit = Math.round((totals.deposit + sumF - (totals.withdraw + sumC)) * 100) / 100;
