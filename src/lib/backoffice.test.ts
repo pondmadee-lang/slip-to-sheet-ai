@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { aggregate, BOOKMARKLET, detectColumns, guessKind, readTableRows, type BoPayload } from "./backoffice";
+import { aggregate, BOOKMARKLET, detectColumns, guessKind, readTableData, readTableRows, type BoPayload } from "./backoffice";
 import type { MasterAccount } from "./ledger";
 
 const acc = (row: number, name: string): MasterAccount => {
@@ -63,7 +63,7 @@ describe("Matching WingClub top-ups", () => {
     expect(aggregate(p, accounts).totals[0]?.amount).toBe(49.29);
   });
   it("accepts only เติมเงินแล้ว when status exists", () => {
-    const p = topup([topupRow("bank", "70"), topupRow("bank", "500", "รอดำเนินการ"), topupRow("bank", "600", "ยกเลิก"), topupRow("bank", "700", "")]);
+    const p = topup([topupRow("bank", "70"), topupRow("bank", "500", "รอดำเนินการ"), topupRow("bank", "600", "ยกเลิก"), topupRow("bank", "700", ""), topupRow("bank", "800", "unknown")]);
     expect(aggregate(p, accounts).totals[0]?.amount).toBe(70);
   });
   it("accepts decorated completed status while rejecting negative completed labels", () => {
@@ -114,17 +114,17 @@ describe("Matching WingClub top-ups", () => {
 
 describe("bookmarklet table extraction", () => {
   it.each(["empty", "throws", "all pages", "deferred"])("handles DataTables %s without losing visible rows", (mode) => {
-    document.body.innerHTML = '<table><tbody><tr><td>bank</td><td>70</td></tr></tbody></table>';
+    document.body.innerHTML = '<table><thead><tr><th>To</th><th>ยอดเงิน</th></tr></thead><tbody><tr><td>bank</td><td>70</td></tr></tbody></table>';
     const table = document.querySelector("table");
     if (!table) throw new Error("Missing fixture table");
-    const extra = document.createElement("tr");
-    extra.innerHTML = "<td>other</td><td>80</td>";
-    const nodes = mode === "all pages" ? [...table.rows, extra] : mode === "deferred" ? [...table.rows, null] : [];
+    const data = [["bank", "70"], ["<span>other</span>", "80"]];
     const jq = Object.assign(() => ({ DataTable: () => {
       if (mode === "throws") throw new Error("Unavailable API");
       return {
-        rows: () => ({ indexes: () => ({ toArray: () => nodes.map((_, i) => i) }), nodes: () => ({ toArray: () => nodes }) }),
-        cells: () => ({ render: () => ({ toArray: () => ["<span>other</span>", "80"] }) }),
+        rows: () => ({ indexes: () => ({ toArray: () => mode === "empty" ? [] : [0, 1] }) }),
+        columns: () => ({ indexes: () => ({ toArray: () => [0, 1] }) }),
+        column: (ci: number) => ({ header: () => table.tHead?.rows[0]?.cells[ci] }),
+        cell: (ri: number, ci: number) => ({ render: () => data[ri]?.[ci] }),
       };
     } }), { fn: { dataTable: { isDataTable: () => true } } });
     vi.stubGlobal("jQuery", jq);
@@ -132,6 +132,41 @@ describe("bookmarklet table extraction", () => {
       expect(readTableRows(table)).toEqual(mode === "all pages" || mode === "deferred" ? [["bank", "70"], ["other", "80"]] : [["bank", "70"]]);
     } finally {
       document.body.innerHTML = "";
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([true, false])("keeps account/amount aligned with hidden columns (DataTables: %s)", async (useApi) => {
+    const raw = topup([topupRow("bank", "49.29"), topupRow("bank", "100.71"), topupRow("bonus-com", "500"), topupRow("bank", "600", "ยกเลิก")]);
+    // Two hidden columns, including one before To, must not shift the destination or amount.
+    const headers = [...raw.headers.slice(0, 6), "", raw.headers[6] ?? "", "", ...raw.headers.slice(7)];
+    const rows = raw.rows.map(r => [...r.slice(0, 6), "hidden", r[6] ?? "", "hidden", ...r.slice(7)]);
+    const hidden = (i: number) => i === 6 || i === 8;
+    document.body.innerHTML = `<table><thead><tr>${headers.map((h,i) => `<th${hidden(i) ? ' style="display:none"' : ''}>${h}</th>`).join("")}</tr></thead><tbody>${rows.slice(0, useApi ? 1 : rows.length).map(r => `<tr>${r.map((v,i) => hidden(i) ? "" : `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    const table = document.querySelector("table");
+    if (!table) throw new Error("Missing fixture table");
+    const jq = Object.assign(() => ({ DataTable: () => ({
+      rows: () => ({ indexes: () => ({ toArray: () => rows.map((_,i) => i) }) }),
+      columns: () => ({ indexes: () => ({ toArray: () => headers.map((_,i) => i) }) }),
+      column: (ci: number) => ({ header: () => table.tHead?.rows[0]?.cells[ci] }),
+      cell: (ri: number, ci: number) => ({ render: () => rows[ri]?.[ci] }),
+    }) }), { fn: { dataTable: { isDataTable: () => useApi } } });
+    vi.stubGlobal("jQuery", jq);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("isSecureContext", true);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    vi.spyOn(window, "alert").mockImplementation(() => {});
+    try {
+      const extracted = readTableData(table);
+      expect(aggregate({ title: raw.title, ...extracted }, accounts).totals).toEqual([{ name: accounts[1]?.name, amount: 150, count: 2 }]);
+      window.eval(BOOKMARKLET.replace(/^javascript:/, ""));
+      await Promise.resolve();
+      expect(writeText).toHaveBeenCalledTimes(1);
+      const copied = JSON.parse(writeText.mock.calls[0]?.[0] ?? "null") as BoPayload;
+      expect(aggregate(copied, accounts).totals).toEqual([{ name: accounts[1]?.name, amount: 150, count: 2 }]);
+    } finally {
+      document.body.innerHTML = "";
+      vi.restoreAllMocks();
       vi.unstubAllGlobals();
     }
   });
