@@ -1,7 +1,7 @@
 import { Suspense, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { bankClass } from "@/lib/bankStyle";
-import { fmtBaht, type MasterAccount } from "@/lib/ledger";
+import { amtTone, fmtBaht, type MasterAccount } from "@/lib/ledger";
 
 export function MasterAccounts({ accounts }: { accounts: MasterAccount[] }) {
   const banks = useMemo(() => [...new Set(accounts.map((a) => a.bank))], [accounts]);
@@ -34,10 +34,10 @@ export function MasterAccounts({ accounts }: { accounts: MasterAccount[] }) {
               </div>
               <div className="mt-0.5 flex items-baseline gap-2">
                 <span className="text-[11px] text-muted-foreground">วันนี้ใช้ไป</span>
-                <span className="font-mono text-lg">{fmtBaht(a.moved + a.withdrawn)}</span>
+                <span className={`font-mono text-lg ${amtTone(a.moved + a.withdrawn)}`}>{fmtBaht(a.moved + a.withdrawn)}</span>
               </div>
               <div className="mt-1 flex gap-3 text-[11px] text-muted-foreground">
-                <span>รับ {fmtBaht(a.received)}</span><span>ย้าย {fmtBaht(a.moved)}</span><span>กด {fmtBaht(a.withdrawn)}</span>
+                <span className={amtTone(a.received)}>รับ {fmtBaht(a.received)}</span><span className={amtTone(a.moved)}>ย้าย {fmtBaht(a.moved)}</span><span className={amtTone(a.withdrawn)}>กด {fmtBaht(a.withdrawn)}</span>
               </div>
               {a.status && <p className="mt-1 truncate text-[11px] text-primary">{a.status}</p>}
             </div>

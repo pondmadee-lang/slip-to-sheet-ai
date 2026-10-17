@@ -13,7 +13,7 @@ import { bankClass } from "@/lib/bankStyle";
 import { Button } from "@/components/ui/button";
 import type { SlipHistory } from "@/lib/daily-review";
 import { getDashboard, getSlipReview } from "@/lib/slip.functions";
-import { fmtBaht, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
+import { amtOf, amtTone, fmtBaht, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
 
 const dashQuery = (tab = "") => queryOptions({ queryKey: ["dashboard", tab], queryFn: () => getDashboard({ data: { tab } }), staleTime: Infinity, retry: false });
 
@@ -143,14 +143,14 @@ function Transactions({ tab, items, accounts, onDone }: { tab: string; items: Le
                     <span className={`rounded-full px-2 py-0.5 text-xs ${t.status === "สำเร็จ" ? "bg-success/15 text-success" : "bg-secondary"}`}>{t.status || "—"}</span>
                   </div>
                   <p className="mt-1 truncate text-sm"><span className="text-primary">{t.fromType}</span> {t.from}{t.to && <> → {t.to}</>}</p>
-                  <p className="font-mono text-sm">{t.out || t.in}</p>
+                  <p className={`font-mono text-sm ${amtTone(amtOf(t.out || t.in) ?? 0)}`}>{t.out || t.in}</p>
                 </Button>
                 {open === t.row && (<>
                   <dl className="mt-2 grid grid-cols-2 gap-1 border-t border-border pt-2 text-xs text-muted-foreground">
                     <dt>ผู้ทำรายการ</dt><dd>{t.author}</dd>
-                    <dt>เงินออก</dt><dd className="font-mono">{t.out || "-"}</dd>
-                    <dt>เงินเข้า</dt><dd className="font-mono">{t.in || "-"}</dd>
-                    <dt>ค่าธรรมเนียม</dt><dd className="font-mono">{t.fee || "-"}</dd>
+                    <dt>เงินออก</dt><dd className={`font-mono ${amtTone(amtOf(t.out) ?? 0)}`}>{t.out || "-"}</dd>
+                    <dt>เงินเข้า</dt><dd className={`font-mono ${amtTone(amtOf(t.in) ?? 0)}`}>{t.in || "-"}</dd>
+                    <dt>ค่าธรรมเนียม</dt><dd className={`font-mono ${amtTone(amtOf(t.fee) ?? 0)}`}>{t.fee || "-"}</dd>
                     {t.note && <><dt>หมายเหตุ</dt><dd className="font-mono break-all">{t.note}</dd></>}
                   </dl>
                   <div className="mt-2 flex gap-2">
@@ -290,7 +290,7 @@ function DaySummary({ tab }: { tab: string }) {
           <thead className="sticky top-0 z-20 bg-card text-left">
             <tr>{data.headers.map((h, i) => <th key={h.column} className={`px-4 py-3 ${i === 0 ? "sticky left-0 z-30 min-w-[320px] bg-card" : "min-w-[120px] text-right"}`}><span className="block font-mono text-xs text-muted-foreground">{h.column}</span><span className="whitespace-nowrap">{h.label || h.column}</span></th>)}</tr>
           </thead>
-          <tbody>{data.rows.map((r) => <tr key={r.row} className="border-t border-border">{r.values.map((v, i) => <td key={data.headers[i]?.column} className={`whitespace-nowrap px-4 py-2 ${i === 0 ? "sticky left-0 z-10 bg-card" : "text-right font-mono"} ${v.startsWith("#") ? "text-destructive" : ""}`}>
+          <tbody>{data.rows.map((r) => <tr key={r.row} className="border-t border-border">{r.values.map((v, i) => <td key={data.headers[i]?.column} className={`whitespace-nowrap px-4 py-2 ${i === 0 ? "sticky left-0 z-10 bg-card" : "text-right font-mono"} ${v.startsWith("#") ? "text-destructive" : ""} ${i >= 2 && amtOf(v) !== null ? amtTone(amtOf(v)!) : ""}`}>
             {i === 1 ? <span className={`${bankClass(v)} bank-chip rounded px-2 py-1 text-xs`}>{v}</span> : v}
           </td>)}</tr>)}</tbody>
         </table>
@@ -328,7 +328,7 @@ function SlipFailures({ tab }: { tab: string }) {
         : q.isError ? <p className="text-sm text-destructive">{(q.error as Error).message}</p>
         : q.isFetching ? <p className="text-sm text-muted-foreground">กำลังโหลด…</p>
         : entries.length === 0 ? <p className="flex items-center gap-2 rounded-2xl border border-success/40 bg-success/10 p-3 text-sm text-success"><Check size={16} />ไม่มีสลิปค้างลงชีต</p>
-        : <div className="overflow-auto border border-border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-card text-left text-muted-foreground"><tr><th className="p-3">เวลารับ</th><th>ยอด</th><th>เลขอ้างอิง</th><th>สถานะ / เหตุผล</th></tr></thead><tbody>{entries.map((e) => <tr key={`${e.chatId}|${e.msgId}`} className="border-t border-border"><td className="p-3 font-mono">{e.time}</td><td>{e.amount || "—"}</td><td>{e.ref || "—"}</td><td className="py-3"><span className="text-destructive">{e.reason}</span><p className="break-words text-xs text-muted-foreground">{e.note}</p></td></tr>)}</tbody></table></div>}
+        : <div className="overflow-auto border border-border"><table className="w-full min-w-[650px] text-sm"><thead className="bg-card text-left text-muted-foreground"><tr><th className="p-3">เวลารับ</th><th>ยอด</th><th>เลขอ้างอิง</th><th>สถานะ / เหตุผล</th></tr></thead><tbody>{entries.map((e) => <tr key={`${e.chatId}|${e.msgId}`} className="border-t border-border"><td className="p-3 font-mono">{e.time}</td><td className={amtTone(amtOf(e.amount ?? "") ?? 0)}>{e.amount || "—"}</td><td>{e.ref || "—"}</td><td className="py-3"><span className="text-destructive">{e.reason}</span><p className="break-words text-xs text-muted-foreground">{e.note}</p></td></tr>)}</tbody></table></div>}
     </section>
   );
 }
