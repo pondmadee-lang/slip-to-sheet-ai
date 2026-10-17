@@ -27,5 +27,5 @@
 - [x] Audit black-background text contrast on all six pages and import/manual/selected states; add exactly 5 pt through typography tokens, improve muted/nav/delete/bank contrast, and verify 1280/390/320px without page overflow or runtime errors.
 - [x] Monthly summary table: keep account names on one line, font −1 pt; build and 77 tests pass
 - [x] Add on-page font-size control (Aa button in nav; เล็กลง/ปกติ/ใหญ่ขึ้น/ใหญ่มาก), scaled through --font-scale typography tokens only
-- [ ] Monthly summary: merge deposit+floating and withdraw+credit-cut, show profit (ฝากรวม − ถอนรวม) across cards, tables, comparison and Excel
-- [ ] Show credit cut as green "+" wherever it merges into the deposit/withdraw totals
+- [x] Monthly summary: merge deposit+floating and withdraw+credit-cut, show profit (ฝากรวม − ถอนรวม) across cards, tables, comparison and Excel; tsgo clean, 77 tests pass, build OK
+- [x] Show credit cut as green "+" in the withdraw card note and daily credit-cut listing
