@@ -13,8 +13,3 @@
 - [x] Remove Telegram quick commands; edit/delete for manual entries; collision-safe row writes
 - [x] Preserve signed pending amounts when adding/editing and monthly totals; inspected AC/AF formulas in template and daily tabs, verified signed-in create/edit/delete with temporary values, 57 tests passed
 - [x] Add manual floating deposits with positive-only amounts; 13 relevant tests passed, unlocked UI create/edit/delete readback verified and temporary entry removed
-- [x] Update deposit import for Matching WingClub top-ups, exclude bonuses and unfinished entries; 68 tests passed and actual Chromium bookmarklet verified against screenshot-format rows
-- [ ] Verify deposit import against the live Matching WingClub page and read back a real saved day — requires freshly copied data from the user's backoffice and an unlocked app session
-- [x] Fix zero-row bookmarklet extraction with a DOM fallback, tolerant completed-status text, and accurate row diagnostics; 16 focused tests and Chromium fallback verified (70 included, 500 bonus and 600 cancelled excluded)
-
-- [x] Fix hidden-column alignment in deposit bookmarklet; 76 tests passed and Chromium with real DataTables verified 14 headers/12 visible cells, 200 deposits totaling 200,000, and 100 bonuses excluded

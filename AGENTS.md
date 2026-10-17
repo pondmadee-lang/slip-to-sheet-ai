@@ -13,7 +13,6 @@
 - Google Sheet ตารางเทพ is the only datastore (no database); all sheet access goes through `src/lib/sheets.server.ts` via the connector gateway, so credentials stay server-side.
 - Ledger logic (load state, dedupe, save, commands) lives in `src/lib/ledger.server.ts`, shared by web server functions and the Telegram webhook so both behave identically.
 - Pure parsing/matching rules live in `src/lib/ledger.ts` with tests in `ledger.test.ts`.
-- Deposit import filtering, column detection, and table extraction are shared with the generated bookmarklet in `src/lib/backoffice.ts`; DataTables headers and cells use identical explicit column indexes (including hidden columns) to prevent shifted account/amount fields; empty or failing APIs fall back to paired visible DOM headers and rows, and versioned summaries prevent old unfiltered aggregates from being saved.
 - Pending and floating-deposit validation and N–S row construction are shared in `src/lib/pending.ts` so create and edit cannot diverge; floating deposits reuse the existing account SUMIF rather than overwriting imported deposit totals.
 - Column C of daily tabs holds `[BANK] REF:<ref>` (sender bank + slip ref); dedupe matches the `REF:` part.
 - New slip images arrive only through Telegram; the gated web app can retry those images by Telegram identifiers and otherwise maintains the sheet.
