@@ -4,6 +4,8 @@ import { Lock, LayoutDashboard, Wallet, BarChart3, PenLine, Link2 } from "lucide
 import winkLogo from "@/assets/wink-club-logo.png.asset.json";
 import { lockSite } from "@/lib/gate.functions";
 import labelRed from "@/assets/label-red.png.asset.json";
+import { Button } from "@/components/ui/button";
+import type { CSSProperties } from "react";
 
 // all 5 nav plates use the same red banner label
 const labels = [labelRed.url, labelRed.url, labelRed.url, labelRed.url, labelRed.url];
@@ -27,15 +29,15 @@ export function Nav() {
           <img src={winkLogo.url} alt="Wink Club" className="h-[46px] w-auto transition hover:scale-110" loading="eager" />
         </a>
         <div className="min-w-0 leading-tight">
-          <div className="font-display text-[19.5px] font-semibold">ตารางเทพ</div>
-          <div className="text-[11px] text-muted-foreground">ระบบบัญชีและสลิป</div>
+          <div className="font-display text-[calc(19.5px+5pt)] font-semibold">ตารางเทพ</div>
+          <div className="text-[calc(11px+5pt)] text-muted-foreground">ระบบบัญชีและสลิป</div>
         </div>
-        <nav className="ml-4 hidden flex-1 gap-1 text-sm sm:flex">
+        <nav className="ml-4 hidden flex-1 flex-wrap gap-2 text-sm xl:flex">
           {items.map((i) => <NavLink key={i.to} {...i} />)}
         </nav>
-        <button onClick={out} className="ml-auto flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground"><Lock size={14} />ล็อก</button>
+        <Button variant="outline" onClick={out} className="ml-auto flex shrink-0 items-center gap-1 rounded-lg px-3 py-1.5 text-sm"><Lock size={14} />ล็อก</Button>
       </div>
-      <nav className="flex gap-1 overflow-x-auto px-2 pb-2 pt-2 text-sm sm:hidden">
+      <nav className="flex gap-2 overflow-x-auto px-3 pb-3 pt-3 text-sm xl:hidden">
         {items.map((i) => <NavLink key={i.to} {...i} />)}
       </nav>
     </header>
@@ -45,7 +47,7 @@ export function Nav() {
 function NavLink({ to, label, icon: Icon }: (typeof items)[number]) {
   const i = items.findIndex((x) => x.to === to);
   return (
-    <Link to={to} activeOptions={{ exact: true }} style={{ backgroundImage: `url(${labels[i]})` }} className="nav-plate flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-1.5 font-medium opacity-70 transition hover:opacity-100" activeProps={{ className: "nav-plate-on opacity-100" }}>
+    <Link to={to} activeOptions={{ exact: true }} style={{ "--nav-plate-image": `url(${labels[i]})` } as CSSProperties} className="nav-plate flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-1.5 font-medium" activeProps={{ className: "nav-plate-on" }}>
       <Icon size={15} />{label}
     </Link>
   );

@@ -122,7 +122,7 @@ function Checks({ tab, accounts, items }: { tab: string; accounts: MasterAccount
   return (
     <section className="mb-6 rounded-2xl border border-destructive/40 bg-destructive/10 p-4">
       <h2 className="mb-2 flex items-center gap-2 font-display font-semibold text-destructive"><AlertTriangle size={16} />พบ {w.length} จุดที่ควรตรวจ</h2>
-      <ul className="max-h-48 space-y-1 overflow-y-auto text-sm">{w.map((x, i) => <li key={i} className={x.level === "error" ? "text-destructive" : "text-foreground/80"}>• {x.text}</li>)}</ul>
+      <ul className="max-h-48 space-y-1 overflow-y-auto text-sm">{w.map((x, i) => <li key={i} className={x.level === "error" ? "text-destructive" : "text-foreground"}>• {x.text}</li>)}</ul>
     </section>
   );
 }

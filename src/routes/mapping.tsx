@@ -43,7 +43,7 @@ function MappingPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
       <Nav />
-      <div className="flex items-center justify-between gap-3"><h1 className="font-display text-3xl font-bold">Slip Mapping</h1><PageSticker name="shark" className="-rotate-6" /></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="min-w-0 font-display text-3xl font-bold">Slip Mapping</h1><PageSticker name="shark" compact className="-rotate-6" /></div>
       <p className="mt-1 text-sm text-muted-foreground">ใช้ 5 ตัวท้ายของทุกบัญชี: สลิปจากกสิกร ใช้ 4 ตัวหน้า (xxx-x-x####-x) · สลิปจาก SCB / KTB / อื่นๆ ใช้ 4 ตัวท้าย · รหัสซ้ำแต่คนละธนาคาร ระบบแยกให้เอง</p>
 
       <Simulator accounts={data.accounts} />
@@ -51,10 +51,10 @@ function MappingPage() {
       <section className="mt-6 rounded-2xl border border-border bg-card p-4 sm:p-5">
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-input px-3">
           <Search size={14} className="text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อ ธนาคาร หรือเลขบัญชี" className="h-9 flex-1 bg-transparent text-sm outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อ ธนาคาร หรือเลขบัญชี" className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none" />
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full min-w-max text-sm">
             <thead className="text-left text-xs text-muted-foreground">
               <tr><th className="py-2">แถว</th><th>บัญชี</th><th>ธนาคาร</th><th>5 ตัวท้าย</th><th>สลิปกสิกร</th><th>สลิปอื่น</th></tr>
             </thead>
@@ -92,7 +92,7 @@ function Simulator({ accounts }: { accounts: MasterAccount[] }) {
   return (
     <section className="mt-6 rounded-2xl border border-border bg-card p-4 sm:p-5">
       <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-semibold"><FlaskConical size={18} className="text-primary" />ทดสอบจับคู่</h2>
-      <div className="grid gap-2 sm:grid-cols-[150px_140px_1fr_1fr]">
+      <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-4 [&>input]:min-w-0 [&>select]:min-w-0">
         <select value={issuer} onChange={(e) => setIssuer(e.target.value)} aria-label="สลิปออกโดยธนาคาร" className="h-10 rounded-lg border border-input bg-background px-2 text-sm">
           {["KBANK", "SCB", "KTB", "BBL", "GSB", "TTB", "BAY"].map((b) => <option key={b} value={b}>สลิปจาก {b}</option>)}
         </select>
