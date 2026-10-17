@@ -23,7 +23,9 @@ export function Nav() {
   return (
     <header className="glass sticky top-2 z-30 mb-6 rounded-2xl border border-border shadow-[var(--glow)]">
       <div className="flex items-center gap-3 px-3 pt-3 sm:pb-3">
-        <img src={winkLogo.url} alt="Wink Club" className="h-[46px] w-auto shrink-0 drop-shadow-[var(--glow)]" loading="eager" />
+        <a href="https://docs.google.com/spreadsheets/d/1ZmPRwVJA_G_XgIYHXZkO86mWIrjcsTNc0v2nX60qAKI/edit" target="_blank" rel="noreferrer" aria-label="เปิด Google Sheet ตารางเทพ" className="shrink-0">
+          <img src={winkLogo.url} alt="Wink Club" className="h-[46px] w-auto transition hover:scale-110" loading="eager" />
+        </a>
         <div className="min-w-0 leading-tight">
           <div className="font-display text-[19.5px] font-semibold">ตารางเทพ</div>
           <div className="text-[11px] text-muted-foreground">ระบบบัญชีและสลิป</div>
