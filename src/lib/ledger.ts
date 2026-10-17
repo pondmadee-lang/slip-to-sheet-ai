@@ -257,6 +257,13 @@ export function parseCommand(input: string): ParsedCommand {
 export const fmtBaht = (n: number) =>
   n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/** Money color by sign: positive green, negative red, zero/flat white. */
+export const amtTone = (n: number) => (n > 0 ? "text-success" : n < 0 ? "text-destructive" : "text-foreground");
+
+/** Parse a sheet-formatted amount string; null when not a plain number (blank, text, time). */
+export const amtOf = (v: string): number | null =>
+  /^-?[\d,]+(\.\d+)?$/.test(v.trim()) ? toNum(v) : null;
+
 /** Latest daily tab (ววดดปป) strictly before `today`, or null. */
 export function previousDailyTab(tabs: string[], today: string): string | null {
   const key = (x: string) => { const t = dg(x); return t.slice(4, 6) + t.slice(2, 4) + t.slice(0, 2); };

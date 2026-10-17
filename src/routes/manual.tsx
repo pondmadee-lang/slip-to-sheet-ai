@@ -5,7 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ArrowRightLeft, Banknote, ClipboardList, Loader2, Pencil, Trash2, X } from "lucide-react";
 import { addPending, deleteManual, deletePendingRow, editManual, editPendingRow, getDashboard, getPending, listManual, saveManual } from "@/lib/slip.functions";
-import { toNum } from "@/lib/ledger";
+import { amtOf, amtTone, toNum } from "@/lib/ledger";
 import { CREDIT_CUT, FLOATING_ACCOUNT, FLOATING_DEPOSIT, floatingTotal } from "@/lib/pending";
 import type { MasterAccount } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
@@ -161,7 +161,7 @@ function PendingForm({ accounts, day, special }: { accounts: MasterAccount[]; da
             <tbody>
               {rows.map((r) => (
                 <tr key={r.row} className="border-t border-border">
-                  <td className="py-1.5 font-mono text-muted-foreground">{r.row}</td><td>{r.author}</td><td className="font-mono">{r.time}</td><td>{r.account}</td><td>{r.type}</td><td>{r.detail}</td><td className="text-right font-mono">{r.amount}</td>
+                  <td className="py-1.5 font-mono text-muted-foreground">{r.row}</td><td>{r.author}</td><td className="font-mono">{r.time}</td><td>{r.account}</td><td>{r.type}</td><td>{r.detail}</td><td className={`text-right font-mono ${amtTone(amtOf(r.amount) ?? 0)}`}>{r.amount}</td>
                   <td className="whitespace-nowrap pl-2 text-right">
                     <RowActions disabled={busy} onEdit={() => { setEditing(r); setAuthor(r.author); setTime(r.time); setAccount(r.account); setType(r.type || "อื่นๆ"); setDetail(r.detail); setAmount(String(toNum(r.amount))); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                       onDelete={async () => {
@@ -240,7 +240,7 @@ function MoveForm({ kind, accounts, day }: { kind: "withdraw" | "transfer"; acco
             {rows.map((r) => (
               <tr key={r.row} className="border-t border-border">
                 <td className="py-1.5 font-mono text-muted-foreground">{r.row}</td><td>{r.author}</td><td className="font-mono">{r.time}</td><td>{r.from}</td>{kind === "transfer" && <td>{r.to}</td>}
-                <td className="text-right font-mono">{r.out}</td><td className="text-right font-mono">{r.fee}</td><td>{r.status}</td>
+                <td className={`text-right font-mono ${amtTone(amtOf(r.out) ?? 0)}`}>{r.out}</td><td className={`text-right font-mono ${amtTone(amtOf(r.fee) ?? 0)}`}>{r.fee}</td><td>{r.status}</td>
                 <td className="whitespace-nowrap pl-2 text-right">
                   <RowActions disabled={busy} onEdit={() => { setEditing(r); setAuthor(r.author); setTime(r.time); setFrom(r.from); setTo(r.to); setAmount(String(Math.abs(toNum(r.out)))); setFee(toNum(r.fee) ? String(Math.abs(toNum(r.fee))) : ""); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                     onDelete={async () => {

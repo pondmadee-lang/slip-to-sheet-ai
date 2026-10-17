@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Loader2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { getDashboard } from "@/lib/slip.functions";
 import { addAccount, deleteAccount, updateAccount } from "@/lib/admin.functions";
-import { fmtBaht, type MasterAccount } from "@/lib/ledger";
+import { amtTone, fmtBaht, type MasterAccount } from "@/lib/ledger";
 import { MasterAccounts } from "@/components/MasterAccounts";
 import { Nav } from "@/components/Nav";
 
@@ -75,7 +75,7 @@ function AccountsPage() {
                   <td>{a.bank}</td>
                   <td className="font-mono">{a.number || "—"}</td>
                   <td className="text-right font-mono text-muted-foreground">—</td>
-                  <td className="text-right font-mono">{fmtBaht(used)}</td>
+                  <td className={`text-right font-mono ${amtTone(used)}`}>{fmtBaht(used)}</td>
                   <td className="whitespace-nowrap pl-2 text-right">
                     <button onClick={() => { setEditing(a); setAdding(false); }} aria-label="แก้ไข" className="rounded p-1.5 hover:bg-accent"><Pencil size={14} /></button>
                     <DeleteButton account={a} usedToday={usedToday.has(a.name)} onDone={refresh} />

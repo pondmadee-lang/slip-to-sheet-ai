@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Bookmark, CheckCircle2, Circle, Download, Loader2, Save, XCircle } from "lucide-react";
 import { writeDepWd, writeFloatingImport } from "@/lib/admin.functions";
-import { fmtBaht, type MasterAccount } from "@/lib/ledger";
+import { amtTone, fmtBaht, type MasterAccount } from "@/lib/ledger";
 import { aggregate, BOOKMARKLET, DEPOSIT_BOOKMARKLET, FLOATING_BOOKMARKLET, type FloatingPayload, filterDeposits, importDay, guessKind, type BoKind, type BoPayload } from "@/lib/backoffice";
 import { Button } from "@/components/ui/button";
 
@@ -168,17 +168,17 @@ function Box({ kind, text, parsed, onChange, onClear }: { kind: BoKind; text: st
         <p className="mt-2 text-sm text-destructive">หาคอลัมน์บัญชีหรือยอดเงินไม่เจอ (หัวตาราง: {parsed.p.headers.join(", ")})</p>
       ) : (<>
         {parsed.p.depositFilter && <p className="mt-2 text-xs text-muted-foreground">เวลาเติม {parsed.p.depositFilter.day} · ตัดออก {parsed.p.depositFilter.excluded} รายการ</p>}
-        {parsed.p.creditCut && <p className="mt-2 text-xs text-destructive">ตัดเครดิต (ไม่มีเลขบัญชี) {parsed.p.creditCut.count} รายการ · รวม <span className="font-mono">{fmtBaht(parsed.p.creditCut.total)}</span> ฿ — บันทึกแยก ไม่เข้าบัญชีใด</p>}
-        <p className="my-2 text-sm text-muted-foreground">{parsed.p.summed ? `${parsed.totals.reduce((s, t) => s + t.count, 0)} รายการ` : `${parsed.p.rows.length} แถว`} · รวม <span className="font-mono text-foreground">{fmtBaht(total)}</span> ฿</p>
+        {parsed.p.creditCut && <p className="mt-2 text-xs text-destructive">ตัดเครดิต (ไม่มีเลขบัญชี) {parsed.p.creditCut.count} รายการ · รวม <span className={`font-mono ${amtTone(-Math.abs(parsed.p.creditCut.total))}`}>{fmtBaht(parsed.p.creditCut.total)}</span> ฿ — บันทึกแยก ไม่เข้าบัญชีใด</p>}
+        <p className="my-2 text-sm text-muted-foreground">{parsed.p.summed ? `${parsed.totals.reduce((s, t) => s + t.count, 0)} รายการ` : `${parsed.p.rows.length} แถว`} · รวม <span className={`font-mono text-foreground ${amtTone(total)}`}>{fmtBaht(total)}</span> ฿</p>
         <div className="max-h-40 overflow-auto">
           <table className="w-full text-sm">
-            <tbody>{parsed.totals.map((t) => <tr key={t.name} className="border-t border-border"><td className="py-1">{t.name}</td><td className="text-right font-mono">{t.count}</td><td className="text-right font-mono">{fmtBaht(t.amount)}</td></tr>)}</tbody>
+            <tbody>{parsed.totals.map((t) => <tr key={t.name} className="border-t border-border"><td className="py-1">{t.name}</td><td className="text-right font-mono">{t.count}</td><td className={`text-right font-mono ${amtTone(t.amount)}`}>{fmtBaht(t.amount)}</td></tr>)}</tbody>
           </table>
         </div>
         {parsed.unmatched.length > 0 && (
           <div className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-xs">
             <p className="font-medium text-destructive">จับคู่ไม่ได้ {parsed.unmatched.length} รายการ (ไม่บันทึก)</p>
-            <ul className="mt-1">{parsed.unmatched.map((u) => <li key={u.cell}>• {u.cell} — {fmtBaht(u.amount)}</li>)}</ul>
+            <ul className="mt-1">{parsed.unmatched.map((u) => <li key={u.cell}>• {u.cell} — <span className={amtTone(u.amount)}>{fmtBaht(u.amount)}</span></li>)}</ul>
           </div>
         )}
       </>))}
@@ -226,7 +226,7 @@ function FloatingImport({ tab, onDone }: { tab: string; onDone: () => void }) {
       {parsed && "error" in parsed && <p className="mt-1 text-sm text-destructive">{parsed.error}</p>}
       {parsed && !("error" in parsed) && (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span>{parsed.day} · {parsed.count} รายการ · รวม <span className="font-mono font-semibold">+{fmtBaht(parsed.total)}</span> ฿</span>
+          <span>{parsed.day} · {parsed.count} รายการ · รวม <span className={`font-mono font-semibold ${amtTone(parsed.total)}`}>+{fmtBaht(parsed.total)}</span> ฿</span>
           <Button size="sm" onClick={run} disabled={busy || !parsed.count}>{busy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}บันทึกฝากลอยลงแท็บ {tab}</Button>
         </div>
       )}
