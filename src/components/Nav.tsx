@@ -2,14 +2,10 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Lock, LayoutDashboard, Wallet, BarChart3, PenLine, Link2, BookOpenCheck } from "lucide-react";
 import { lockSite } from "@/lib/gate.functions";
-import l1 from "@/assets/label-1.png.asset.json";
-import l2 from "@/assets/label-2.png.asset.json";
-import l3 from "@/assets/label-3.png.asset.json";
-import l4 from "@/assets/label-4.png.asset.json";
-import l5 from "@/assets/label-5.webp.asset.json";
+import labelRed from "@/assets/label-red.png.asset.json";
 
-// blue, orange, purple, green, red
-const labels = [l1.url, l2.url, l3.url, l4.url, l5.url];
+// all 5 nav plates use the same red banner label
+const labels = [labelRed.url, labelRed.url, labelRed.url, labelRed.url, labelRed.url];
 
 const items = [
   { to: "/", label: "หน้าหลัก", icon: LayoutDashboard },
