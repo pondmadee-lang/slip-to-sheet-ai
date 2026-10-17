@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { aggregate, BOOKMARKLET, detectColumns, guessKind, type BoPayload } from "./backoffice";
+import { aggregate, BOOKMARKLET, detectColumns, guessKind, readTableRows, type BoPayload } from "./backoffice";
 import type { MasterAccount } from "./ledger";
 
 const acc = (row: number, name: string): MasterAccount => {
@@ -66,6 +66,10 @@ describe("Matching WingClub top-ups", () => {
     const p = topup([topupRow("bank", "70"), topupRow("bank", "500", "รอดำเนินการ"), topupRow("bank", "600", "ยกเลิก"), topupRow("bank", "700", "")]);
     expect(aggregate(p, accounts).totals[0]?.amount).toBe(70);
   });
+  it("accepts decorated completed status while rejecting negative completed labels", () => {
+    const p = topup([topupRow("bank", "70", "✓ เติมเงิน\u200bแล้ว "), topupRow("bank", "500", "ยังไม่เติมเงินแล้ว"), topupRow("bank", "600", "ยกเลิก เติมเงินแล้ว")]);
+    expect(aggregate(p, accounts).totals).toEqual([{ name: accounts[1]?.name, amount: 70, count: 1 }]);
+  });
   it("does not include entries without a destination bank account", () => {
     expect(aggregate(topup([topupRow("bank", "100"), topupRow("bank", "500", "เติมเงินแล้ว", "")]), accounts).totals[0]?.amount).toBe(100);
   });
@@ -87,6 +91,8 @@ describe("Matching WingClub top-ups", () => {
     vi.stubGlobal("isSecureContext", true);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     vi.spyOn(window, "alert").mockImplementation(() => {});
+    const jq = Object.assign(() => ({ DataTable: () => ({ rows: () => ({ nodes: () => ({ toArray: () => [] }) }) }) }), { fn: { dataTable: { isDataTable: () => true } } });
+    vi.stubGlobal("jQuery", jq);
     try {
       window.eval(BOOKMARKLET.replace(/^javascript:/, ""));
       await Promise.resolve();
@@ -97,6 +103,27 @@ describe("Matching WingClub top-ups", () => {
     } finally {
       document.body.innerHTML = "";
       vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("bookmarklet table extraction", () => {
+  it.each(["empty", "throws", "all pages"])("handles DataTables %s without losing visible rows", (mode) => {
+    document.body.innerHTML = '<table><tbody><tr><td>bank</td><td>70</td></tr></tbody></table>';
+    const table = document.querySelector("table");
+    if (!table) throw new Error("Missing fixture table");
+    const extra = document.createElement("tr");
+    extra.innerHTML = "<td>other</td><td>80</td>";
+    const jq = Object.assign(() => ({ DataTable: () => {
+      if (mode === "throws") throw new Error("Unavailable API");
+      return { rows: () => ({ nodes: () => ({ toArray: () => mode === "all pages" ? [...table.rows, extra] : [] }) }) };
+    } }), { fn: { dataTable: { isDataTable: () => true } } });
+    vi.stubGlobal("jQuery", jq);
+    try {
+      expect(readTableRows(table)).toEqual(mode === "all pages" ? [["bank", "70"], ["other", "80"]] : [["bank", "70"]]);
+    } finally {
+      document.body.innerHTML = "";
       vi.unstubAllGlobals();
     }
   });
