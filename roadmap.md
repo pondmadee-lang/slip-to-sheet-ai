@@ -15,4 +15,4 @@
 - [x] Add manual floating deposits with positive-only amounts; 13 relevant tests passed, unlocked UI create/edit/delete readback verified and temporary entry removed
 
 - [x] Filter deposit imports by เวลาเติม calendar day, completed status and no bonuses; 19 related tests and actual browser bookmark extraction passed; no sheet totals changed.
-- [ ] Separate "ฝากลอย SOS" import (completed, no bank account, by เวลาเติม) independent of the normal deposit button
+- [x] Separate "ฝากลอย SOS" import (completed, no bank account, by เวลาเติม) independent of the normal deposit button
