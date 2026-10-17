@@ -29,3 +29,4 @@
 - [x] Add on-page font-size control (Aa button in nav; เล็กลง/ปกติ/ใหญ่ขึ้น/ใหญ่มาก), scaled through --font-scale typography tokens only
 - [x] Monthly summary: merge deposit+floating and withdraw+credit-cut, show profit (ฝากรวม − ถอนรวม) across cards, tables, comparison and Excel; tsgo clean, 77 tests pass, build OK
 - [x] Show credit cut as green "+" in the withdraw card note and daily credit-cut listing
+- [x] Remove the ผลกำไร card/column/row and its Excel column after user review (keep the deposit/withdraw merges)

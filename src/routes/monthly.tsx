@@ -43,7 +43,7 @@ export const Route = createFileRoute("/monthly")({
   loader: ({ context, deps }) => context.queryClient.ensureQueryData(monthQuery(deps.m)),
   head: () => ({ meta: [
     { title: "สรุปรายเดือน — ตารางเทพ" },
-    { name: "description", content: "ยอดรายเดือนแยกบัญชี หมวดหมู่ และรายวัน พร้อมฝากรวมฝากลอย ถอนรวมตัดเครดิต ผลกำไร และส่งออก Excel" },
+    { name: "description", content: "ยอดรายเดือนแยกบัญชี หมวดหมู่ และรายวัน พร้อมฝากรวมฝากลอย ถอนรวมตัดเครดิต และส่งออก Excel" },
     { property: "og:title", content: "สรุปรายเดือน — ตารางเทพ" },
     { property: "og:description", content: "สรุปรายบัญชีและทุกหมวดหมู่ของทั้งเดือนจากตารางเทพ" },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" },
@@ -92,7 +92,7 @@ function MonthlyPage() {
     const [lo, hi] = i0 <= i1 ? [Math.max(0, i0), Math.max(0, i1)] : [Math.max(0, i1), Math.max(0, i0)];
     let net = 0, float = 0, cut = 0, dep = 0, wd = 0;
     for (const k of dayKeys.slice(lo, hi + 1)) { const d = data.days.find((x) => x.day === k); if (d) { net += d.net; dep += d.deposit; wd += d.withdraw; } float += extra.get(k)?.float ?? 0; cut += extra.get(k)?.cut ?? 0; }
-    return { net, dep: dep + float, wd: wd + cut, profit: (dep + float) - (wd + cut), days: hi - lo + 1 };
+    return { net, dep: dep + float, wd: wd + cut, days: hi - lo + 1 };
   };
   const toggleCmp = () => {
     if (cmp) { setCmp(false); return; }
