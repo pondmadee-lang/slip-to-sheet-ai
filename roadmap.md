@@ -22,3 +22,4 @@
 - [x] Add manual credit-cut option with standalone positive amounts, edit/delete and day totals; protect manual rows from withdrawal reimports; unlocked create/edit/delete readback verified and temporary row removed.
 - [x] Reproduce published withdrawal bookmarklet “z is not defined”; replace function serialization with shared literal helper source and verify copied withdrawals and credit cuts in Chromium.
 - [x] Import SOS no-account top-ups as date-filtered floating deposits; 60 tests passed including safe replacement/clearing and manual preservation; unlocked preview verified six SOS = 680.03 on Oct 16, 1000 on Oct 17 and no bonuses. Live source/save verification remains blocked by freshly copied user data as noted above.
+- [ ] Split bookmarks into bank deposits, withdrawals with credit cuts, and SOS floating deposits; preserve other groups when saving and verify filtering.
