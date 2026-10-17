@@ -62,11 +62,11 @@ function Page() {
       <Nav />
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4 py-2 sm:gap-6">
             <div className="min-w-0">
               <LedgerWordmark />
             </div>
-            <PageSticker name="money" className="-rotate-6" />
+            <PageSticker name="money" compact className="sticker-float -rotate-6" />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1 align-middle">
@@ -97,7 +97,7 @@ function Page() {
       <Suspense fallback={null}><Checks tab={data.today} accounts={data.accounts} items={data.transactions} /></Suspense>
       <Transactions tab={data.today} items={data.transactions} accounts={data.accounts} onDone={refresh} />
       <SlipFailures tab={data.today} />
-      <div className="mt-8 flex justify-end pr-4"><PageSticker name="shark" className="rotate-6" /></div>
+      <div className="mt-8 flex justify-end py-2 pr-4"><PageSticker name="shark" compact className="sticker-float sticker-float-delayed rotate-6" /></div>
     </div>
   );
 }
