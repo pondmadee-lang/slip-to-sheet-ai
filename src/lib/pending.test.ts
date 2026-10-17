@@ -33,3 +33,10 @@ d2("floating deposit not credited to an account", () => {
     e2(ft([{ type: "ฝากลอย", amount: "1,000" }, { type: "อื่นๆ", amount: 50 }, { type: "ฝากลอย", amount: 200.5 }])).toEqual({ total: 1200.5, count: 2 });
   });
 });
+
+import { netWithExtras as nwe } from "./pending";
+import { describe as d2, it as i2, expect as e2 } from "vitest";
+d2("netWithExtras", () => {
+  i2("adds floating deposits and subtracts credit cuts", () => { e2(nwe(1000, 680.03, 450.5)).toBe(1229.53); });
+  i2("treats a negative-stored credit cut the same as positive", () => { e2(nwe(0, 0, -200)).toBe(-200); });
+});
