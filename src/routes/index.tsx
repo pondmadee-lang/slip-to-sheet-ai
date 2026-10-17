@@ -5,6 +5,9 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Check, ChevronsLeft, ChevronsRight, Loader2, Pencil, RefreshCw, Trash2, AlertTriangle, Download } from "lucide-react";
 import { addNextDay, clearCarry, clearDepWd, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
+import stickerShark from "@/assets/sticker-shark.png";
+import stickerCat from "@/assets/sticker-cat.png";
+import stickerText from "@/assets/sticker-text.png";
 import { checkToday } from "@/lib/checks";
 import { netWithExtras } from "@/lib/pending";
 import { Nav } from "@/components/Nav";
@@ -60,9 +63,17 @@ function Page() {
     <div className="mx-auto w-full px-4 pb-16 pt-6 sm:px-6">
       <Nav />
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-primary">Slip Ledger</p>
-          <h1 className="font-display text-3xl font-bold sm:text-4xl">ตารางเทพ</h1>
+        <div className="flex items-center gap-3">
+          <div className="min-w-0">
+            <p className="text-xs uppercase tracking-[0.3em] text-primary">Slip Ledger</p>
+            <h1 className="font-display text-3xl font-bold sm:text-4xl">ตารางเทพ</h1>
+          </div>
+          <div aria-hidden className="pointer-events-none flex shrink-0 select-none items-end">
+            <img src={stickerText} alt="" width={1152} height={576} className="hidden w-36 -rotate-3 lg:block" loading="lazy" />
+            <img src={stickerShark} alt="" width={1024} height={1024} className="ml-1 w-16 -rotate-6 drop-shadow-lg" loading="lazy" />
+            <img src={stickerCat} alt="" width={1024} height={1024} className="-ml-2 w-14 rotate-6 drop-shadow-lg" loading="lazy" />
+          </div>
+        </div>
           <p className="mt-1 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1 align-middle">
               <Button variant="outline" aria-label="วันก่อนหน้า" disabled={data.tabs.indexOf(data.today) <= 0} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) - 1] ?? "")} className="grid h-7 w-7 p-0 place-items-center rounded-md border border-border bg-card hover:bg-accent disabled:opacity-40"><ChevronsLeft size={16} /></Button>
