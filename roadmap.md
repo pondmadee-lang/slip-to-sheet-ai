@@ -1,6 +1,6 @@
 - [x] Rename daily tabs to DD/MM/YY from day 1
-- [ ] Replace old ตารางเทพ heading with the new wordmark, use rounded Thai headings, and scatter stickers on every page.
-- [ ] Add gentle floating animation only to home cats, respecting reduced motion; fit home stickers beside the title on mobile without crowding text.
+- [x] Replace old ตารางเทพ heading with the new wordmark, use rounded Thai headings, and scatter stickers on every page; verified all six pages unlocked without errors.
+- [x] Add gentle floating animation only to home cats, respecting reduced motion; verified title spacing and no overflow at 320, 390 and 901px.
 - [x] Home page: per-account in/out/fee summary for daily tab
 - [x] Summary: add deposit/withdraw/cash columns
 - [x] Unknown dropdown account → save with status รอตรวจ
