@@ -14,7 +14,7 @@ export function detectColumns(p: BoPayload) {
   const accHits = h.map((_, i) => p.rows.filter((r) => accountPattern.test(r[i] ?? "")).length);
   const named = h.findIndex((x) => /^to$/i.test(x) || x === "โอนจากธนาคาร");
   const detected = accHits.indexOf(Math.max(...accHits, 0));
-  const accCol = named >= 0 ? named : accHits[detected] ? detected : -1;
+  const accCol = named >= 0 && accHits[named] ? named : accHits[detected] ? detected : named;
   const pref = ["ยอดโอนได้", "ยอดเงิน", "ยอดเติม", "ยอดฝาก", "จำนวนเงิน", "ยอดถอน", "Amount"];
   let amtCol = -1;
   for (const k of pref) { amtCol = h.findIndex((x) => x.includes(k)); if (amtCol >= 0) break; }
@@ -33,10 +33,10 @@ export function includeRow(p: BoPayload, row: string[], kind: BoKind): boolean {
   if (detail >= 0 && /bonus|โบนัส/i.test(row[detail] ?? "")) return false;
   const status = headers.findIndex((h) => h === "สถานะ" || /^status$/i.test(h));
   if (status < 0) return true;
-  // Back-office text varies (เเ typed for แ, icons, invisible chars), so reject known non-completed states instead of exact-matching.
+  // Normalize decorated completed labels, but never accept an unknown or unfinished status.
   const value = (row[status] ?? "").normalize("NFC").replace(/\s|[\u200B-\u200D\uFEFF]/g, "").replace(/เเ/g, "แ").toLowerCase();
   if (!value) return false;
-  return !/ยังไม่|ไม่|ยกเลิก|รอ|cancel|pending|wait|fail|reject|sos|โบนัส|bonus/.test(value);
+  return value.includes("เติมเงินแล้ว") && !/ยังไม่|ไม่|ยกเลิก|รอ|cancel|pending|wait|fail|reject|sos|โบนัส|bonus/.test(value);
 }
 
 export function validateDepositSummary(p: BoPayload, kind: BoKind) {
@@ -76,28 +76,32 @@ export function aggregate(p: BoPayload, accounts: MasterAccount[], cols = detect
   return { totals: [...totals.values()], unmatched: [...unmatched].map(([cell, amount]) => ({ cell, amount })), cols };
 }
 
-/** Preserve all available DataTables pages (including rows not yet drawn), but fall back to visible rows if its API is empty or fails. */
-export function readTableRows(t: HTMLTableElement): string[][] {
+/** Read headers and cells using the same column indexes, including hidden columns and deferred rows. */
+export function readTableData(t: HTMLTableElement): { headers: string[]; rows: string[][] } {
   const text = (e: Element) => ((e as HTMLElement).innerText || e.textContent || "").trim();
-  const dom = [...t.querySelectorAll<HTMLTableRowElement>("tbody tr")].filter((r) => r.cells.length > 1).map((r) => [...r.cells].map(text));
+  const shown = (e: Element) => (e as HTMLElement).style.display !== "none" && window.getComputedStyle(e).display !== "none";
+  const header = t.tHead?.rows[0];
+  const headers = header ? [...header.cells].filter(shown).map(text) : [];
+  const dom = [...t.querySelectorAll<HTMLTableRowElement>("tbody tr")].filter((r) => r.cells.length > 1).map((r) => [...r.cells].filter(shown).map(text));
   const jq = (window as unknown as { jQuery?: any }).jQuery;
   try {
     if (jq?.fn?.dataTable?.isDataTable(t)) {
       const api = jq(t).DataTable();
-      const sel = api.rows({ search: "applied" });
-      const idx = sel.indexes().toArray() as number[];
-      const nodes = sel.nodes().toArray() as (HTMLTableRowElement | null)[];
+      const idx = api.rows({ search: "applied" }).indexes().toArray() as number[];
+      const cols = api.columns().indexes().toArray() as number[];
+      const apiHeaders = cols.map((ci) => text(api.column(ci).header()));
       const tmp = document.createElement("div");
       const html = (v: unknown) => { tmp.innerHTML = String(v ?? ""); return (tmp.textContent || "").trim(); };
-      const rows = idx.map((ri, i) => {
-        const n = nodes[i];
-        // Deferred rendering leaves undrawn rows without a <tr>; read their cells from the DataTables data instead.
-        return n && n.cells?.length > 1 ? [...n.cells].map(text) : (api.cells(ri, ":visible").render("display").toArray() as unknown[]).map(html);
-      }).filter((r) => r.length > 1);
-      if (rows.length) return rows;
+      // Never mix DOM cells with :visible API cells: hidden columns shift their positions.
+      const rows = idx.map((ri) => cols.map((ci) => html(api.cell(ri, ci).render("display")))).filter((r) => r.length > 1);
+      if (rows.length) return { headers: apiHeaders, rows };
     }
   } catch { /* Some backoffice tables expose an unavailable DataTables API. */ }
-  return dom;
+  return { headers, rows: dom };
+}
+
+export function readTableRows(t: HTMLTableElement): string[][] {
+  return readTableData(t).rows;
 }
 
 /** Bookmarklet: reads every row (all DataTables pages when available) and copies JSON to the clipboard.
