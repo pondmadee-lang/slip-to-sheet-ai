@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aggregate, guessKind } from "./backoffice";
+import { aggregate, guessKind, filterDeposits, importDay, DEPOSIT_BOOKMARKLET } from "./backoffice";
 import type { MasterAccount } from "./ledger";
 
 const acc = (row: number, name: string): MasterAccount => {
@@ -40,5 +40,49 @@ describe("deposit page format", () => {
       ["2", "100.71", "to:kbank 2211233640/สุกัญญา (5)"],
     ] };
     expect(aggregate(d, accounts).totals[0]?.amount).toBe(150);
+  });
+});
+
+describe("deposit import boundaries", () => {
+  const payload = { title: "รายการเติมเงิน", headers: ["เวลาโอน", "เวลาเติม", "สถานะ", "รายละเอียด", "To", "ยอดเงิน"], rows: [
+    ["2026-10-16 20:10:00", "2026-10-17 05:07:44", "เติมเงินแล้ว", "", "to:kbank 2211233640/สุกัญญา", "200"],
+    ["2026-10-15 23:59:00", "2026-10-16 00:00:00", "เติมเงินแล้ว", "", "to:kbank 2211233640/สุกัญญา", "100"],
+    ["2026-10-16 12:00:00", "2026-10-16 23:59:59", "เติมเงินแล้ว", "", "to:kbank 2211233640/สุกัญญา", "50"],
+  ] };
+  it("uses fill date instead of transfer date, including the entire selected calendar day", () => {
+    expect(aggregate(filterDeposits(payload, "2026-10-16"), accounts).totals[0]?.amount).toBe(150);
+    expect(filterDeposits(payload, "2026-10-16").depositFilter).toEqual({ version: 1, day: "2026-10-16", included: 2, excluded: 1 });
+  });
+  it("counts only completed top-ups when status exists", () => {
+    const rows = payload.rows.slice(1).map((r, i) => r.map((v, c) => c === 2 && i === 1 ? "รอดำเนินการ" : v));
+    expect(aggregate(filterDeposits({ ...payload, rows }, "2026-10-16"), accounts).totals[0]?.amount).toBe(100);
+  });
+  it("excludes bonus-com and Thai bonus rows", () => {
+    const rows = payload.rows.slice(1).map((r, i) => r.map((v, c) => c === 3 ? (i ? "โบนัส" : "bonus-com") : v));
+    expect(filterDeposits({ ...payload, rows }, "2026-10-16").rows).toEqual([]);
+  });
+  it("never substitutes transfer time for missing fill time", () => {
+    expect(() => filterDeposits({ ...payload, headers: payload.headers.map((h) => h === "เวลาเติม" ? "อื่น" : h) }, "2026-10-16")).toThrow("เวลาเติม");
+  });
+  it("rejects legacy pre-summed deposits and summaries from another day", () => {
+    expect(() => filterDeposits({ ...payload, summed: true }, "2026-10-16")).toThrow();
+    const filtered = { ...filterDeposits(payload, "2026-10-16"), summed: true };
+    expect(() => filterDeposits(filtered, "2026-10-17")).toThrow();
+    expect(filterDeposits(filtered, "2026-10-16")).toBe(filtered);
+  });
+  it("maps Buddhist sheet date to fill date", () => {
+    expect(importDay("16/10/69")).toBe("2026-10-16");
+    expect(importDay("161069")).toBe("2026-10-16");
+  });
+  it("executes the actual deposit bookmark and copies only eligible rows", () => {
+    const cells = (row: string[]) => ({ cells: row.map((innerText) => ({ innerText })) });
+    const table = { rows: payload.rows, querySelectorAll: (selector: string) => selector === "thead th" ? payload.headers.map((innerText) => ({ innerText })) : payload.rows.map(cells) };
+    let copied = "";
+    const document = { title: payload.title, querySelectorAll: (selector: string) => selector === "table" ? [table] : [], querySelector: () => null };
+    const run = new Function("document", "window", "navigator", "prompt", "alert", DEPOSIT_BOOKMARKLET.replace(/^javascript:/, ""));
+    run(document, { isSecureContext: true }, { clipboard: { writeText: (text: string) => { copied = text; return Promise.resolve(); } } }, () => "2026-10-16", () => {});
+    const result = JSON.parse(copied);
+    expect(result.rows).toEqual([["to:kbank 2211233640/สุกัญญา", "150", "2"]]);
+    expect(aggregate(filterDeposits(result, "2026-10-16"), accounts).totals[0]?.amount).toBe(150);
   });
 });
