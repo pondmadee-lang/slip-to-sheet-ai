@@ -230,7 +230,7 @@ function FloatingImport({ tab, onDone }: { tab: string; onDone: () => void }) {
           <Button size="sm" onClick={run} disabled={busy || !parsed.count}>{busy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}บันทึกฝากลอยลงแท็บ {tab}</Button>
         </div>
       )}
-      <p className="mt-1 text-[11px] text-muted-foreground">บันทึกซ้ำจะแทนที่ยอด SOS เดิมของวันนั้น ไม่กระทบฝากลอยที่ลงมือ</p>
+      <p className="mt-1 text-[calc(11px+5pt)] text-muted-foreground">บันทึกซ้ำจะแทนที่ยอด SOS เดิมของวันนั้น ไม่กระทบฝากลอยที่ลงมือ</p>
     </section>
   );
 }

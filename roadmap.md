@@ -24,3 +24,4 @@
 - [x] Add custom date ranges A/B on home with floating, credit-cut and combined daily-net comparisons; inclusive/cross-month tests, 77 tests passed, unlocked real-sheet comparison and mobile layout verified
 - [x] Replace nav icon with the uploaded Wink Club logo (+15%), enlarge the ตารางเทพ title +20%, set favicon, and make the logo link to the Google Sheet.
 - [x] Drop the navy tint from every surface (background, cards, borders, labels) to a solid-black neutral scale, leaving the red nav labels, mint and bank colors untouched; verified unlocked desktop and mobile with no page errors.
+- [x] Audit black-background text contrast on all six pages and import/manual/selected states; add exactly 5 pt through typography tokens, improve muted/nav/delete/bank contrast, and verify 1280/390/320px without page overflow or runtime errors.

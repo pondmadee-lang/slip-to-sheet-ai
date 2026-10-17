@@ -44,7 +44,7 @@ const TABS = [
 function Field({ label, col, children }: { label: string; col?: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">{col && <span className="rounded bg-secondary px-1.5 font-mono text-[10px] text-foreground">{col}</span>}{label}</span>
+      <span className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">{col && <span className="rounded bg-secondary px-1.5 font-mono text-[calc(10px+5pt)] text-foreground">{col}</span>}{label}</span>
       {children}
     </label>
   );
@@ -76,12 +76,12 @@ function ManualPage() {
         </select>
         {day && <button type="button" onClick={() => setDay("")} className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">กลับวันนี้</button>}
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-5">
         {TABS.map(({ k, label, sub, icon: I }) => (
-          <Button variant="outline" key={k} onClick={() => setTab(k)} className={`h-auto flex-col items-start whitespace-normal rounded-xl border p-3 text-left transition ${tab === k ? "border-primary bg-primary text-primary-foreground shadow-md" : "border-border bg-card hover:border-primary/50"}`}>
+          <Button variant="outline" key={k} onClick={() => setTab(k)} className={`h-auto flex-col items-start whitespace-normal rounded-xl border p-3 text-left transition ${tab === k ? "border-primary bg-primary text-primary-foreground shadow-md hover:bg-primary hover:text-primary-foreground" : "border-border bg-card hover:border-primary/50"}`}>
             <I size={18} />
             <p className="mt-2 text-sm font-semibold">{label}</p>
-            <p className={`text-[11px] ${tab === k ? "opacity-80" : "text-muted-foreground"}`}>{sub}</p>
+            <p className={`text-[calc(11px+5pt)] ${tab === k ? "text-inherit" : "text-muted-foreground"}`}>{sub}</p>
           </Button>
         ))}
       </div>
@@ -141,7 +141,7 @@ function PendingForm({ accounts, day, special }: { accounts: MasterAccount[]; da
     <>
       {floating && <div className={`mb-4 rounded-2xl border p-4 ${isCut ? "border-destructive/40 bg-destructive/10" : "border-success/40 bg-success/10"}`}><p className="text-sm text-muted-foreground">ยอดรวม{label} · {data.tab} ({floatSum.count} รายการ){isCut ? " · หักออกจากยอดสุทธิ" : " · บวกเข้ายอดสุทธิ"}</p><p className={`font-mono text-2xl font-semibold ${isCut ? "text-destructive" : "text-success"}`}>{isCut ? "−" : "+"}{floatSum.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</p></div>}
       <form onSubmit={submit} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-        <div className="grid gap-3 sm:grid-cols-6">
+        <div className="grid gap-3 md:grid-cols-6">
           <div className="sm:col-span-2"><Field label="ผู้ทำรายการ" col="N"><input required value={author} onChange={(e) => setAuthor(e.target.value)} className={inp} /></Field></div>
           <div className="sm:col-span-1"><Field label="เวลา" col="O"><input type="time" value={time} onChange={(e) => setTime(e.target.value)} placeholder={nowHM()} className={inp} /></Field></div>
           <div className="sm:col-span-3"><Field label="บัญชี" col="P">{floating ? <input value={`${isCut ? CREDIT_CUT : FLOATING_ACCOUNT} (ไม่เข้าบัญชีใด)`} readOnly className={`${inp} text-muted-foreground`} /> : <AccountSelect accounts={accounts} value={account} onChange={setAccount} />}</Field></div>
