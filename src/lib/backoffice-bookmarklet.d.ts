@@ -1,0 +1,8 @@
+import type { BoKind, BoPayload } from "./backoffice";
+
+export function normalizeHeader(value: string): string;
+export function readBookmarkletTable(): { headers: string[]; rows: string[][] };
+export function detectColumns(payload: BoPayload): { accCol: number; amtCol: number };
+export function guessKind(title: string): BoKind;
+export function filledDate(payload: BoPayload, row: string[]): string;
+export function includeRow(payload: BoPayload, row: string[], kind: BoKind): boolean;
