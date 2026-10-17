@@ -19,3 +19,4 @@
 - [x] ตัดเครดิต: manual add/edit/delete; floating + credit cut shown and included in daily/monthly net
 - [x] Color every money amount by sign: positive green, negative red, zero white; verified on home, monthly, manual, accounts pages
 - [x] Add date-range option on daily/monthly summary pages to compare ยอดโอนลอย, ยอดตัดเครดิต and ยอดสุทธิรวม between ranges; 73 tests and browser verification
+- [x] Add custom date ranges A/B on home with floating, credit-cut and combined daily-net comparisons; inclusive/cross-month tests, 77 tests passed, unlocked real-sheet comparison and mobile layout verified

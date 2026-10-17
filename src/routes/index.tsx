@@ -9,6 +9,7 @@ import { checkToday } from "@/lib/checks";
 import { netWithExtras } from "@/lib/pending";
 import { Nav } from "@/components/Nav";
 import { DepWdImport } from "@/components/DepWdImport";
+import { DailyRangeComparison } from "@/components/DailyRangeComparison";
 import { bankClass } from "@/lib/bankStyle";
 import { Button } from "@/components/ui/button";
 import type { SlipHistory } from "@/lib/daily-review";
@@ -279,6 +280,7 @@ const dailyQuery = (tab: string) => queryOptions({ queryKey: ["daySummary", tab]
 type DaySum = Awaited<ReturnType<typeof getDaySummary>>;
 function DaySummary({ tab, tabs }: { tab: string; tabs: string[] }) {
   const { data } = useSuspenseQuery(dailyQuery(tab));
+  const qc = useQueryClient();
   const [other, setOther] = useState("");
   const otherQ = useQuery({ ...dailyQuery(other), enabled: !!other });
   const dayTabs = tabs.filter(isDailyTab);
@@ -293,6 +295,7 @@ function DaySummary({ tab, tabs }: { tab: string; tabs: string[] }) {
       <div className="mb-3 inline-block rounded-2xl border border-success/40 bg-success/10 px-4 py-2"><span className="text-sm text-muted-foreground">ฝากลอย ({data.floating.count} รายการ, ไม่รวมในบัญชี) </span><span className={`font-mono font-semibold ${amtTone(data.floating.total)}`}>+{data.floating.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</span></div>
       <div className="mb-3 ml-2 inline-block rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2"><span className="text-sm text-muted-foreground">ตัดเครดิต ({data.creditCut.count} รายการ, ไม่รวมในบัญชี) </span><span className={`font-mono font-semibold ${amtTone(-Math.abs(data.creditCut.total))}`}>{data.creditCut.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</span></div>
       {(() => { const ci = data.headers.findIndex((h) => h.column === "AF"); const net = ci < 0 ? 0 : data.rows.reduce((n, r) => n + toNum(r.values[ci] ?? ""), 0); const total = netWithExtras(net, data.floating.total, data.creditCut.total); return <div className="mb-3 ml-2 inline-block rounded-2xl border border-primary/40 bg-primary/10 px-4 py-2"><span className="text-sm text-muted-foreground">ยอดสุทธิรวมวันนี้ (สุทธิบัญชี {fmtBaht(net)} + ฝากลอย − ตัดเครดิต) </span><span className={`font-mono font-semibold ${amtTone(total)}`}>{fmtBaht(total)}</span></div>; })()}
+      <DailyRangeComparison tabs={tabs} current={tab} loadDay={(day) => qc.ensureQueryData(dailyQuery(day))} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" className="rounded-lg border-border bg-card" onClick={() => setOther(other ? "" : (dayTabs[dayTabs.indexOf(tab) - 1] ?? dayTabs[dayTabs.length - 1] ?? ""))}>{other ? "ปิดการเปรียบเทียบ" : "เปรียบเทียบกับวันอื่น"}</Button>
         {other && <select value={other} onChange={(e) => setOther(e.target.value)} aria-label="วันเปรียบเทียบ" className="h-8 rounded-md border border-input bg-card px-2 font-mono text-sm">{dayTabs.filter((t) => t !== tab).map((t) => <option key={t} value={t}>{t}</option>)}</select>}
