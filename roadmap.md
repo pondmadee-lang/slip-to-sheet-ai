@@ -25,3 +25,5 @@
 - [x] Replace nav icon with the uploaded Wink Club logo (+15%), enlarge the ตารางเทพ title +20%, set favicon, and make the logo link to the Google Sheet.
 - [x] Drop the navy tint from every surface (background, cards, borders, labels) to a solid-black neutral scale, leaving the red nav labels, mint and bank colors untouched; verified unlocked desktop and mobile with no page errors.
 - [x] Audit black-background text contrast on all six pages and import/manual/selected states; add exactly 5 pt through typography tokens, improve muted/nav/delete/bank contrast, and verify 1280/390/320px without page overflow or runtime errors.
+- [x] Monthly summary table: keep account names on one line, font −1 pt; build and 77 tests pass
+- [x] Add on-page font-size control (Aa button in nav; เล็กลง/ปกติ/ใหญ่ขึ้น/ใหญ่มาก), scaled through --font-scale typography tokens only
