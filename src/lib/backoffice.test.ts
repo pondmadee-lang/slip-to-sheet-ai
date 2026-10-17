@@ -90,11 +90,15 @@ describe("deposit import boundaries", () => {
 import { filterFloating as ff, FLOATING_BOOKMARKLET as FB } from "./backoffice";
 describe("filterFloating (SOS)", () => {
   const headers = ["ID", "เวลาโอน", "รายละเอียด", "To", "ยอดเงิน", "เวลาเติม", "สถานะ"];
-  const row = (to: string, amt: string, fill = "2026-10-16 10:00:00", st = "เติมเงินแล้ว", det = "SOS-add-credit") => ["1", "", det, to, amt, fill, st];
+  const row = (to: string, amt: string, fill = "2026-10-16 10:00:00", st = "เติมเงินแล้ว", det = "SOS-add-credit", xfer = "0000-00-00 00:00:00") => ["1", xfer, det, to, amt, fill, st];
   it("sums only completed rows without an account on the fill day = 680.03", () => {
     const rows = [row("", "100.01"), row("", "140.01"), row("", "240.00"), row("", "100.00"), row("", "50.00"), row("", "50.01"),
       row("to:ktb 7870520187/ดวงใจ", "200.02"), row("", "99", "2026-10-17 05:00:00"), row("", "77", undefined, "ยกเลิก"), row("", "55", undefined, undefined, "bonus-com")];
     expect(ff({ headers, rows }, "2026-10-16")).toMatchObject({ total: 680.03, count: 6 });
+  });
+  it("counts only rows whose transfer time is 0000-00-00 00:00:00", () => {
+    const rows = [row("", "100.01"), row("", "300", undefined, undefined, undefined, "2026-10-16 18:55:00")];
+    expect(ff({ headers, rows }, "2026-10-16")).toMatchObject({ total: 100.01, count: 1 });
   });
   it("embeds the filter in the bookmark", () => { expect(FB).toContain("เวลาเติม"); expect(FB.startsWith("javascript:")).toBe(true); });
 });
