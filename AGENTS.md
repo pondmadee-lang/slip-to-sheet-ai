@@ -10,7 +10,7 @@
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Typography increases use theme text-size tokens, not root-size changes, so readability adjustments do not enlarge every spacing and layout dimension.
+- Typography scales only through theme text-size tokens — now each token is multiplied by the user-controlled `--font-scale` var (saved in localStorage `tt-font-scale`, control in Nav) — never root-size changes, so readability adjustments do not enlarge every spacing and layout dimension.
 - Page decorations use shared PageSticker and LedgerWordmark components in non-interactive, layout-reserved slots so stickers never cover ledger controls or amounts.
 - Google Sheet ตารางเทพ is the only datastore (no database); all sheet access goes through `src/lib/sheets.server.ts` via the connector gateway, so credentials stay server-side.
 - Ledger logic (load state, dedupe, save, commands) lives in `src/lib/ledger.server.ts`, shared by web server functions and the Telegram webhook so both behave identically.
