@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { aggregate, BOOKMARKLET, detectColumns, depositDateForTab, guessKind, type BoPayload } from "./backoffice";
+import { aggregate, BOOKMARKLET, detectColumns, depositDateForTab, guessKind, readBookmarkletTable, type BoPayload } from "./backoffice";
 import type { MasterAccount } from "./ledger";
 
 const acc = (row: number, name: string): MasterAccount => {
@@ -109,7 +109,7 @@ describe("Matching WingClub top-ups", () => {
     const late = topupRow("direct", "1000");
     late[9] = "2026-10-17 05:07:44";
     p.rows.push(late);
-    document.body.innerHTML = `<table><thead><tr>${p.headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${p.rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    document.body.innerHTML = `<table><thead><tr><th colspan="12"><select><option>ทุกบัญชี</option></select></th></tr><tr>${p.headers.map((h) => `<th>${h}<span>▼</span></th>`).join("")}</tr><tr><th colspan="12">ค้นหา</th></tr></thead><tbody>${p.rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("isSecureContext", true);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
@@ -122,6 +122,55 @@ describe("Matching WingClub top-ups", () => {
       expect(copied.depositFilterVersion).toBe(2);
       expect(aggregate(copied, accounts, undefined, "deposit", "16/10/69").totals).toEqual([{ name: accounts[1]?.name, amount: 150, count: 2 }]);
       expect(aggregate(copied, accounts, undefined, "deposit", "17/10/69").totals).toEqual([{ name: accounts[1]?.name, amount: 1000, count: 1 }]);
+    } finally {
+      document.body.innerHTML = "";
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("DataTables column alignment", () => {
+  it("reads hidden and deferred cells with their original headers, keeping 1000 on the fill day", async () => {
+    const late = topupRow("direct", "1000");
+    late[9] = "2026-10-17 05:07:44";
+    const payload = topup([topupRow("auto-s", "70"), late, topupRow("bonus-com", "500")]);
+    document.body.innerHTML = `<table><thead><tr>${payload.headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody><tr><td>70</td></tr></tbody></table>`;
+    const api = {
+      columns: () => ({ header: () => ({ toArray: () => [...document.querySelectorAll("th")] }) }),
+      rows: () => ({ indexes: () => ({ toArray: () => [0, 1, 2] }) }),
+      cell: (row: number, column: number) => ({ render: () => `<span>${payload.rows[row]?.[column] ?? ""}</span>` }),
+    };
+    const jq = Object.assign(() => ({ DataTable: () => api }), { fn: { dataTable: { isDataTable: () => true } } });
+    vi.stubGlobal("jQuery", jq);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("isSecureContext", true);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    vi.spyOn(window, "alert").mockImplementation(() => {});
+    try {
+      expect(readBookmarkletTable().rows).toEqual(payload.rows);
+      window.eval(BOOKMARKLET.replace(/^javascript:/, ""));
+      await Promise.resolve();
+      expect(writeText).toHaveBeenCalledTimes(1);
+      const copied = JSON.parse(writeText.mock.calls[0]?.[0] ?? "null") as BoPayload;
+      expect(aggregate(copied, accounts, undefined, "deposit", "16/10/69").totals[0]?.amount).toBe(70);
+      expect(aggregate(copied, accounts, undefined, "deposit", "17/10/69").totals[0]?.amount).toBe(1000);
+    } finally {
+      document.body.innerHTML = "";
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+  it("does not copy a zero-account result when nonempty rows cannot be read", async () => {
+    document.body.innerHTML = `<table><thead><tr><th>To</th><th>ยอดเงิน</th><th>เวลาเติม</th></tr></thead><tbody><tr><td>unreadable</td><td>70</td><td>2026-10-16</td></tr></tbody></table>`;
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("isSecureContext", true);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    vi.spyOn(window, "alert").mockImplementation(() => {});
+    try {
+      window.eval(BOOKMARKLET.replace(/^javascript:/, ""));
+      await Promise.resolve();
+      expect(writeText).not.toHaveBeenCalled();
     } finally {
       document.body.innerHTML = "";
       vi.restoreAllMocks();
