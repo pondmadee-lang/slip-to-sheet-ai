@@ -1,5 +1,4 @@
 - [x] Rename daily tabs to DD/MM/YY from day 1
-- [x] Handle proven phantom deposit headers; preserve real blank/hidden columns, fill dates and bonus exclusion with regression tests.
 - [x] Home page: per-account in/out/fee summary for daily tab
 - [x] Summary: add deposit/withdraw/cash columns
 - [x] Unknown dropdown account → save with status รอตรวจ
@@ -21,6 +20,3 @@
 - [x] Repair bookmarklet header/hidden-column alignment while preserving fill dates, bonus exclusion and withdrawal credit cuts; 77 tests passed and Chromium verified overlapping headers with 1,000 on Oct 17 and 70 on Oct 16; live verification remains blocked above.
 - [x] Add overall net (transaction net + floating − credit cut) and selected-date daily/monthly standalone summaries; 80 tests passed; unlocked real-data verification confirmed Oct 16 overall −550,089.97, Oct 17 zero standalone amounts, 17-day monthly totals and Excel standalone sheet.
 - [x] Add manual credit-cut option with standalone positive amounts, edit/delete and day totals; protect manual rows from withdrawal reimports; unlocked create/edit/delete readback verified and temporary row removed.
-- [x] Reproduce published withdrawal bookmarklet “z is not defined”; replace function serialization with shared literal helper source and verify copied withdrawals and credit cuts in Chromium.
-- [x] Import SOS no-account top-ups as date-filtered floating deposits; 60 tests passed including safe replacement/clearing and manual preservation; unlocked preview verified six SOS = 680.03 on Oct 16, 1000 on Oct 17 and no bonuses. Live source/save verification remains blocked by freshly copied user data as noted above.
-- [x] Split bookmarks into bank deposits, withdrawals with credit cuts, and SOS floating deposits; 53 tests passed, unlocked UI verified 70 bank / 200 withdraw + 640 credit cut / 680.03 SOS routed separately; saves preserve other groups. Live source/save verification remains blocked by freshly copied source data as noted above.

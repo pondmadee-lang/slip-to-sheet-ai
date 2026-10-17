@@ -14,8 +14,7 @@
 - Ledger logic (load state, dedupe, save, commands) lives in `src/lib/ledger.server.ts`, shared by web server functions and the Telegram webhook so both behave identically.
 - Pure parsing/matching rules live in `src/lib/ledger.ts` with tests in `ledger.test.ts`.
 - Deposit import filtering, calendar-date parsing and column detection are shared with the generated bookmarklet in `src/lib/backoffice.ts`; grouped summaries retain dates and require a version that supports daily filtering before saving.
-- Bookmarklet extraction uses semantic headers and DataTables indexes; remove blank headers only outside DataTables when all body widths prove they are phantom, rejecting ambiguous widths to prevent shifted money/dates.
-- Bookmarklet helpers live in browser-safe `backoffice-bookmarklet.js`, imported as functions and raw source; never serialize function.toString() because production minification renames dependencies outside the copied code.
+- Bookmarklet extraction uses one semantic header row and DataTables column/cell APIs, never flattened headers or guessed numeric/date positions, so hidden columns cannot shift account, amount or fill-date reads.
 - Pending and floating-deposit validation and N–S row construction are shared in `src/lib/pending.ts` so create and edit cannot diverge; floating deposits reuse the existing account SUMIF rather than overwriting imported deposit totals.
 - Column C of daily tabs holds `[BANK] REF:<ref>` (sender bank + slip ref); dedupe matches the `REF:` part.
 - New slip images arrive only through Telegram; the gated web app can retry those images by Telegram identifiers and otherwise maintains the sheet.
@@ -31,8 +30,6 @@
 - Monthly aggregation and account/day projections share pure rules in `monthly.ts`; read pending charges from calculated AC in the existing batch and preserve the existing transaction-net definition to avoid quota growth and balance-semantic changes.
 - Daily/monthly standalone summaries and exports share `overallNet`/`standaloneSummary` in `monthly.ts`; apply adjustments only after date filtering, outside per-account projections, to prevent double counting and extra Sheet reads.
 - Manual credit cuts reuse pending entry validation and standalone markers; import replacement/clearing matches only import-owned rows so manual entries remain intact.
-- Imported SOS floating deposits use the existing standalone N–S markers; versioned bookmarklet summaries distinguish them from bank totals, and replacement/clearing recognizes author, type, account and source detail to protect manual rows.
-- Separate bookmarklets carry an importGroup; bank deposit saves omit floating amounts and floating-only saves never write account columns, so independently imported groups cannot overwrite each other. Extraction reads only necessary DataTables cells and respects applied source filters to reduce processing.
 
 - Telegram quick text commands were removed; manual entries are made, edited and deleted only on the web /manual page.
 - Every row-appending write goes through `serialize` + `claimRow` in sheets.server (re-check free row, write, re-read to confirm) so simultaneous slips cannot overwrite each other; edits/deletes verify the row's author/account/amount first so shifted rows are never changed by mistake.

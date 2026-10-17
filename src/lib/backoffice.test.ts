@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { aggregate, BOOKMARKLET, BOOKMARKLETS, detectColumns, depositDateForTab, guessKind, readBookmarkletTable, type BoPayload } from "./backoffice";
+import { aggregate, BOOKMARKLET, detectColumns, depositDateForTab, guessKind, readBookmarkletTable, type BoPayload } from "./backoffice";
 import type { MasterAccount } from "./ledger";
 
 const acc = (row: number, name: string): MasterAccount => {
@@ -53,58 +53,6 @@ const topupRow = (detail: string, amount: string, status = "เติมเง�
   ["1", "ref", "2026-10-16 10:00:00", "user", "name", detail, account, amount, "99999", "2026-10-16 10:01:00", status, "admin"];
 
 describe("Matching WingClub top-ups", () => {
-  it("separates bank deposits from the six SOS entries in generated bookmarks", async () => {
-    const payload = topup([topupRow("bank", "70"), ...["100.01", "140.01", "240", "100", "50", "50.01"].map((amount) => topupRow("SOS-add-credit", amount, "เติมเงินแล้ว", "")), topupRow("bonus-com sos", "500", "เติมเงินแล้ว", "")]);
-    document.body.innerHTML = `<table><thead><tr>${payload.headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${payload.rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("isSecureContext", true);
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-    vi.spyOn(window, "alert").mockImplementation(() => {});
-    try {
-      window.eval(BOOKMARKLETS.deposit.replace(/^javascript:/, ""));
-      await Promise.resolve();
-      const bank = JSON.parse(writeText.mock.calls[0]?.[0] ?? "null");
-      expect(bank.importGroup).toBe("deposit");
-      expect(bank.rows).toEqual([[to, "70", "1", "2026-10-16"]]);
-      window.eval(BOOKMARKLETS.floating.replace(/^javascript:/, ""));
-      await Promise.resolve();
-      const sos = JSON.parse(writeText.mock.calls[1]?.[0] ?? "null");
-      expect(sos.importGroup).toBe("floating");
-      expect(sos.rows).toEqual([["ฝากลอย", "680.03", "6", "2026-10-16"]]);
-    } finally { document.body.innerHTML = ""; vi.restoreAllMocks(); vi.unstubAllGlobals(); }
-  });
-  it("sums six SOS amounts as 680.03 apart from bank accounts and bonuses", () => {
-    const result = aggregate(topup([topupRow("bank", "70"), ...["100.01", "140.01", "240.00", "100.00", "50.00", "50.01"].map((amount) => topupRow("sos", amount, "เติมเงินแล้ว", "")), topupRow("bonus-com sos", "500", "เติมเงินแล้ว", ""), topupRow("sos", "900", "ยกเลิก", "")]), accounts, undefined, "deposit", "16/10/69");
-    expect(result.floating).toEqual({ amount: 680.03, count: 6 });
-    expect(result.totals).toEqual([{ name: accounts[1]?.name, amount: 70, count: 1 }]);
-  });
-  it("keeps SOS on its fill day, never its transfer day", () => {
-    const row = topupRow("sos", "680.03", "เติมเงินแล้ว", "");
-    row[9] = "2026-10-17 05:00:00";
-    expect(aggregate(topup([row]), accounts, undefined, "deposit", "16/10/69").floating.amount).toBe(0);
-    expect(aggregate(topup([row]), accounts, undefined, "deposit", "17/10/69").floating.amount).toBe(680.03);
-  });
-  it("rejects v2 summaries that silently omitted SOS before replacing imported totals", () => {
-    expect(() => aggregate({ title: "รายการเติมเงิน", headers: ["To", "ยอดเงิน", "n", "เวลาเติม"], rows: [[to, "70", "1", "2026-10-16"]], summed: true, depositFilterVersion: 2 }, accounts, undefined, "deposit", "16/10/69")).toThrow("บุ๊กมาร์กเก่า");
-  });
-  it("copies SOS-only deposits in the actual bookmarklet with dates and no bonuses", async () => {
-    const payload = topup([...["100.01", "140.01", "240", "100", "50", "50.01"].map((amount) => topupRow("sos", amount, "เติมเงินแล้ว", "")), topupRow("bonus-com", "500", "เติมเงินแล้ว", "")]);
-    document.body.innerHTML = `<table><thead><tr>${payload.headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${payload.rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("isSecureContext", true);
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-    vi.spyOn(window, "alert").mockImplementation(() => {});
-    try {
-      window.eval(BOOKMARKLET.replace(/^javascript:/, ""));
-      await Promise.resolve();
-      expect(writeText).toHaveBeenCalledTimes(1);
-      const copied = JSON.parse(writeText.mock.calls[0]?.[0] ?? "null");
-      expect(copied.rows).toEqual([["ฝากลอย", "680.03", "6", "2026-10-16"]]);
-      const result = aggregate(copied, accounts, undefined, "deposit", "16/10/69");
-      expect(result.floating).toEqual({ amount: 680.03, count: 6 });
-      expect(result.totals).toEqual([]);
-    } finally { document.body.innerHTML = ""; vi.restoreAllMocks(); vi.unstubAllGlobals(); }
-  });
   it("uses fill date rather than transfer date for the 1000 baht crossing midnight", () => {
     const late = topupRow("direct", "1000");
     late[2] = "2026-10-16 20:10:00";
@@ -171,7 +119,7 @@ describe("Matching WingClub top-ups", () => {
       await Promise.resolve();
       expect(writeText).toHaveBeenCalledTimes(1);
       const copied = JSON.parse(writeText.mock.calls[0]?.[0] ?? "null") as BoPayload;
-      expect(copied.depositFilterVersion).toBe(3);
+      expect(copied.depositFilterVersion).toBe(2);
       expect(aggregate(copied, accounts, undefined, "deposit", "16/10/69").totals).toEqual([{ name: accounts[1]?.name, amount: 150, count: 2 }]);
       expect(aggregate(copied, accounts, undefined, "deposit", "17/10/69").totals).toEqual([{ name: accounts[1]?.name, amount: 1000, count: 1 }]);
     } finally {
@@ -183,43 +131,6 @@ describe("Matching WingClub top-ups", () => {
 });
 
 describe("DataTables column alignment", () => {
-  it("aligns phantom blank headers while preserving fill dates and excluding bonuses", async () => {
-    const late = topupRow("bank", "1000");
-    late[9] = "2026-10-17 05:07:44";
-    const payload = topup([topupRow("bank", "70"), late, topupRow("bonus-com", "5.66")]);
-    const headers = [...payload.headers];
-    headers.splice(7, 0, "");
-    headers.push("");
-    document.body.innerHTML = `<table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${payload.rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("isSecureContext", true);
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-    vi.spyOn(window, "alert").mockImplementation(() => {});
-    try {
-      expect(readBookmarkletTable().headers).toEqual(payload.headers);
-      window.eval(BOOKMARKLETS.deposit.replace(/^javascript:/, ""));
-      await Promise.resolve();
-      const copied = JSON.parse(writeText.mock.calls[0]?.[0] ?? "null");
-      expect(aggregate(copied, accounts, undefined, "deposit", "16/10/69").totals[0]?.amount).toBe(70);
-      expect(aggregate(copied, accounts, undefined, "deposit", "17/10/69").totals[0]?.amount).toBe(1000);
-    } finally { document.body.innerHTML = ""; vi.restoreAllMocks(); vi.unstubAllGlobals(); }
-  });
-  it("preserves real blank columns without shifting money or dates", () => {
-    const payload = topup([topupRow("bank", "1000")]);
-    payload.headers.splice(7, 0, "");
-    payload.rows[0]?.splice(7, 0, "not an amount");
-    document.body.innerHTML = `<table><thead><tr>${payload.headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${payload.rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
-    try {
-      const extracted = readBookmarkletTable();
-      expect(extracted.headers).toEqual(payload.headers);
-      expect(aggregate({ ...extracted, title: "รายการเติมเงิน" }, accounts, undefined, "deposit", "16/10/69").totals[0]?.amount).toBe(1000);
-    } finally { document.body.innerHTML = ""; }
-  });
-  it("rejects ambiguous header mismatches instead of guessing", () => {
-    document.body.innerHTML = `<table><thead><tr><th>To</th><th></th><th>ยอดเงิน</th><th>เวลาเติม</th></tr></thead><tbody><tr><td>${to}</td><td>1000</td></tr></tbody></table>`;
-    try { expect(() => readBookmarkletTable()).toThrow("จำนวนหัวตาราง"); }
-    finally { document.body.innerHTML = ""; }
-  });
   it("reads hidden and deferred cells with their original headers, keeping 1000 on the fill day", async () => {
     const late = topupRow("direct", "1000");
     late[9] = "2026-10-17 05:07:44";
@@ -272,28 +183,6 @@ import { aggregate as agg2, BOOKMARKLET as BM } from "./backoffice";
 describe("credit cut withdrawals", () => {
   const accounts = [{ name: "อัครพล BBL 0988423331", bank: "BBL", number: "0988423331" }] as any;
   const headers = ["Datetime", "ยอดถอน", "โอนจากธนาคาร", "ยอดโอนได้"];
-  it("executes the standalone withdrawal bookmarklet without app-scoped identifiers", async () => {
-    document.title = "รายการถอน";
-    document.body.innerHTML = `<table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody><tr><td>2026-10-16</td><td>200</td><td>BBL/อัครพล/0988423331</td><td>200</td></tr><tr><td>2026-10-16</td><td>640</td><td>-</td><td>0</td></tr></tbody></table>`;
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("isSecureContext", true);
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-    vi.spyOn(window, "alert").mockImplementation(() => {});
-    try {
-      window.eval(BM.replace(/^javascript:/, ""));
-      await Promise.resolve();
-      expect(writeText).toHaveBeenCalledTimes(1);
-      const copied = JSON.parse(writeText.mock.calls[0]?.[0] ?? "null");
-      const result = agg2(copied, accounts, undefined, "withdraw");
-      expect(result.totals[0]?.amount).toBe(200);
-      expect(result.creditCut).toEqual({ amount: 640, count: 1 });
-    } finally {
-      document.title = "";
-      document.body.innerHTML = "";
-      vi.restoreAllMocks();
-      vi.unstubAllGlobals();
-    }
-  });
   it("sums rows without an account from ยอดถอน, apart from accounts", () => {
     const r = agg2({ title: "รายการถอน", headers, rows: [["t", "200.00", "BBL/อัครพล (2)/0988423331", "200.00"], ["t", "1,500.00", "", "0"], ["t", "300.00", "-", ""]] }, accounts, undefined, "withdraw");
     expect(r.creditCut).toEqual({ amount: 1800, count: 2 });

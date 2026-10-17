@@ -53,13 +53,12 @@ export const clearCarry = createServerFn({ method: "POST" }).middleware([require
 
 export const writeDepWd = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({
-    kind: z.enum(["deposit", "withdraw", "floating"]),
+    kind: z.enum(["deposit", "withdraw"]),
     tab: z.string().max(20).optional(),
     totals: z.array(z.object({ name: z.string().min(1).max(200), amount: z.number().min(0).max(1_000_000_000) })).max(600),
     creditCut: z.number().min(0).max(1_000_000_000).optional(),
-    floating: z.number().min(0).max(100_000_000).optional(),
   }).parse(d))
-  .handler(async ({ data }) => (await A()).writeDepWd(data.kind, data.totals, data.tab, data.creditCut, data.floating));
+  .handler(async ({ data }) => (await A()).writeDepWd(data.kind, data.totals, data.tab, data.creditCut));
 export const addNextDay = createServerFn({ method: "POST" }).middleware([requireUnlocked]).handler(async () => (await A()).addNextDay());
 export const getDaySummary = createServerFn({ method: "GET" }).middleware([requireUnlocked])
   .inputValidator((d: { tab: string }) => ({ tab: String(d?.tab ?? "").slice(0, 20) }))

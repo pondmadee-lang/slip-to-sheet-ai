@@ -7,67 +7,63 @@ import { toast } from "sonner";
 import { Bookmark, CheckCircle2, Circle, Download, Loader2, Save, XCircle } from "lucide-react";
 import { writeDepWd } from "@/lib/admin.functions";
 import { fmtBaht, type MasterAccount } from "@/lib/ledger";
-import { aggregate, BOOKMARKLETS, IMPORT_GROUPS, guessKind, type BoImportGroup, type BoPayload } from "@/lib/backoffice";
+import { aggregate, BOOKMARKLET, guessKind, type BoKind, type BoPayload } from "@/lib/backoffice";
 import { Button } from "@/components/ui/button";
 
 type Status = "idle" | "saving" | "done" | "error" | "skip";
 type Parsed = ReturnType<typeof parseBox>;
 
-function parseBox(text: string, accounts: MasterAccount[], kind: BoImportGroup, tab: string) {
+function parseBox(text: string, accounts: MasterAccount[], kind: BoKind, tab: string) {
   if (!text.trim()) return null;
   try {
     const p = JSON.parse(text) as BoPayload;
     if (!Array.isArray(p.rows) || !Array.isArray(p.headers)) throw new Error();
-    if (p.importGroup && p.importGroup !== kind) throw new Error("เลือกช่องให้ตรงกับบุ๊กมาร์กที่ใช้");
-    if (!p.importGroup && kind !== "withdraw") throw new Error("เปลี่ยนบุ๊กมาร์กเป็นแบบแยกกลุ่มใหม่ก่อนบันทึก");
-    return { p, ...aggregate(p, accounts, undefined, kind === "floating" ? "deposit" : kind, tab) };
+    return { p, ...aggregate(p, accounts, undefined, kind, tab) };
   } catch (e) {
-    if (e instanceof Error && /บุ๊กมาร์ก|เวลาเติม|เลือกช่อง/.test(e.message)) return { error: e.message } as const;
+    if (e instanceof Error && /บุ๊กมาร์กเก่า|เวลาเติม/.test(e.message)) return { error: e.message } as const;
     return { error: "ข้อความไม่ถูกต้อง — กดบุ๊กมาร์กบนเว็บหลังบ้านใหม่แล้ววางอีกครั้ง" } as const;
   }
 }
 
 const ok = (x: Parsed) => !!x && "totals" in x && x.cols.accCol >= 0 && x.cols.amtCol >= 0;
-const LABEL: Record<BoImportGroup, string> = { deposit: "ฝากปกติ (AD)", withdraw: "ถอน + ตัดเครดิต (AE)", floating: "ฝากลอย SOS" };
+const LABEL: Record<BoKind, string> = { deposit: "รายการฝาก (AD)", withdraw: "รายการถอน (AE)" };
 
 export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: MasterAccount[]; tabs: string[]; today: string; onDone: () => void }) {
   const qc = useQueryClient();
   const save = useServerFn(writeDepWd);
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState<Record<BoImportGroup, string>>({ deposit: "", withdraw: "", floating: "" });
+  const [text, setText] = useState<Record<BoKind, string>>({ deposit: "", withdraw: "" });
   const [tab, setTab] = useState(today);
   const parsed = {
     deposit: useMemo(() => parseBox(text.deposit, accounts, "deposit", tab), [text.deposit, accounts, tab]),
-    floating: useMemo(() => parseBox(text.floating, accounts, "floating", tab), [text.floating, accounts, tab]),
     withdraw: useMemo(() => parseBox(text.withdraw, accounts, "withdraw", tab), [text.withdraw, accounts, tab]),
   };
-  const [status, setStatus] = useState<Record<BoImportGroup, { s: Status; msg?: string }>>({ deposit: { s: "idle" }, withdraw: { s: "idle" }, floating: { s: "idle" } });
-  const running = IMPORT_GROUPS.some((k) => status[k].s === "saving");
-  const anyData = IMPORT_GROUPS.some((k) => ok(parsed[k]));
+  const [status, setStatus] = useState<Record<BoKind, { s: Status; msg?: string }>>({ deposit: { s: "idle" }, withdraw: { s: "idle" } });
+  const running = status.deposit.s === "saving" || status.withdraw.s === "saving";
+  const anyData = ok(parsed.deposit) || ok(parsed.withdraw);
 
   const show = () => {
-    setStatus({ deposit: { s: "idle" }, withdraw: { s: "idle" }, floating: { s: "idle" } });
+    setStatus({ deposit: { s: "idle" }, withdraw: { s: "idle" } });
     setTab(today);
     setOpen(true);
   };
 
-  const onPaste = (box: BoImportGroup, v: string) => {
+  const onPaste = (box: BoKind, v: string) => {
     let k = box;
     try {
-      const payload = JSON.parse(v) as BoPayload;
-      const g = payload.importGroup ?? guessKind(payload.title ?? "");
+      const g = guessKind((JSON.parse(v) as BoPayload).title ?? "");
       if (g && !text[g].trim()) k = g;
     } catch { /* ignore */ }
     setText((t) => ({ ...t, [k]: v }));
   };
 
   const runAll = async () => {
-    for (const k of IMPORT_GROUPS) {
+    for (const k of ["deposit", "withdraw"] as const) {
       const p = parsed[k];
       if (!ok(p) || !p || !("totals" in p)) { setStatus((s) => ({ ...s, [k]: { s: "skip", msg: "ไม่มีข้อมูล — ข้าม" } })); continue; }
       setStatus((s) => ({ ...s, [k]: { s: "saving" } }));
       try {
-        const r = await save({ data: { kind: k, tab, totals: (k === "floating" ? [] : p.totals).map(({ name, amount }) => ({ name, amount })), ...(k === "withdraw" ? { creditCut: p.creditCut.amount } : k === "floating" ? { floating: p.floating.amount } : {}) } });
+        const r = await save({ data: { kind: k, tab, totals: p.totals.map(({ name, amount }) => ({ name, amount })), ...(k === "withdraw" ? { creditCut: p.creditCut.amount } : {}) } });
         setStatus((s) => ({ ...s, [k]: { s: "done", msg: `คอลัมน์ ${r.col} · ${r.written} บัญชี` } }));
       } catch (e) { setStatus((s) => ({ ...s, [k]: { s: "error", msg: (e as Error).message } })); }
     }
@@ -76,7 +72,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
     onDone();
   };
 
-  const finished = (IMPORT_GROUPS).every((k) => ["done", "skip", "error"].includes(status[k].s));
+  const finished = (["deposit", "withdraw"] as const).every((k) => ["done", "skip", "error"].includes(status[k].s));
 
   return (
     <>
@@ -92,23 +88,24 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
                 <h3 className="font-display text-xl font-bold">ดึงยอดรายการฝาก - ถอน</h3>
                 <p className="mt-1 text-sm text-muted-foreground">จากเว็บหลังบ้าน → เลือกแท็บวันที่ตอนบันทึก</p>
               </div>
-              <Button onClick={() => !running && setOpen(false)} className="rounded-lg border border-border px-3 py-1 text-sm text-muted-foreground hover:bg-accent disabled:opacity-50" disabled={running}>ปิด</Button>
+              <button onClick={() => !running && setOpen(false)} className="rounded-lg border border-border px-3 py-1 text-sm text-muted-foreground hover:bg-accent disabled:opacity-50" disabled={running}>ปิด</button>
             </div>
 
             <section className="mt-4 rounded-xl border border-border bg-background/50 p-3">
               <h4 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Bookmark size={15} className="text-primary" />ขั้นที่ 1 · ติดตั้งบุ๊กมาร์ก (แทนตัวเดิม)</h4>
               <p className="mb-2 text-xs text-muted-foreground">ลากปุ่มด้านล่างไปวางที่แถบบุ๊กมาร์กของเบราว์เซอร์</p>
-              <div className="grid gap-3 sm:grid-cols-3">
-                {IMPORT_GROUPS.map((kind) => <div key={kind} className="min-w-0">
-                  <BookmarkletLink kind={kind} />
-                  <Button variant="outline" size="sm" className="mt-2 w-full" onClick={() => navigator.clipboard.writeText(BOOKMARKLETS[kind]).then(() => toast.success("คัดลอกโค้ดบุ๊กมาร์กแล้ว"))}><Bookmark size={14} />คัดลอกโค้ด</Button>
-                </div>)}
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">เลือกวันที่และกรองกลุ่มบนเว็บต้นทางก่อนกด เพื่อลดจำนวนรายการที่เว็บต้องโหลด; บุ๊กมาร์กไม่โหลดหน้าอื่นเพิ่มเติม</p>
+              <BookmarkletLink />
+              <p className="mt-2 text-xs text-muted-foreground">ถ้าลากไม่ได้: คลิกขวาที่แถบบุ๊กมาร์ก → เพิ่มหน้า → ตั้งชื่อ "ดึงไปตารางเทพ" แล้ววางโค้ดนี้ในช่อง URL</p>
+              <button onClick={() => navigator.clipboard.writeText(BOOKMARKLET).then(() => toast.success("คัดลอกโค้ดบุ๊กมาร์กแล้ว"))} className="mt-2 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-accent">คัดลอกโค้ดบุ๊กมาร์ก</button>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
+                <li>เปิด Summary → "รายการเติมเงิน" (ไม่รวมโบนัส เฉพาะเติมเงินแล้ว) เลือกวันที่ กด GO แล้วกดบุ๊กมาร์ก → วางในช่องรายการฝาก</li>
+                <li>เปิดหน้า "รายการถอน" ทำเหมือนกัน → วางในช่องรายการถอน (รายการตัดเครดิตที่ไม่มีบัญชีจะรวมแยกให้อัตโนมัติ)</li>
+                <li>กด "บันทึกฝาก+ถอนพร้อมกัน" แล้วเลือกวันที่</li>
+              </ol>
             </section>
 
             <div className="mt-4 grid gap-4 md:grid-cols-2">
-              {(IMPORT_GROUPS).map((k) => (
+              {(["deposit", "withdraw"] as const).map((k) => (
                 <Box key={k} kind={k} text={text[k]} parsed={parsed[k]} onChange={(v) => onPaste(k, v)} onClear={() => setText((t) => ({ ...t, [k]: "" }))} />
               ))}
             </div>
@@ -120,15 +117,15 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
                   {(tabs.length ? tabs : [today]).map((t) => <option key={t} value={t}>{t}{t === today ? " (วันนี้)" : ""}</option>)}
                 </select>
               </label>
-              <Button onClick={runAll} disabled={!anyData || running} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-medium text-primary-foreground disabled:opacity-50">
-                {running ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}บันทึกกลุ่มที่วางข้อมูล
-              </Button>
+              <button onClick={runAll} disabled={!anyData || running} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-medium text-primary-foreground disabled:opacity-50">
+                {running ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}บันทึกฝาก+ถอนพร้อมกัน
+              </button>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">แทนที่เฉพาะกลุ่มที่วางข้อมูลในวันที่ {tab} โดยไม่เปลี่ยนยอดกลุ่มอื่น</p>
+            <p className="mt-2 text-xs text-muted-foreground">ค่าเดิมในคอลัมน์ AD / AE ของแท็บ {tab} จะถูกแทนที่</p>
 
-            {IMPORT_GROUPS.some((k) => status[k].s !== "idle") && (
+            {(status.deposit.s !== "idle" || status.withdraw.s !== "idle") && (
               <ul className="mt-3 space-y-2">
-                {(IMPORT_GROUPS).map((k) => {
+                {(["deposit", "withdraw"] as const).map((k) => {
                   const st = status[k];
                   const p = parsed[k];
                   const n = p && "totals" in p ? p.totals.length : 0;
@@ -151,25 +148,24 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
   );
 }
 
-function Box({ kind, text, parsed, onChange, onClear }: { kind: BoImportGroup; text: string; parsed: Parsed; onChange: (v: string) => void; onClear: () => void }) {
+function Box({ kind, text, parsed, onChange, onClear }: { kind: BoKind; text: string; parsed: Parsed; onChange: (v: string) => void; onClear: () => void }) {
   const total = parsed && "totals" in parsed ? parsed.totals.reduce((s, t) => s + t.amount, 0) : 0;
   return (
     <section className="rounded-2xl border border-border bg-background/50 p-3">
-      <div className="mb-2 flex items-center"><h4 className="mr-auto text-sm font-semibold">{LABEL[kind]}</h4>{text && <Button onClick={onClear} className="text-xs text-muted-foreground hover:text-foreground">ล้าง</Button>}</div>
+      <div className="mb-2 flex items-center"><h4 className="mr-auto text-sm font-semibold">{LABEL[kind]}</h4>{text && <button onClick={onClear} className="text-xs text-muted-foreground hover:text-foreground">ล้าง</button>}</div>
       <textarea value={text} onChange={(e) => onChange(e.target.value)} rows={3} placeholder="วางที่นี่ (Ctrl+V)" className="w-full rounded-lg border border-input bg-background p-3 font-mono text-xs outline-none focus:ring-2 focus:ring-ring" />
       {parsed && "error" in parsed && <p className="mt-2 text-sm text-destructive">{parsed.error}</p>}
       {parsed && "totals" in parsed && (parsed.cols.accCol < 0 || parsed.cols.amtCol < 0 ? (
         <p className="mt-2 text-sm text-destructive">หาคอลัมน์บัญชีหรือยอดเงินไม่เจอ (หัวตาราง: {parsed.p.headers.join(", ")})</p>
       ) : (<>
-        <p className="my-2 text-sm text-muted-foreground">{parsed.totals.reduce((s, t) => s + t.count, 0) + parsed.floating.count + parsed.creditCut.count} รายการ · ยอดบัญชี <span className="font-mono text-foreground">{fmtBaht(total)}</span> ฿</p>
-        {kind !== "withdraw" && parsed.otherDates.count > 0 && <p className="mb-2 text-sm text-muted-foreground">เวลาเติมคนละวัน · ไม่รวม {parsed.otherDates.count} รายการ · {fmtBaht(parsed.otherDates.amount)} ฿</p>}
+        <p className="my-2 text-sm text-muted-foreground">{parsed.p.summed ? `${parsed.totals.reduce((s, t) => s + t.count, 0)} รายการ` : `${parsed.p.rows.length} แถว`} · รวม <span className="font-mono text-foreground">{fmtBaht(total)}</span> ฿</p>
+        {kind === "deposit" && parsed.otherDates.count > 0 && <p className="mb-2 text-sm text-muted-foreground">เวลาเติมคนละวัน · ไม่รวม {parsed.otherDates.count} รายการ · {fmtBaht(parsed.otherDates.amount)} ฿</p>}
         <div className="max-h-40 overflow-auto">
           <table className="w-full text-sm">
             <tbody>{parsed.totals.map((t) => <tr key={t.name} className="border-t border-border"><td className="py-1">{t.name}</td><td className="text-right font-mono">{t.count}</td><td className="text-right font-mono">{fmtBaht(t.amount)}</td></tr>)}</tbody>
           </table>
         </div>
         {kind === "withdraw" && parsed.creditCut.count > 0 && <p className="mt-2 rounded-lg border border-border bg-secondary/40 p-2 text-sm">ตัดเครดิต (ไม่มีบัญชี ไม่เข้าบัญชีใด) · {parsed.creditCut.count} รายการ · <span className="font-mono">{fmtBaht(parsed.creditCut.amount)}</span> ฿</p>}
-        {kind === "floating" && parsed.floating.count > 0 && <p className="mt-2 rounded-lg border border-border bg-secondary/40 p-2 text-sm">ฝากลอย SOS (ไม่มีบัญชี) · {parsed.floating.count} รายการ · <span className="font-mono">{fmtBaht(parsed.floating.amount)}</span> ฿</p>}
         {parsed.unmatched.length > 0 && (
           <div className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-xs">
             <p className="font-medium text-destructive">จับคู่ไม่ได้ {parsed.unmatched.length} รายการ (ไม่บันทึก)</p>
@@ -182,8 +178,8 @@ function Box({ kind, text, parsed, onChange, onClear }: { kind: BoImportGroup; t
 }
 
 // React blocks javascript: hrefs in JSX, so the bookmarklet URL is set directly on the element.
-function BookmarkletLink({ kind }: { kind: BoImportGroup }) {
+function BookmarkletLink() {
   const ref = useRef<HTMLAnchorElement>(null);
-  useEffect(() => { ref.current?.setAttribute("href", BOOKMARKLETS[kind]); }, [kind]);
-  return <a ref={ref} onClick={(e) => { e.preventDefault(); toast.info("ให้ลากปุ่มนี้ไปไว้ที่แถบบุ๊กมาร์ก"); }} className="inline-flex rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">📋 {LABEL[kind]}</a>;
+  useEffect(() => { ref.current?.setAttribute("href", BOOKMARKLET); }, []);
+  return <a ref={ref} onClick={(e) => { e.preventDefault(); toast.info("ให้ลากปุ่มนี้ไปไว้ที่แถบบุ๊กมาร์ก"); }} className="inline-flex rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">📋 ดึงไปตารางเทพ</a>;
 }
