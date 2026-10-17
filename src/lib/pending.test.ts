@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { netWithExtras } from "./pending";
 import { FLOATING_DEPOSIT, pendingAmountSchema, pendingValues } from "./pending";
 
 describe("signed pending balances", () => {
@@ -34,9 +35,7 @@ d2("floating deposit not credited to an account", () => {
   });
 });
 
-import { netWithExtras as nwe } from "./pending";
-import { describe as d2, it as i2, expect as e2 } from "vitest";
-d2("netWithExtras", () => {
-  i2("adds floating deposits and subtracts credit cuts", () => { e2(nwe(1000, 680.03, 450.5)).toBe(1229.53); });
-  i2("treats a negative-stored credit cut the same as positive", () => { e2(nwe(0, 0, -200)).toBe(-200); });
+describe("netWithExtras", () => {
+  it("adds floating deposits and subtracts credit cuts", () => { expect(netWithExtras(1000, 680.03, 450.5)).toBe(1229.53); });
+  it("treats a negative-stored credit cut the same as positive", () => { expect(netWithExtras(0, 0, -200)).toBe(-200); });
 });
