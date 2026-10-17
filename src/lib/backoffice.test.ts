@@ -183,6 +183,28 @@ import { aggregate as agg2, BOOKMARKLET as BM } from "./backoffice";
 describe("credit cut withdrawals", () => {
   const accounts = [{ name: "อัครพล BBL 0988423331", bank: "BBL", number: "0988423331" }] as any;
   const headers = ["Datetime", "ยอดถอน", "โอนจากธนาคาร", "ยอดโอนได้"];
+  it("executes the standalone withdrawal bookmarklet without app-scoped identifiers", async () => {
+    document.title = "รายการถอน";
+    document.body.innerHTML = `<table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody><tr><td>2026-10-16</td><td>200</td><td>BBL/อัครพล/0988423331</td><td>200</td></tr><tr><td>2026-10-16</td><td>640</td><td>-</td><td>0</td></tr></tbody></table>`;
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("isSecureContext", true);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    vi.spyOn(window, "alert").mockImplementation(() => {});
+    try {
+      window.eval(BM.replace(/^javascript:/, ""));
+      await Promise.resolve();
+      expect(writeText).toHaveBeenCalledTimes(1);
+      const copied = JSON.parse(writeText.mock.calls[0]?.[0] ?? "null");
+      const result = agg2(copied, accounts, undefined, "withdraw");
+      expect(result.totals[0]?.amount).toBe(200);
+      expect(result.creditCut).toEqual({ amount: 640, count: 1 });
+    } finally {
+      document.title = "";
+      document.body.innerHTML = "";
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
   it("sums rows without an account from ยอดถอน, apart from accounts", () => {
     const r = agg2({ title: "รายการถอน", headers, rows: [["t", "200.00", "BBL/อัครพล (2)/0988423331", "200.00"], ["t", "1,500.00", "", "0"], ["t", "300.00", "-", ""]] }, accounts, undefined, "withdraw");
     expect(r.creditCut).toEqual({ amount: 1800, count: 2 });

@@ -15,6 +15,7 @@
 - Pure parsing/matching rules live in `src/lib/ledger.ts` with tests in `ledger.test.ts`.
 - Deposit import filtering, calendar-date parsing and column detection are shared with the generated bookmarklet in `src/lib/backoffice.ts`; grouped summaries retain dates and require a version that supports daily filtering before saving.
 - Bookmarklet extraction uses one semantic header row and DataTables column/cell APIs, never flattened headers or guessed numeric/date positions, so hidden columns cannot shift account, amount or fill-date reads.
+- Bookmarklet helpers live in browser-safe `backoffice-bookmarklet.js`, imported as functions and raw source; never serialize function.toString() because production minification renames dependencies outside the copied code.
 - Pending and floating-deposit validation and N–S row construction are shared in `src/lib/pending.ts` so create and edit cannot diverge; floating deposits reuse the existing account SUMIF rather than overwriting imported deposit totals.
 - Column C of daily tabs holds `[BANK] REF:<ref>` (sender bank + slip ref); dedupe matches the `REF:` part.
 - New slip images arrive only through Telegram; the gated web app can retry those images by Telegram identifiers and otherwise maintains the sheet.

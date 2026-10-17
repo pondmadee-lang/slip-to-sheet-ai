@@ -20,3 +20,4 @@
 - [x] Repair bookmarklet header/hidden-column alignment while preserving fill dates, bonus exclusion and withdrawal credit cuts; 77 tests passed and Chromium verified overlapping headers with 1,000 on Oct 17 and 70 on Oct 16; live verification remains blocked above.
 - [x] Add overall net (transaction net + floating − credit cut) and selected-date daily/monthly standalone summaries; 80 tests passed; unlocked real-data verification confirmed Oct 16 overall −550,089.97, Oct 17 zero standalone amounts, 17-day monthly totals and Excel standalone sheet.
 - [x] Add manual credit-cut option with standalone positive amounts, edit/delete and day totals; protect manual rows from withdrawal reimports; unlocked create/edit/delete readback verified and temporary row removed.
+- [x] Reproduce published withdrawal bookmarklet “z is not defined”; replace function serialization with shared literal helper source and verify copied withdrawals and credit cuts in Chromium.
