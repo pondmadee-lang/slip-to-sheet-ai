@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Nav } from "@/components/Nav";
+import { PageSticker } from "@/components/PageSticker";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { FlaskConical, Search } from "lucide-react";
@@ -42,7 +43,7 @@ function MappingPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
       <Nav />
-      <h1 className="font-display text-3xl font-bold">Slip Mapping</h1>
+      <div className="flex items-center justify-between gap-3"><h1 className="font-display text-3xl font-bold">Slip Mapping</h1><PageSticker name="shark" className="-rotate-6" /></div>
       <p className="mt-1 text-sm text-muted-foreground">ใช้ 5 ตัวท้ายของทุกบัญชี: สลิปจากกสิกร ใช้ 4 ตัวหน้า (xxx-x-x####-x) · สลิปจาก SCB / KTB / อื่นๆ ใช้ 4 ตัวท้าย · รหัสซ้ำแต่คนละธนาคาร ระบบแยกให้เอง</p>
 
       <Simulator accounts={data.accounts} />
@@ -77,6 +78,7 @@ function MappingPage() {
           </table>
         </div>
       </section>
+      <div className="mt-8 flex justify-start pl-4"><PageSticker name="cat" className="rotate-6" /></div>
     </div>
   );
 }

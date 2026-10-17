@@ -47,7 +47,7 @@
   --color-ring: var(--ring);
   --color-success: var(--success);
   --font-sans: "Noto Sans Thai", "IBM Plex Sans Thai", ui-sans-serif, sans-serif;
-  --font-display: "Kanit", "Noto Sans Thai", sans-serif;
+  --font-display: "Mali", "Noto Sans Thai", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --color-ring-offset-background: var(--background);
   --color-chart-1: var(--chart-1);
@@ -121,7 +121,7 @@
     text-rendering: optimizeLegibility;
     font-feature-settings: "tnum";
   }
-  h1, h2, h3 { letter-spacing: -0.01em; }
+  h1, h2, h3 { letter-spacing: 0; }
 }
 
 /* Official-ish bank brand colors */
@@ -155,3 +155,13 @@
   ::selection { background: color-mix(in oklab, var(--primary) 35%, transparent); }
 }
 .glass { background: color-mix(in oklab, var(--card) 75%, transparent); backdrop-filter: blur(14px); }
+
+@keyframes sticker-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -4px; }
+}
+.sticker-float { animation: sticker-float 6s ease-in-out infinite; }
+.sticker-float-delayed { animation-delay: -3s; animation-duration: 7s; }
+@media (prefers-reduced-motion: reduce) {
+  .sticker-float { animation: none; }
+}
