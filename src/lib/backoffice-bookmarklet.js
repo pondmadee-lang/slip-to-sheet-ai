@@ -1,7 +1,7 @@
 export function normalizeHeader(value) {
   return value.replace(/[\u200B-\u200D\uFEFF↑↓▲▼▴▾]/g, "").replace(/\s+/g, " ").trim();
 }
-export function readBookmarkletTable() {
+export function readBookmarkletTable(group = "auto") {
   const text = (element) => (element.textContent ?? "").trim();
   const score = (headers) => headers.reduce((n, h) => n + (/^(to|โอนจากธนาคาร|ยอดเงิน|ยอดโอนได้|เวลาเติม)$/i.test(normalizeHeader(h)) ? 1 : 0), 0);
   const candidates = [...document.querySelectorAll("table")].map((table) => {
@@ -19,7 +19,9 @@ export function readBookmarkletTable() {
   if (jq?.fn?.dataTable?.isDataTable(table)) {
     const api = jq(table).DataTable();
     headers = api.columns().header().toArray().map(text);
+    const needed = headers.map((h) => group === "auto" || /^(to|โอนจากธนาคาร|ยอดโอนได้|ยอดเงิน|ยอดเติม|ยอดฝาก|จำนวนเงิน|ยอดถอน|amount|เวลาเติม|รายละเอียด|detail|description|สถานะ|status)$/i.test(normalizeHeader(h)));
     rows = api.rows({ search: "applied" }).indexes().toArray().map((index) => headers.map((_, column) => {
+      if (!needed[column]) return "";
       const cell = document.createElement("div");
       cell.innerHTML = String(api.cell(index, column).render("display") ?? "");
       return text(cell);
@@ -32,8 +34,8 @@ export function readBookmarkletTable() {
 export function detectColumns(p) {
   const h = p.headers.map(normalizeHeader);
   const accountPattern = /\/\s*(\d[\d-]{5,})\s*$|(\d[\d-]{5,})\s*\//;
-  const accHits = h.map((_, i) => p.rows.filter((r) => accountPattern.test(r[i] ?? "")).length);
   const named = h.findIndex((x) => /^to$/i.test(x) || x === "โอนจากธนาคาร");
+  const accHits = named >= 0 ? [] : h.map((_, i) => p.rows.filter((r) => accountPattern.test(r[i] ?? "")).length);
   const detected = accHits.indexOf(Math.max(...accHits, 0));
   const accCol = named >= 0 ? named : accHits[detected] ? detected : -1;
   const pref = ["ยอดโอนได้", "ยอดเงิน", "ยอดเติม", "ยอดฝาก", "จำนวนเงิน", "ยอดถอน", "Amount"];

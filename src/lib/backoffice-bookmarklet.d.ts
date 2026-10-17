@@ -1,7 +1,7 @@
-import type { BoKind, BoPayload } from "./backoffice";
+import type { BoKind, BoPayload, BoImportGroup } from "./backoffice";
 
 export function normalizeHeader(value: string): string;
-export function readBookmarkletTable(): { headers: string[]; rows: string[][] };
+export function readBookmarkletTable(group?: BoImportGroup | "auto"): { headers: string[]; rows: string[][] };
 export function detectColumns(payload: BoPayload): { accCol: number; amtCol: number };
 export function guessKind(title: string): BoKind;
 export function isFloatingRow(payload: BoPayload, row: string[], accCol: number): boolean;
