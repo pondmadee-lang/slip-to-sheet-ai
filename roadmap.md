@@ -16,3 +16,4 @@
 
 - [x] Filter deposit imports by เวลาเติม calendar day, completed status and no bonuses; 19 related tests and actual browser bookmark extraction passed; no sheet totals changed.
 - [x] Separate "ฝากลอย SOS" import (completed, no bank account, by เวลาเติม) independent of the normal deposit button
+- [x] ตัดเครดิต: manual add/edit/delete; floating + credit cut shown and included in daily/monthly net

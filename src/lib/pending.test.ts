@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { netWithExtras } from "./pending";
 import { FLOATING_DEPOSIT, pendingAmountSchema, pendingValues } from "./pending";
 
 describe("signed pending balances", () => {
@@ -32,4 +33,9 @@ d2("floating deposit not credited to an account", () => {
   i2("sums only floating rows", () => {
     e2(ft([{ type: "ฝากลอย", amount: "1,000" }, { type: "อื่นๆ", amount: 50 }, { type: "ฝากลอย", amount: 200.5 }])).toEqual({ total: 1200.5, count: 2 });
   });
+});
+
+describe("netWithExtras", () => {
+  it("adds floating deposits and subtracts credit cuts", () => { expect(netWithExtras(1000, 680.03, 450.5)).toBe(1229.53); });
+  it("treats a negative-stored credit cut the same as positive", () => { expect(netWithExtras(0, 0, -200)).toBe(-200); });
 });

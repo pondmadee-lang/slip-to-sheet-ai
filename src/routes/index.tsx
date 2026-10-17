@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Check, ChevronLeft, ChevronRight, Loader2, Pencil, RefreshCw, Trash2, AlertTriangle, Download } from "lucide-react";
 import { addNextDay, clearCarry, clearDepWd, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
 import { checkToday } from "@/lib/checks";
+import { netWithExtras } from "@/lib/pending";
 import { Nav } from "@/components/Nav";
 import { DepWdImport } from "@/components/DepWdImport";
 import { bankClass } from "@/lib/bankStyle";
@@ -282,6 +283,7 @@ function DaySummary({ tab }: { tab: string }) {
       <h2 className="mb-3 font-display text-lg font-semibold">สรุปรายบัญชีรายวัน · {data.tab}</h2>
       <div className="mb-3 inline-block rounded-2xl border border-success/40 bg-success/10 px-4 py-2"><span className="text-sm text-muted-foreground">ฝากลอย ({data.floating.count} รายการ, ไม่รวมในบัญชี) </span><span className="font-mono font-semibold text-success">+{data.floating.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</span></div>
       <div className="mb-3 ml-2 inline-block rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2"><span className="text-sm text-muted-foreground">ตัดเครดิต ({data.creditCut.count} รายการ, ไม่รวมในบัญชี) </span><span className="font-mono font-semibold text-destructive">{data.creditCut.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</span></div>
+      {(() => { const ci = data.headers.findIndex((h) => h.column === "AF"); const net = ci < 0 ? 0 : data.rows.reduce((n, r) => n + toNum(r.values[ci] ?? ""), 0); const total = netWithExtras(net, data.floating.total, data.creditCut.total); return <div className="mb-3 ml-2 inline-block rounded-2xl border border-primary/40 bg-primary/10 px-4 py-2"><span className="text-sm text-muted-foreground">ยอดสุทธิรวมวันนี้ (สุทธิบัญชี {fmtBaht(net)} + ฝากลอย − ตัดเครดิต) </span><span className={`font-mono font-semibold ${total < 0 ? "text-destructive" : "text-success"}`}>{fmtBaht(total)}</span></div>; })()}
 
       <div className="max-h-[42rem] overflow-auto border border-border">
         <table className="w-full min-w-[1650px] text-sm">

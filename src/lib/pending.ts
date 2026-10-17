@@ -27,3 +27,8 @@ export function floatingTotal(rows: { type: string; amount: unknown }[], kind: s
   }
   return { total: Math.round(total * 100) / 100, count };
 }
+
+/** Day/month net including off-account items: floating deposits add, credit cuts subtract (stored as positive magnitudes). */
+export function netWithExtras(net: number, floating: number, creditCut: number) {
+  return Math.round((net + floating - Math.abs(creditCut)) * 100) / 100;
+}

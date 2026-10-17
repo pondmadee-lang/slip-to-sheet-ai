@@ -8,6 +8,7 @@ import { getMonthly } from "@/lib/admin.functions";
 import { fmtBaht, dg } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
 import { Button } from "@/components/ui/button";
+import { netWithExtras } from "@/lib/pending";
 
 const monthQuery = (month: string) => queryOptions({ queryKey: ["monthly", month], queryFn: () => getMonthly({ data: { month } }), staleTime: Infinity, retry: false });
 const MONTHS = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -73,9 +74,13 @@ function MonthlyPage() {
   const cutDays = (data.creditCut ?? []).filter((f) => allowed.has(f.day) && f.count > 0);
   const cutTotal = Math.round(cutDays.reduce((n, f) => n + f.total, 0) * 100) / 100;
   const cutCount = cutDays.reduce((n, f) => n + f.count, 0);
+  const extra = new Map<string, { float: number; cut: number }>();
+  for (const f of data.floating ?? []) extra.set(f.day, { float: f.total, cut: 0 });
+  for (const c of data.creditCut ?? []) extra.set(c.day, { float: extra.get(c.day)?.float ?? 0, cut: c.total });
+  const grandNet = netWithExtras(totals.net, floatTotal, cutTotal);
   const exportData = async () => {
     setExporting(true);
-    try { await exportXlsx(data.month, selected, accounts, days, totals); }
+    try { await exportXlsx(data.month, selected, accounts, days, totals, selected ? null : { extra, floatTotal, cutTotal, grandNet }); }
     catch { toast.error("ดาวน์โหลดไม่สำเร็จ กรุณาลองใหม่"); }
     finally { setExporting(false); }
   };
@@ -110,6 +115,7 @@ function MonthlyPage() {
       {columns.map(([k, l]) => <div key={k} className="min-w-0"><p className="text-xs text-muted-foreground">{l}</p><p className={`mt-1 break-words font-mono text-xl ${k === "net" ? (totals[k] < 0 ? "text-destructive" : "text-success") : ""}`}>{fmtBaht(totals[k])}<span className="ml-1 text-xs text-muted-foreground">฿</span></p></div>)}
       {!selected && <div className="min-w-0"><p className="text-xs text-muted-foreground">ฝากลอย (ไม่เข้าบัญชีใด) · {floatCount} รายการ</p><p className="mt-1 break-words font-mono text-xl text-success">+{fmtBaht(floatTotal)}<span className="ml-1 text-xs text-muted-foreground">฿</span></p></div>}
       {!selected && <div className="min-w-0"><p className="text-xs text-muted-foreground">ตัดเครดิต (ไม่เข้าบัญชีใด) · {cutCount} รายการ</p><p className="mt-1 break-words font-mono text-xl text-destructive">{fmtBaht(cutTotal)}<span className="ml-1 text-xs text-muted-foreground">฿</span></p></div>}
+      {!selected && <div className="min-w-0"><p className="text-xs text-muted-foreground">ยอดสุทธิรวม (สุทธิ + ฝากลอย − ตัดเครดิต)</p><p className={`mt-1 break-words font-mono text-xl ${grandNet < 0 ? "text-destructive" : "text-success"}`}>{fmtBaht(grandNet)}<span className="ml-1 text-xs text-muted-foreground">฿</span></p></div>}
     </section>
     {!selected && floatDays.length > 0 && <div className="mb-6 rounded-md border border-border p-3 text-sm"><p className="mb-2 text-xs text-muted-foreground">ฝากลอยรายวัน (แยกจากยอดบัญชี)</p><div className="flex flex-wrap gap-x-5 gap-y-1">{floatDays.map((f) => <span key={f.day} className="font-mono">{displayDay(f.day)}: +{fmtBaht(f.total)}</span>)}</div></div>}
     {!selected && cutDays.length > 0 && <div className="mb-6 rounded-md border border-border p-3 text-sm"><p className="mb-2 text-xs text-muted-foreground">ตัดเครดิตรายวัน (แยกจากยอดบัญชี)</p><div className="flex flex-wrap gap-x-5 gap-y-1">{cutDays.map((f) => <span key={f.day} className="font-mono">{displayDay(f.day)}: {fmtBaht(f.total)}</span>)}</div></div>}
@@ -121,24 +127,30 @@ function MonthlyPage() {
       {tab === "acc" && <input aria-label="ค้นหาบัญชี" placeholder="ค้นหาชื่อ / ธนาคาร / เลขบัญชี" value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-72" />}
     </div>
     <section role="tabpanel" aria-label={tab === "acc" ? "สรุปรายบัญชี" : tab === "day" ? "สรุปรายวัน" : "สรุปหมวดหมู่"}>
-      {tab === "category" ? <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-border text-xs text-muted-foreground"><th className="py-3 text-left">หมวดหมู่</th><th className="text-right">ยอดรวม (บาท)</th><th className="text-right">บัญชีที่มียอด</th></tr></thead><tbody>{columns.map(([k, l]) => <tr key={k} className="border-b border-border"><td className="py-3">{l}</td><td className="text-right font-mono">{fmtBaht(totals[k])}</td><td className="text-right font-mono text-muted-foreground">{accounts.filter((a) => a[k] !== 0).length}</td></tr>)}</tbody></table></div> : <SummaryTable rows={tab === "acc" ? visibleAccounts.map((a) => ({ ...a, title: a.name })) : days.map((d) => ({ ...d, title: displayDay(d.day) }))} label={tab === "acc" ? "บัญชี" : "วัน"} />}
+      {tab === "category" ? <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-border text-xs text-muted-foreground"><th className="py-3 text-left">หมวดหมู่</th><th className="text-right">ยอดรวม (บาท)</th><th className="text-right">บัญชีที่มียอด</th></tr></thead><tbody>{columns.map(([k, l]) => <tr key={k} className="border-b border-border"><td className="py-3">{l}</td><td className="text-right font-mono">{fmtBaht(totals[k])}</td><td className="text-right font-mono text-muted-foreground">{accounts.filter((a) => a[k] !== 0).length}</td></tr>)}{!selected && <><tr className="border-b border-border"><td className="py-3">ยอดโอนลอย (ฝากลอย)</td><td className="text-right font-mono text-success">+{fmtBaht(floatTotal)}</td><td className="text-right font-mono text-muted-foreground">{floatCount} รายการ</td></tr><tr className="border-b border-border"><td className="py-3">ยอดตัดเครดิต</td><td className="text-right font-mono text-destructive">−{fmtBaht(Math.abs(cutTotal))}</td><td className="text-right font-mono text-muted-foreground">{cutCount} รายการ</td></tr><tr className="border-b border-border font-semibold"><td className="py-3">ยอดสุทธิรวม</td><td className={`text-right font-mono ${grandNet < 0 ? "text-destructive" : "text-success"}`}>{fmtBaht(grandNet)}</td><td /></tr></>}</tbody></table></div> : <SummaryTable rows={tab === "acc" ? visibleAccounts.map((a) => ({ ...a, title: a.name })) : days.map((d) => ({ ...d, title: displayDay(d.day) }))} label={tab === "acc" ? "บัญชี" : "วัน"} extra={tab === "day" && !selected ? extra : undefined} />}
     </section>
   </div>;
 }
 
-function SummaryTable({ rows, label }: { rows: (Amounts & { title: string; count: number })[]; label: string }) {
+function SummaryTable({ rows, label, extra }: { rows: (Amounts & { title: string; count: number; day?: string })[]; label: string; extra?: Map<string, { float: number; cut: number }> | undefined }) {
   const totals = totalAmounts(rows);
-  return <div className="overflow-x-auto"><table className="w-full min-w-[1120px] text-sm"><thead className="text-xs text-muted-foreground"><tr className="border-b border-border"><th className="min-w-52 py-3 pr-5 text-left">{label}</th>{columns.map(([k, l]) => <th key={k} className="whitespace-nowrap px-3 text-right">{l}</th>)}<th className="px-3 text-right">รายการเงิน</th></tr></thead><tbody>{rows.map((r) => <tr key={r.title} className="border-b border-border hover:bg-accent/30"><td className="py-3 pr-5">{r.title}</td>{columns.map(([k]) => <td key={k} className={`px-3 text-right font-mono ${k === "net" ? (r[k] < 0 ? "text-destructive" : "text-success") : ""}`}>{fmtBaht(r[k])}</td>)}<td className="px-3 text-right font-mono text-muted-foreground">{r.count}</td></tr>)}{!rows.length && <tr><td colSpan={10} className="py-10 text-center text-muted-foreground">ไม่มีข้อมูลที่ตรงกับการเลือก</td></tr>}</tbody>{rows.length > 0 && <tfoot><tr className="border-t-2 border-border bg-secondary/40 font-semibold"><td className="py-3 pr-5">รวม</td>{columns.map(([k]) => <td key={k} className="px-3 text-right font-mono">{fmtBaht(totals[k])}</td>)}<td className="px-3 text-right font-mono">{rows.reduce((n, r) => n + r.count, 0)}</td></tr></tfoot>}</table></div>;
+  const ex = (r: { day?: string }) => extra?.get(r.day ?? "") ?? { float: 0, cut: 0 };
+  const sumF = rows.reduce((n, r) => n + ex(r).float, 0), sumC = rows.reduce((n, r) => n + ex(r).cut, 0);
+  const tone = (v: number) => (v < 0 ? "text-destructive" : "text-success");
+  return <div className="overflow-x-auto"><table className="w-full min-w-[1120px] text-sm"><thead className="text-xs text-muted-foreground"><tr className="border-b border-border"><th className="min-w-52 py-3 pr-5 text-left">{label}</th>{columns.map(([k, l]) => <th key={k} className="whitespace-nowrap px-3 text-right">{l}</th>)}{extra && <><th className="whitespace-nowrap px-3 text-right">ยอดโอนลอย</th><th className="whitespace-nowrap px-3 text-right">ยอดตัดเครดิต</th><th className="whitespace-nowrap px-3 text-right">สุทธิรวม</th></>}<th className="px-3 text-right">รายการเงิน</th></tr></thead><tbody>{rows.map((r) => <tr key={r.title} className="border-b border-border hover:bg-accent/30"><td className="py-3 pr-5">{r.title}</td>{columns.map(([k]) => <td key={k} className={`px-3 text-right font-mono ${k === "net" ? tone(r[k]) : ""}`}>{fmtBaht(r[k])}</td>)}{extra && <><td className="px-3 text-right font-mono text-success">{fmtBaht(ex(r).float)}</td><td className="px-3 text-right font-mono text-destructive">{fmtBaht(-Math.abs(ex(r).cut))}</td><td className={`px-3 text-right font-mono font-semibold ${tone(netWithExtras(r.net, ex(r).float, ex(r).cut))}`}>{fmtBaht(netWithExtras(r.net, ex(r).float, ex(r).cut))}</td></>}<td className="px-3 text-right font-mono text-muted-foreground">{r.count}</td></tr>)}{!rows.length && <tr><td colSpan={13} className="py-10 text-center text-muted-foreground">ไม่มีข้อมูลที่ตรงกับการเลือก</td></tr>}</tbody>{rows.length > 0 && <tfoot><tr className="border-t-2 border-border bg-secondary/40 font-semibold"><td className="py-3 pr-5">รวม</td>{columns.map(([k]) => <td key={k} className="px-3 text-right font-mono">{fmtBaht(totals[k])}</td>)}{extra && <><td className="px-3 text-right font-mono">{fmtBaht(sumF)}</td><td className="px-3 text-right font-mono">{fmtBaht(-Math.abs(sumC))}</td><td className="px-3 text-right font-mono">{fmtBaht(netWithExtras(totals.net, sumF, sumC))}</td></>}<td className="px-3 text-right font-mono">{rows.reduce((n, r) => n + r.count, 0)}</td></tr></tfoot>}</table></div>;
 }
 
-async function exportXlsx(month: string, account: string, accounts: Monthly["accounts"], days: (Amounts & { day: string; count: number })[], totals: Amounts) {
+async function exportXlsx(month: string, account: string, accounts: Monthly["accounts"], days: (Amounts & { day: string; count: number })[], totals: Amounts, ext: { extra: Map<string, { float: number; cut: number }>; floatTotal: number; cutTotal: number; grandNet: number } | null) {
   const X = await import("xlsx");
   const wb = X.utils.book_new();
   const headers = columns.map(([, l]) => l);
   const values = (r: Amounts) => columns.map(([k]) => r[k]);
   const acc = X.utils.aoa_to_sheet([["บัญชี", ...headers, "รายการเงิน"], ...accounts.map((a) => [a.name, ...values(a), a.count]), ["รวม", ...values(totals), accounts.reduce((n, a) => n + a.count, 0)]]);
-  const daily = X.utils.aoa_to_sheet([["วัน", ...headers, "รายการเงิน"], ...days.map((d) => [displayDay(d.day), ...values(d), d.count])]);
-  const categories = X.utils.aoa_to_sheet([["หมวดหมู่", "ยอดรวม (บาท)", "บัญชีที่มียอด"], ...columns.map(([k, l]) => [l, totals[k], accounts.filter((a) => a[k] !== 0).length]), [], ["สุทธิรายการเงิน", "รับเงิน − ย้ายเงิน − กดเงิน − ค่าธรรมเนียม; ไม่ใช่ยอดคงเหลือปลายเดือน"], ["ขอบเขต", account || "ทุกบัญชี"], ["รายการเงิน", "นับเฉพาะสถานะสำเร็จ; ฝาก ถอน ค่าคงค้างแสดงแยกจากสุทธิ"]]);
+  const e = (day: string) => ext?.extra.get(day) ?? { float: 0, cut: 0 };
+  const daily = X.utils.aoa_to_sheet(ext
+    ? [["วัน", ...headers, "ยอดโอนลอย", "ยอดตัดเครดิต", "สุทธิรวม", "รายการเงิน"], ...days.map((d) => [displayDay(d.day), ...values(d), e(d.day).float, -Math.abs(e(d.day).cut), netWithExtras(d.net, e(d.day).float, e(d.day).cut), d.count])]
+    : [["วัน", ...headers, "รายการเงิน"], ...days.map((d) => [displayDay(d.day), ...values(d), d.count])]);
+  const categories = X.utils.aoa_to_sheet([["หมวดหมู่", "ยอดรวม (บาท)", "บัญชีที่มียอด"], ...columns.map(([k, l]) => [l, totals[k], accounts.filter((a) => a[k] !== 0).length]), ...(ext ? [["ยอดโอนลอย", ext.floatTotal, ""], ["ยอดตัดเครดิต", -Math.abs(ext.cutTotal), ""], ["ยอดสุทธิรวม", ext.grandNet, ""]] : []), [], ["สุทธิรายการเงิน", "รับเงิน − ย้ายเงิน − กดเงิน − ค่าธรรมเนียม; ไม่ใช่ยอดคงเหลือปลายเดือน"], ["ขอบเขต", account || "ทุกบัญชี"], ["รายการเงิน", "นับเฉพาะสถานะสำเร็จ; ฝาก ถอน ค่าคงค้างแสดงแยกจากสุทธิ"]]);
   acc["!cols"] = [{ wch: 45 }, ...Array(9).fill({ wch: 19 })];
   daily["!cols"] = [{ wch: 16 }, ...Array(9).fill({ wch: 19 })];
   categories["!cols"] = [{ wch: 24 }, { wch: 85 }, { wch: 18 }];
