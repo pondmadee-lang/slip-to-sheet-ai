@@ -113,19 +113,23 @@ describe("Matching WingClub top-ups", () => {
 });
 
 describe("bookmarklet table extraction", () => {
-  it.each(["empty", "throws", "all pages"])("handles DataTables %s without losing visible rows", (mode) => {
+  it.each(["empty", "throws", "all pages", "deferred"])("handles DataTables %s without losing visible rows", (mode) => {
     document.body.innerHTML = '<table><tbody><tr><td>bank</td><td>70</td></tr></tbody></table>';
     const table = document.querySelector("table");
     if (!table) throw new Error("Missing fixture table");
     const extra = document.createElement("tr");
     extra.innerHTML = "<td>other</td><td>80</td>";
+    const nodes = mode === "all pages" ? [...table.rows, extra] : mode === "deferred" ? [...table.rows, null] : [];
     const jq = Object.assign(() => ({ DataTable: () => {
       if (mode === "throws") throw new Error("Unavailable API");
-      return { rows: () => ({ nodes: () => ({ toArray: () => mode === "all pages" ? [...table.rows, extra] : [] }) }) };
+      return {
+        rows: () => ({ indexes: () => ({ toArray: () => nodes.map((_, i) => i) }), nodes: () => ({ toArray: () => nodes }) }),
+        cells: () => ({ render: () => ({ toArray: () => ["<span>other</span>", "80"] }) }),
+      };
     } }), { fn: { dataTable: { isDataTable: () => true } } });
     vi.stubGlobal("jQuery", jq);
     try {
-      expect(readTableRows(table)).toEqual(mode === "all pages" ? [["bank", "70"], ["other", "80"]] : [["bank", "70"]]);
+      expect(readTableRows(table)).toEqual(mode === "all pages" || mode === "deferred" ? [["bank", "70"], ["other", "80"]] : [["bank", "70"]]);
     } finally {
       document.body.innerHTML = "";
       vi.unstubAllGlobals();
