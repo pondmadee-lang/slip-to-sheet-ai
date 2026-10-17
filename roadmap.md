@@ -21,4 +21,4 @@
 - [x] Add overall net (transaction net + floating − credit cut) and selected-date daily/monthly standalone summaries; 80 tests passed; unlocked real-data verification confirmed Oct 16 overall −550,089.97, Oct 17 zero standalone amounts, 17-day monthly totals and Excel standalone sheet.
 - [x] Add manual credit-cut option with standalone positive amounts, edit/delete and day totals; protect manual rows from withdrawal reimports; unlocked create/edit/delete readback verified and temporary row removed.
 - [x] Reproduce published withdrawal bookmarklet “z is not defined”; replace function serialization with shared literal helper source and verify copied withdrawals and credit cuts in Chromium.
-- [ ] Import SOS no-account top-ups as date-filtered floating deposits; preview, safe replacement/clearing and daily/monthly totals.
+- [x] Import SOS no-account top-ups as date-filtered floating deposits; 60 tests passed including safe replacement/clearing and manual preservation; unlocked preview verified six SOS = 680.03 on Oct 16, 1000 on Oct 17 and no bonuses. Live source/save verification remains blocked by freshly copied user data as noted above.

@@ -28,7 +28,7 @@ vi.mock("./sheets.server", () => ({
     return options.start;
   },
 }));
-import { clearDepWd, daySummary, writeDepWd } from "./admin.server";
+import { clearDepWd, writeDepWd } from "./admin.server";
 import { floatingTotal, isImportedFloating } from "./pending";
 
 describe("imported SOS sheet writes", () => {
