@@ -32,6 +32,7 @@
 - Daily/monthly standalone summaries and exports share `overallNet`/`standaloneSummary` in `monthly.ts`; apply adjustments only after date filtering, outside per-account projections, to prevent double counting and extra Sheet reads.
 - Manual credit cuts reuse pending entry validation and standalone markers; import replacement/clearing matches only import-owned rows so manual entries remain intact.
 - Imported SOS floating deposits use the existing standalone N–S markers; versioned bookmarklet summaries distinguish them from bank totals, and replacement/clearing recognizes author, type, account and source detail to protect manual rows.
+- Separate bookmarklets carry an importGroup; bank deposit saves omit floating amounts and floating-only saves never write account columns, so independently imported groups cannot overwrite each other. Extraction reads only necessary DataTables cells and respects applied source filters to reduce processing.
 
 - Telegram quick text commands were removed; manual entries are made, edited and deleted only on the web /manual page.
 - Every row-appending write goes through `serialize` + `claimRow` in sheets.server (re-check free row, write, re-read to confirm) so simultaneous slips cannot overwrite each other; edits/deletes verify the row's author/account/amount first so shifted rows are never changed by mistake.

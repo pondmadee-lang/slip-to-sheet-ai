@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { aggregate, BOOKMARKLET, detectColumns, depositDateForTab, guessKind, readBookmarkletTable, type BoPayload } from "./backoffice";
+import { aggregate, BOOKMARKLET, BOOKMARKLETS, detectColumns, depositDateForTab, guessKind, readBookmarkletTable, type BoPayload } from "./backoffice";
 import type { MasterAccount } from "./ledger";
 
 const acc = (row: number, name: string): MasterAccount => {
@@ -53,6 +53,26 @@ const topupRow = (detail: string, amount: string, status = "เติมเง�
   ["1", "ref", "2026-10-16 10:00:00", "user", "name", detail, account, amount, "99999", "2026-10-16 10:01:00", status, "admin"];
 
 describe("Matching WingClub top-ups", () => {
+  it("separates bank deposits from the six SOS entries in generated bookmarks", async () => {
+    const payload = topup([topupRow("bank", "70"), ...["100.01", "140.01", "240", "100", "50", "50.01"].map((amount) => topupRow("SOS-add-credit", amount, "เติมเงินแล้ว", "")), topupRow("bonus-com sos", "500", "เติมเงินแล้ว", "")]);
+    document.body.innerHTML = `<table><thead><tr>${payload.headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${payload.rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("isSecureContext", true);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    vi.spyOn(window, "alert").mockImplementation(() => {});
+    try {
+      window.eval(BOOKMARKLETS.deposit.replace(/^javascript:/, ""));
+      await Promise.resolve();
+      const bank = JSON.parse(writeText.mock.calls[0]?.[0] ?? "null");
+      expect(bank.importGroup).toBe("deposit");
+      expect(bank.rows).toEqual([[to, "70", "1", "2026-10-16"]]);
+      window.eval(BOOKMARKLETS.floating.replace(/^javascript:/, ""));
+      await Promise.resolve();
+      const sos = JSON.parse(writeText.mock.calls[1]?.[0] ?? "null");
+      expect(sos.importGroup).toBe("floating");
+      expect(sos.rows).toEqual([["ฝากลอย", "680.03", "6", "2026-10-16"]]);
+    } finally { document.body.innerHTML = ""; vi.restoreAllMocks(); vi.unstubAllGlobals(); }
+  });
   it("sums six SOS amounts as 680.03 apart from bank accounts and bonuses", () => {
     const result = aggregate(topup([topupRow("bank", "70"), ...["100.01", "140.01", "240.00", "100.00", "50.00", "50.01"].map((amount) => topupRow("sos", amount, "เติมเงินแล้ว", "")), topupRow("bonus-com sos", "500", "เติมเงินแล้ว", ""), topupRow("sos", "900", "ยกเลิก", "")]), accounts, undefined, "deposit", "16/10/69");
     expect(result.floating).toEqual({ amount: 680.03, count: 6 });
