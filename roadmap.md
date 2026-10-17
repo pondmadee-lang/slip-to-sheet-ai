@@ -18,3 +18,4 @@
 - [x] Import ตัดเครดิต (no-account withdraw rows, ยอดถอน) with withdrawals; show separately on daily and monthly summaries
 - [x] Filter daily deposit imports by เวลาเติม; versioned summaries retain dates, 19 tests passed and Chromium verified the 1,000-baht cross-midnight example; live saved-day verification remains blocked as noted above
 - [x] Repair bookmarklet header/hidden-column alignment while preserving fill dates, bonus exclusion and withdrawal credit cuts; 77 tests passed and Chromium verified overlapping headers with 1,000 on Oct 17 and 70 on Oct 16; live verification remains blocked above.
+- [x] Add overall net (transaction net + floating − credit cut) and selected-date daily/monthly standalone summaries; 80 tests passed; unlocked real-data verification confirmed Oct 16 overall −550,089.97, Oct 17 zero standalone amounts, 17-day monthly totals and Excel standalone sheet.

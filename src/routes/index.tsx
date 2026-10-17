@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import type { SlipHistory } from "@/lib/daily-review";
 import { getDashboard, getSlipReview } from "@/lib/slip.functions";
 import { fmtBaht, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
+import { overallNet, summarizeMonth } from "@/lib/monthly";
 
 const dashQuery = (tab = "") => queryOptions({ queryKey: ["dashboard", tab], queryFn: () => getDashboard({ data: { tab } }), staleTime: Infinity, retry: false });
 
@@ -53,6 +54,7 @@ function Page() {
   const qc = useQueryClient();
   const [operator, setOperator] = useOperator();
   const refresh = () => (qc.invalidateQueries({ queryKey: ["dashboard"] }), qc.invalidateQueries({ queryKey: ["daySummary"] }));
+  const transactionNet = summarizeMonth(data.transactions.map((t) => ({ ...t, day: data.today }))).accounts.reduce((n, a) => n + a.net, 0);
 
   return (
     <div className="mx-auto w-full px-4 pb-16 pt-6 sm:px-6">
@@ -86,7 +88,7 @@ function Page() {
         </div>
       </header>
 
-      <Suspense fallback={null}><DaySummary tab={data.today} /></Suspense>
+      <Suspense fallback={null}><DaySummary tab={data.today} net={transactionNet} /></Suspense>
       <Suspense fallback={null}><Checks tab={data.today} accounts={data.accounts} items={data.transactions} /></Suspense>
       <Transactions tab={data.today} items={data.transactions} accounts={data.accounts} onDone={refresh} />
       <SlipFailures tab={data.today} />
@@ -275,13 +277,15 @@ function ClearDepWd({ tab }: { tab: string }) {
 }
 
 const dailyQuery = (tab: string) => queryOptions({ queryKey: ["daySummary", tab], queryFn: () => getDaySummary({ data: { tab } }), staleTime: Infinity, retry: false });
-function DaySummary({ tab }: { tab: string }) {
+function DaySummary({ tab, net }: { tab: string; net: number }) {
   const { data } = useSuspenseQuery(dailyQuery(tab));
+  const adjusted = overallNet(net, data.floating.total, data.creditCut.total);
   return (
     <section className="mb-6">
       <h2 className="mb-3 font-display text-lg font-semibold">สรุปรายบัญชีรายวัน · {data.tab}</h2>
-      <div className="mb-3 inline-block rounded-2xl border border-success/40 bg-success/10 px-4 py-2"><span className="text-sm text-muted-foreground">ฝากลอย ({data.floating.count} รายการ, ไม่รวมในบัญชี) </span><span className="font-mono font-semibold text-success">+{data.floating.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</span></div>
-      {data.creditCut.count > 0 && <div className="mb-3 ml-2 inline-block rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2"><span className="text-sm text-muted-foreground">ตัดเครดิต (ต่อจากถอน, ไม่รวมในบัญชี) </span><span className="font-mono font-semibold text-destructive">{data.creditCut.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</span></div>}
+      <div aria-label="ยอดสรุปรายวัน" className="mb-4 grid grid-cols-2 gap-4 border-y border-border py-4 lg:grid-cols-4">
+        {([["สุทธิรายการเงิน", net, ""], ["ฝากลอย", data.floating.total, `${data.floating.count} รายการ`], ["ตัดเครดิต", data.creditCut.total, `${data.creditCut.count} รายการ`], ["ยอดสุทธิรวม", adjusted, data.tab]] as const).map(([label, amount, detail]) => <div key={label} className="min-w-0"><p className="text-xs text-muted-foreground">{label}{detail ? ` · ${detail}` : ""}</p><p className={`mt-1 break-words font-mono text-xl ${label === "ตัดเครดิต" || amount < 0 ? "text-destructive" : "text-success"}`}>{label === "ฝากลอย" ? "+" : ""}{fmtBaht(amount)}<span className="ml-1 text-xs text-muted-foreground">฿</span></p></div>)}
+      </div>
 
       <div className="max-h-[42rem] overflow-auto border border-border">
         <table className="w-full min-w-[1650px] text-sm">

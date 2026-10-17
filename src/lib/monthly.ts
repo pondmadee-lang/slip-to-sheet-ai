@@ -5,6 +5,23 @@ export type MonthTx = { day: string; from: string; fromType: string; out: string
 export type AccountSum = { name: string; received: number; moved: number; withdrawn: number; fee: number; net: number; count: number };
 export type DaySum = { day: string; received: number; moved: number; withdrawn: number; fee: number; count: number };
 
+export const overallNet = (net: number, floating: number, creditCut: number) => Math.round((net + floating - creditCut) * 100) / 100;
+type StandaloneDay = { day: string; total: number; count: number };
+/** Only selected days contribute; these amounts never enter an account projection. */
+export function standaloneSummary(days: { day: string; net: number }[], floating: StandaloneDay[], creditCut: StandaloneDay[]) {
+  const rows = days.map(({ day, net }) => {
+    const f = floating.filter((r) => r.day === day);
+    const c = creditCut.filter((r) => r.day === day);
+    const floatTotal = Math.round(f.reduce((n, r) => n + r.total, 0) * 100) / 100;
+    const cutTotal = Math.round(c.reduce((n, r) => n + r.total, 0) * 100) / 100;
+    return { day, net, floating: floatTotal, creditCut: cutTotal, floatingCount: f.reduce((n, r) => n + r.count, 0), creditCutCount: c.reduce((n, r) => n + r.count, 0), overall: overallNet(net, floatTotal, cutTotal) };
+  });
+  const net = rows.reduce((n, r) => n + r.net, 0);
+  const floatingTotal = Math.round(rows.reduce((n, r) => n + r.floating, 0) * 100) / 100;
+  const creditCutTotal = Math.round(rows.reduce((n, r) => n + r.creditCut, 0) * 100) / 100;
+  return { rows, net, floating: floatingTotal, creditCut: creditCutTotal, overall: overallNet(net, floatingTotal, creditCutTotal), floatingCount: rows.reduce((n, r) => n + r.floatingCount, 0), creditCutCount: rows.reduce((n, r) => n + r.creditCutCount, 0) };
+}
+
 export function summarizeMonth(txs: MonthTx[]) {
   const acc = new Map<string, AccountSum>();
   const days = new Map<string, DaySum>();
