@@ -48,6 +48,12 @@ export function detectColumns(p) {
 export function guessKind(title) {
   return /ถอน|withdraw/i.test(title) ? "withdraw" : "deposit";
 }
+export function isFloatingRow(p, row, accCol) {
+  const cell = (row[accCol] ?? "").trim();
+  if (p.summed) return cell === "ฝากลอย";
+  const detail = p.headers.findIndex((h) => normalizeHeader(h) === "รายละเอียด" || /^(detail|description)$/i.test(normalizeHeader(h)));
+  return /^(?:-|sos)?$/i.test(cell) && /\bsos\b/i.test(`${cell} ${row[detail] ?? ""}`);
+}
 export function filledDate(p, row) {
   const col = p.headers.findIndex((h) => normalizeHeader(h) === "เวลาเติม");
   const match = (row[col] ?? "").trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:\s|$)/);

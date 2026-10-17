@@ -63,7 +63,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
       if (!ok(p) || !p || !("totals" in p)) { setStatus((s) => ({ ...s, [k]: { s: "skip", msg: "ไม่มีข้อมูล — ข้าม" } })); continue; }
       setStatus((s) => ({ ...s, [k]: { s: "saving" } }));
       try {
-        const r = await save({ data: { kind: k, tab, totals: p.totals.map(({ name, amount }) => ({ name, amount })), ...(k === "withdraw" ? { creditCut: p.creditCut.amount } : {}) } });
+        const r = await save({ data: { kind: k, tab, totals: p.totals.map(({ name, amount }) => ({ name, amount })), ...(k === "withdraw" ? { creditCut: p.creditCut.amount } : { floating: p.floating.amount }) } });
         setStatus((s) => ({ ...s, [k]: { s: "done", msg: `คอลัมน์ ${r.col} · ${r.written} บัญชี` } }));
       } catch (e) { setStatus((s) => ({ ...s, [k]: { s: "error", msg: (e as Error).message } })); }
     }
@@ -158,7 +158,7 @@ function Box({ kind, text, parsed, onChange, onClear }: { kind: BoKind; text: st
       {parsed && "totals" in parsed && (parsed.cols.accCol < 0 || parsed.cols.amtCol < 0 ? (
         <p className="mt-2 text-sm text-destructive">หาคอลัมน์บัญชีหรือยอดเงินไม่เจอ (หัวตาราง: {parsed.p.headers.join(", ")})</p>
       ) : (<>
-        <p className="my-2 text-sm text-muted-foreground">{parsed.p.summed ? `${parsed.totals.reduce((s, t) => s + t.count, 0)} รายการ` : `${parsed.p.rows.length} แถว`} · รวม <span className="font-mono text-foreground">{fmtBaht(total)}</span> ฿</p>
+        <p className="my-2 text-sm text-muted-foreground">{parsed.totals.reduce((s, t) => s + t.count, 0) + parsed.floating.count + parsed.creditCut.count} รายการ · ยอดบัญชี <span className="font-mono text-foreground">{fmtBaht(total)}</span> ฿</p>
         {kind === "deposit" && parsed.otherDates.count > 0 && <p className="mb-2 text-sm text-muted-foreground">เวลาเติมคนละวัน · ไม่รวม {parsed.otherDates.count} รายการ · {fmtBaht(parsed.otherDates.amount)} ฿</p>}
         <div className="max-h-40 overflow-auto">
           <table className="w-full text-sm">
@@ -166,6 +166,7 @@ function Box({ kind, text, parsed, onChange, onClear }: { kind: BoKind; text: st
           </table>
         </div>
         {kind === "withdraw" && parsed.creditCut.count > 0 && <p className="mt-2 rounded-lg border border-border bg-secondary/40 p-2 text-sm">ตัดเครดิต (ไม่มีบัญชี ไม่เข้าบัญชีใด) · {parsed.creditCut.count} รายการ · <span className="font-mono">{fmtBaht(parsed.creditCut.amount)}</span> ฿</p>}
+        {kind === "deposit" && parsed.floating.count > 0 && <p className="mt-2 rounded-lg border border-border bg-secondary/40 p-2 text-sm">ฝากลอย SOS (ไม่มีบัญชี) · {parsed.floating.count} รายการ · <span className="font-mono">{fmtBaht(parsed.floating.amount)}</span> ฿</p>}
         {parsed.unmatched.length > 0 && (
           <div className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-xs">
             <p className="font-medium text-destructive">จับคู่ไม่ได้ {parsed.unmatched.length} รายการ (ไม่บันทึก)</p>

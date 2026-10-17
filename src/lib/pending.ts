@@ -21,6 +21,7 @@ export function pendingValues(entry: PendingEntry): (string | number)[] {
 export const CREDIT_CUT = "ตัดเครดิต";
 /** Imported replacement/clear must never touch hand-entered credit cuts. */
 export const isImportedCreditCut = (row: unknown[]) => String(row[0] ?? "") === "นำเข้า" && String(row[2] ?? "").trim() === CREDIT_CUT && String(row[3] ?? "").trim() === CREDIT_CUT && String(row[4] ?? "") === "จากรายการถอน";
+export const isImportedFloating = (row: unknown[]) => String(row[0] ?? "") === "นำเข้า" && String(row[2] ?? "").trim() === FLOATING_ACCOUNT && String(row[3] ?? "").trim() === FLOATING_DEPOSIT && String(row[4] ?? "") === "จากรายการเติมเงิน SOS";
 
 /** Sum of N–S rows of one type (type in Q, amount in S). */
 export function typeTotal(rows: { type: string; amount: unknown }[], type: string) {

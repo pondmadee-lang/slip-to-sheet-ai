@@ -1,7 +1,7 @@
 // Pure parsing of rows copied from the back-office site (bookmarklet) into per-account deposit/withdraw totals.
 import helperSource from "./backoffice-bookmarklet.js?raw";
-import { normalizeHeader, readBookmarkletTable, detectColumns, guessKind, filledDate, includeRow } from "./backoffice-bookmarklet.js";
-export { normalizeHeader, readBookmarkletTable, detectColumns, guessKind, filledDate, includeRow } from "./backoffice-bookmarklet.js";
+import { normalizeHeader, readBookmarkletTable, detectColumns, guessKind, filledDate, includeRow, isFloatingRow } from "./backoffice-bookmarklet.js";
+export { normalizeHeader, readBookmarkletTable, detectColumns, guessKind, filledDate, includeRow, isFloatingRow } from "./backoffice-bookmarklet.js";
 import { normalizeBank, toNum, type MasterAccount } from "./ledger";
 
 export type BoPayload = { title: string; headers: string[]; rows: string[][]; summed?: boolean; depositFilterVersion?: number };
@@ -27,8 +27,8 @@ export function depositDateForTab(tab: string): string {
 /** Self-contained so the bookmarklet runs exactly the same filtering before summing. */
 
 export function validateDepositSummary(p: BoPayload, kind: BoKind) {
-  if (kind === "deposit" && p.summed && p.depositFilterVersion !== 2) {
-    throw new Error("ข้อมูลฝากจากบุ๊กมาร์กเก่าไม่มีวันที่เวลาเติม — เปลี่ยนบุ๊กมาร์กเป็นโค้ดใหม่แล้วดึงอีกครั้ง");
+  if (kind === "deposit" && p.summed && p.depositFilterVersion !== 3) {
+    throw new Error("ข้อมูลฝากจากบุ๊กมาร์กเก่ายังไม่รองรับฝากลอย SOS และวันที่เวลาเติม — เปลี่ยนบุ๊กมาร์กเป็นโค้ดใหม่แล้วดึงอีกครั้ง");
   }
 }
 
@@ -52,9 +52,10 @@ export function aggregate(p: BoPayload, accounts: MasterAccount[], cols = detect
   const totals = new Map<string, { name: string; amount: number; count: number }>();
   const unmatched = new Map<string, number>();
   const creditCut = { amount: 0, count: 0 };
+  const floating = { amount: 0, count: 0 };
   const otherDates = { amount: 0, count: 0 };
   const selectedDate = kind === "deposit" && tab ? depositDateForTab(tab) : "";
-  if (cols.accCol < 0 || cols.amtCol < 0) return { totals: [], unmatched: [], cols, creditCut, otherDates };
+  if (cols.accCol < 0 || cols.amtCol < 0) return { totals: [], unmatched: [], cols, creditCut, floating, otherDates };
   const wdCol = p.headers.findIndex((x) => x.includes("ยอดถอน"));
   for (const r of p.rows) {
     if (!includeRow(p, r, kind)) continue;
@@ -68,6 +69,11 @@ export function aggregate(p: BoPayload, accounts: MasterAccount[], cols = detect
       }
     }
     const cell = (r[cols.accCol] ?? "").trim();
+    if (kind === "deposit" && isFloatingRow(p, r, cols.accCol)) {
+      const amount = Math.abs(toNum(r[cols.amtCol]));
+      if (amount) { floating.amount = Math.round((floating.amount + amount) * 100) / 100; floating.count += p.summed ? Number(r[2]) || 1 : 1; }
+      continue;
+    }
     if (kind === "withdraw" && (p.summed ? cell === CREDIT_CUT_CELL : !ACC_RE.test(cell))) {
       const v = Math.abs(toNum(p.summed ? r[cols.amtCol] : r[wdCol >= 0 ? wdCol : cols.amtCol]));
       if (v) { creditCut.amount = Math.round((creditCut.amount + v) * 100) / 100; creditCut.count += p.summed ? Number(r[2]) || 1 : 1; }
@@ -81,9 +87,9 @@ export function aggregate(p: BoPayload, accounts: MasterAccount[], cols = detect
     t.amount = Math.round((t.amount + amt) * 100) / 100; t.count += p.summed ? Number(r[2]) || 1 : 1;
     totals.set(a.name, t);
   }
-  return { totals: [...totals.values()], unmatched: [...unmatched].map(([cell, amount]) => ({ cell, amount })), cols, creditCut, otherDates };
+  return { totals: [...totals.values()], unmatched: [...unmatched].map(([cell, amount]) => ({ cell, amount })), cols, creditCut, floating, otherDates };
 }
 
 /** Bookmarklet: reads every row (all DataTables pages when available) and copies JSON to the clipboard.
  * When the clipboard is blocked, it shows an on-page window with the data selected for manual copying. */
-export const BOOKMARKLET = `javascript:(()=>{try{${helperSource.replace(/^export /gm, "")}const {headers:h,rows:sourceRows}=readBookmarkletTable();const tx=e=>(e.textContent||'').trim();let rows=sourceRows;const kind=h.some(x=>/^to$/i.test(x))?'deposit':guessKind(document.title+' '+[...document.querySelectorAll('.btn-danger,.active')].map(tx).join(' '));const p={title:kind==='deposit'?'รายการเติมเงิน':'รายการถอน',headers:h,rows};const {accCol:ac,amtCol:am}=detectColumns(p);if(ac<0||am<0){alert('หาคอลัมน์บัญชี/ยอดเงินไม่เจอ หัวตาราง: '+h.join(', '));return}rows=rows.filter(r=>includeRow(p,r,kind));const m=new Map();const fd=filledDate;const wc=h.findIndex(x=>x.includes('ยอดถอน'));const num=x=>Math.abs(parseFloat((x||'').replace(/[^\\d.-]/g,''))||0);for(const r of rows){let c=(r[ac]||'').trim();let v=num(r[am]);if(!(/\\/\\s*\\d[\\d-]{5,}\\s*$|\\d[\\d-]{5,}\\s*\\//).test(c)){if(kind!=='withdraw')continue;c='ตัดเครดิต';v=num(r[wc>=0?wc:am])}if(!v)continue;const dt=kind==='deposit'?fd(p,r):'';if(kind==='deposit'&&!dt){alert('ไม่พบวันที่เวลาเติมในรายการฝาก กรุณาตรวจข้อมูลก่อนดึงใหม่');return}const key=JSON.stringify([c,dt]);const o=m.get(key)||[c,0,0,dt];o[1]=Math.round((o[1]+v)*100)/100;o[2]++;m.set(key,o)}if(rows.length&&!m.size){alert('อ่านรายการได้ แต่ไม่พบยอดบัญชี — ไม่คัดลอกข้อมูลว่าง กรุณาส่งภาพหัวตารางให้ตรวจสอบ: '+h.join(', '));return}const n=[...m.values()].reduce((s,o)=>s+o[2],0);rows=[...m.values()].map(o=>[o[0],String(o[1]),String(o[2]),o[3]]);const d=JSON.stringify({title:p.title,headers:[h[ac],h[am],'n','เวลาเติม'],rows,summed:true,depositFilterVersion:kind==='deposit'?2:undefined});const ok=()=>alert('สรุป '+n+' รายการ เป็น '+rows.length+' บัญชีแล้ว ไปวางในแอปตารางเทพ');const box=()=>{const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font-family:sans-serif';o.innerHTML='<div style="background:#fff;color:#111;padding:16px;border-radius:12px;width:min(640px,92vw)"><b>เบราว์เซอร์ไม่ให้คัดลอกอัตโนมัติ</b><p style="margin:6px 0;font-size:14px">'+rows.length+' บัญชี · กด Ctrl+C (มือถือ: กดค้างแล้วเลือกคัดลอก) แล้วไปวางในแอปตารางเทพ</p><textarea readonly style="width:100%;height:200px;font:12px monospace;color:#111;background:#f5f5f5"></textarea><div style="text-align:right;margin-top:8px"><button data-c style="padding:6px 14px;margin-right:6px">คัดลอก</button><button data-x style="padding:6px 14px">ปิด</button></div></div>';const ta=o.querySelector('textarea');ta.value=d;o.querySelector('[data-x]').onclick=()=>o.remove();o.querySelector('[data-c]').onclick=()=>{ta.select();let s=false;try{s=document.execCommand('copy')}catch(e){}if(s){o.remove();ok()}else alert('คัดลอกไม่ได้ ให้กด Ctrl+C เอง')};document.body.appendChild(o);ta.focus();ta.select()};navigator.clipboard&&window.isSecureContext?navigator.clipboard.writeText(d).then(ok,box):box()}catch(e){alert('ผิดพลาด: '+e.message)}})()`;
+export const BOOKMARKLET = `javascript:(()=>{try{${helperSource.replace(/^export /gm, "")}const {headers:h,rows:sourceRows}=readBookmarkletTable();const tx=e=>(e.textContent||'').trim();let rows=sourceRows;const kind=h.some(x=>/^to$/i.test(x))?'deposit':guessKind(document.title+' '+[...document.querySelectorAll('.btn-danger,.active')].map(tx).join(' '));const p={title:kind==='deposit'?'รายการเติมเงิน':'รายการถอน',headers:h,rows};const {accCol:ac,amtCol:am}=detectColumns(p);if(ac<0||am<0){alert('หาคอลัมน์บัญชี/ยอดเงินไม่เจอ หัวตาราง: '+h.join(', '));return}rows=rows.filter(r=>includeRow(p,r,kind));const m=new Map();const fd=filledDate;const wc=h.findIndex(x=>x.includes('ยอดถอน'));const num=x=>Math.abs(parseFloat((x||'').replace(/[^\\d.-]/g,''))||0);for(const r of rows){let c=(r[ac]||'').trim();let v=num(r[am]);if(!(/\\/\\s*\\d[\\d-]{5,}\\s*$|\\d[\\d-]{5,}\\s*\\//).test(c)){if(kind==='deposit'){if(!isFloatingRow(p,r,ac))continue;c='ฝากลอย'}else{c='ตัดเครดิต';v=num(r[wc>=0?wc:am])}}if(!v)continue;const dt=kind==='deposit'?fd(p,r):'';if(kind==='deposit'&&!dt){alert('ไม่พบวันที่เวลาเติมในรายการฝาก กรุณาตรวจข้อมูลก่อนดึงใหม่');return}const key=JSON.stringify([c,dt]);const o=m.get(key)||[c,0,0,dt];o[1]=Math.round((o[1]+v)*100)/100;o[2]++;m.set(key,o)}if(rows.length&&!m.size){alert('อ่านรายการได้ แต่ไม่พบยอดบัญชี — ไม่คัดลอกข้อมูลว่าง กรุณาส่งภาพหัวตารางให้ตรวจสอบ: '+h.join(', '));return}const n=[...m.values()].reduce((s,o)=>s+o[2],0);rows=[...m.values()].map(o=>[o[0],String(o[1]),String(o[2]),o[3]]);const d=JSON.stringify({title:p.title,headers:[h[ac],h[am],'n','เวลาเติม'],rows,summed:true,depositFilterVersion:kind==='deposit'?3:undefined});const ok=()=>alert('สรุป '+n+' รายการ เป็น '+rows.length+' กลุ่มบัญชี/ยอดแยกแล้ว ไปวางในแอปตารางเทพ');const box=()=>{const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font-family:sans-serif';o.innerHTML='<div style="background:#fff;color:#111;padding:16px;border-radius:12px;width:min(640px,92vw)"><b>เบราว์เซอร์ไม่ให้คัดลอกอัตโนมัติ</b><p style="margin:6px 0;font-size:14px">'+rows.length+' บัญชี · กด Ctrl+C (มือถือ: กดค้างแล้วเลือกคัดลอก) แล้วไปวางในแอปตารางเทพ</p><textarea readonly style="width:100%;height:200px;font:12px monospace;color:#111;background:#f5f5f5"></textarea><div style="text-align:right;margin-top:8px"><button data-c style="padding:6px 14px;margin-right:6px">คัดลอก</button><button data-x style="padding:6px 14px">ปิด</button></div></div>';const ta=o.querySelector('textarea');ta.value=d;o.querySelector('[data-x]').onclick=()=>o.remove();o.querySelector('[data-c]').onclick=()=>{ta.select();let s=false;try{s=document.execCommand('copy')}catch(e){}if(s){o.remove();ok()}else alert('คัดลอกไม่ได้ ให้กด Ctrl+C เอง')};document.body.appendChild(o);ta.focus();ta.select()};navigator.clipboard&&window.isSecureContext?navigator.clipboard.writeText(d).then(ok,box):box()}catch(e){alert('ผิดพลาด: '+e.message)}})()`;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CREDIT_CUT, FLOATING_DEPOSIT, isImportedCreditCut, pendingAmountSchema, pendingValues } from "./pending";
+import { CREDIT_CUT, FLOATING_DEPOSIT, isImportedCreditCut, isImportedFloating, pendingAmountSchema, pendingValues } from "./pending";
 
 describe("manual credit cuts", () => {
   const entry = { author: "ผู้ทำ", time: "07:20", account: "บัญชีจริง", type: CREDIT_CUT, detail: "ตัดเครดิตด้วยมือ", amount: 200 };
@@ -16,6 +16,12 @@ describe("manual credit cuts", () => {
 });
 
 describe("signed pending balances", () => {
+  it("only replaces imported SOS floating rows, protecting manual deposits and credit cuts", () => {
+    expect(isImportedFloating(["นำเข้า", "", "ฝากลอย", "ฝากลอย", "จากรายการเติมเงิน SOS", 680.03])).toBe(true);
+    expect(isImportedFloating(["ผู้ทำ", "", "ฝากลอย", "ฝากลอย", "จากรายการเติมเงิน SOS", 680.03])).toBe(false);
+    expect(isImportedFloating(["นำเข้า", "", "ฝากลอย", "ฝากลอย", "ฝากด้วยมือ", 680.03])).toBe(false);
+    expect(isImportedFloating(["นำเข้า", "", "ตัดเครดิต", "ตัดเครดิต", "จากรายการถอน", 640])).toBe(false);
+  });
   const entry = { author: "ผู้ทำ", time: "19:55", account: "บัญชี", type: "อื่นๆ", detail: "คงค้าง" };
   it("plain 200 stays positive in column S", () => {
     expect(pendingValues({ ...entry, amount: Number("200") })[5]).toBe(200);
