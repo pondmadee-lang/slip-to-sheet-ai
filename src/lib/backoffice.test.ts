@@ -102,3 +102,19 @@ describe("filterFloating (SOS)", () => {
   });
   it("embeds the filter in the bookmark", () => { expect(FB).toContain("เวลาเติม"); expect(FB.startsWith("javascript:")).toBe(true); });
 });
+
+import { BOOKMARKLET as WB } from "./backoffice";
+describe("withdraw bookmark credit cut", () => {
+  it("sums rows without a bank account as ตัดเครดิต from ยอดถอน, not into any account", () => {
+    const headers = ["Username", "โอนจากธนาคาร", "ยอดถอน", "ยอดโอนได้"];
+    const rows = [["a", "BBL/อัครพล/0988423331", "200", "200"], ["b", "", "300", "0"], ["c", "-", "150.5", "0"]];
+    const cells = (row: string[]) => ({ cells: row.map((innerText) => ({ innerText })) });
+    const table = { rows, querySelectorAll: (sel: string) => sel === "thead th" ? headers.map((innerText) => ({ innerText })) : rows.map(cells) };
+    let copied = "";
+    const document = { title: "รายการถอน", querySelectorAll: (sel: string) => sel === "table" ? [table] : [], querySelector: () => null };
+    new Function("document", "window", "navigator", "prompt", "alert", WB.replace(/^javascript:/, ""))(document, { isSecureContext: true }, { clipboard: { writeText: (t: string) => { copied = t; return Promise.resolve(); } } }, () => "", () => {});
+    const r = JSON.parse(copied);
+    expect(r.creditCut).toEqual({ total: 450.5, count: 2 });
+    expect(aggregate(r, accounts).totals).toEqual([expect.objectContaining({ amount: 200 })]);
+  });
+});

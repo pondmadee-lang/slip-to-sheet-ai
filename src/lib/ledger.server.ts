@@ -331,14 +331,17 @@ export async function deletePending(tab: string, row: number, expect: Expect) {
 
 export const SOS_AUTHOR = "นำเข้า SOS";
 /** Import-owned floating row: replaced on reimport; manual floating entries are untouched. */
-export async function writeFloatingImport(i: { tab: string; total: number; count: number }) {
+export const CREDIT_AUTHOR = "นำเข้า ตัดเครดิต";
+export async function writeFloatingImport(i: { tab: string; total: number; count: number; kind?: "floating" | "creditCut" | undefined }) {
+  const credit = i.kind === "creditCut";
+  const author = credit ? CREDIT_AUTHOR : SOS_AUTHOR;
   const st = await loadState(i.tab, true);
   if (st.today !== i.tab) throw new Error(`ไม่พบแท็บ ${i.tab}`);
   const s = st.sheets;
   const [rows = []] = await s.batchGet([s.rng(i.tab, "N2:S534")], true);
-  const idx = rows.findIndex((r) => String(r[0] ?? "") === SOS_AUTHOR);
-  const { FLOATING_DEPOSIT } = await import("./pending");
-  const entry = { author: SOS_AUTHOR, time: bangkokTime(), account: "", type: FLOATING_DEPOSIT, detail: `SOS ${i.count} รายการ`, amount: i.total };
+  const idx = rows.findIndex((r) => String(r[0] ?? "") === author);
+  const { FLOATING_DEPOSIT, CREDIT_CUT } = await import("./pending");
+  const entry = { author, time: bangkokTime(), account: "", type: credit ? CREDIT_CUT : FLOATING_DEPOSIT, detail: `${credit ? "ตัดเครดิต" : "SOS"} ${i.count} รายการ`, amount: i.total };
   if (idx >= 0) {
     await s.serialize(() => writePending(i.tab, idx + 2, pendingValues(entry)));
     return { tab: i.tab, row: idx + 2, replaced: true };

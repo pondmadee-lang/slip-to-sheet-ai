@@ -104,15 +104,17 @@ export async function monthly(month: string) {
   const days = tabs.filter((t) => dg(t).slice(2) === pick).sort((a, b) => dg(a).localeCompare(dg(b)));
   const n = days.length;
   const data = n ? await s.batchGet([...days.map((t) => s.rng(t, "A2:L800")), ...days.map((t) => s.rng(t, `U2:AE${LAST}`)), ...days.map((t) => s.rng(t, `Q2:S${LAST}`))]) : [];
-  const { floatingTotal } = await import("./pending");
-  const floating = days.map((day, di) => ({ day, ...floatingTotal((data[2 * n + di] ?? []).map((r) => ({ type: String(r?.[0] ?? ""), amount: r?.[2] }))) }));
+  const { floatingTotal, CREDIT_CUT } = await import("./pending");
+  const nsRows = (di: number) => (data[2 * n + di] ?? []).map((r) => ({ type: String(r?.[0] ?? ""), amount: r?.[2] }));
+  const floating = days.map((day, di) => ({ day, ...floatingTotal(nsRows(di)) }));
+  const creditCut = days.map((day, di) => ({ day, ...floatingTotal(nsRows(di), CREDIT_CUT) }));
   const dw: DepWdRow[] = [];
   days.forEach((day, di) => { for (const r of data[n + di] ?? []) dw.push({ day, name: r[0] ?? "", deposit: r[9] ?? "", withdraw: r[10] ?? "", pending: r[8] ?? "" }); });
   const txs: MonthTx[] = [];
   days.forEach((day, di) => {
     for (const r of data[di] ?? []) txs.push({ day, from: r[3] ?? "", fromType: r[4] ?? "", out: r[6] ?? "", to: r[7] ?? "", toType: r[8] ?? "", in: r[9] ?? "", fee: r[10] ?? "", status: r[11] ?? "" });
   });
-  return { month: pick, months, floating, ...fullMonth(txs, dw, days) };
+  return { month: pick, months, floating, creditCut, ...fullMonth(txs, dw, days) };
 }
 
 export async function scanFormulas(): Promise<{ tabs: string[]; issues: FormulaIssue[] }> {
@@ -235,10 +237,11 @@ export async function daySummary(tab: string) {
   const { sheetDaily } = await import("./daily-review");
   const tabs = (await s.listTabs()).map((t) => t.title).filter(isDateTab).sort((a, b) => { const k = (x: string) => dg(x).slice(4) + dg(x).slice(2, 4) + dg(x).slice(0, 2); return k(b).localeCompare(k(a)); });
   const pick = tab || tabs[0] || "";
-  if (!tabs.includes(pick)) return { tab: pick, tabs, floating: { total: 0, count: 0 }, ...sheetDaily([]) };
+  if (!tabs.includes(pick)) return { tab: pick, tabs, floating: { total: 0, count: 0 }, creditCut: { total: 0, count: 0 }, ...sheetDaily([]) };
   const [grid = [], ns = []] = await s.batchGet([s.rng(pick, `U1:AF${LAST}`), s.rng(pick, `Q2:S${LAST}`)]);
-  const { floatingTotal } = await import("./pending");
-  return { tab: pick, tabs, floating: floatingTotal(ns.map((r) => ({ type: String(r?.[0] ?? ""), amount: r?.[2] }))), ...sheetDaily(grid) };
+  const { floatingTotal, CREDIT_CUT } = await import("./pending");
+  const nsRows = ns.map((r) => ({ type: String(r?.[0] ?? ""), amount: r?.[2] }));
+  return { tab: pick, tabs, floating: floatingTotal(nsRows), creditCut: floatingTotal(nsRows, CREDIT_CUT), ...sheetDaily(grid) };
 }
 
 /** Clear a daily tab's hand-typed deposit (AD) and/or withdrawal (AE) column. */

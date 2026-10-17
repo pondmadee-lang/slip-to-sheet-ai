@@ -281,6 +281,7 @@ function DaySummary({ tab }: { tab: string }) {
     <section className="mb-6">
       <h2 className="mb-3 font-display text-lg font-semibold">สรุปรายบัญชีรายวัน · {data.tab}</h2>
       <div className="mb-3 inline-block rounded-2xl border border-success/40 bg-success/10 px-4 py-2"><span className="text-sm text-muted-foreground">ฝากลอย ({data.floating.count} รายการ, ไม่รวมในบัญชี) </span><span className="font-mono font-semibold text-success">+{data.floating.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</span></div>
+      <div className="mb-3 ml-2 inline-block rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2"><span className="text-sm text-muted-foreground">ตัดเครดิต ({data.creditCut.count} รายการ, ไม่รวมในบัญชี) </span><span className="font-mono font-semibold text-destructive">{data.creditCut.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</span></div>
 
       <div className="max-h-[42rem] overflow-auto border border-border">
         <table className="w-full min-w-[1650px] text-sm">
