@@ -328,3 +328,21 @@ export async function deletePending(tab: string, row: number, expect: Expect) {
     return { tab, row };
   });
 }
+
+export const SOS_AUTHOR = "นำเข้า SOS";
+/** Import-owned floating row: replaced on reimport; manual floating entries are untouched. */
+export async function writeFloatingImport(i: { tab: string; total: number; count: number }) {
+  const st = await loadState(i.tab, true);
+  if (st.today !== i.tab) throw new Error(`ไม่พบแท็บ ${i.tab}`);
+  const s = st.sheets;
+  const [rows = []] = await s.batchGet([s.rng(i.tab, "N2:S534")], true);
+  const idx = rows.findIndex((r) => String(r[0] ?? "") === SOS_AUTHOR);
+  const { FLOATING_DEPOSIT } = await import("./pending");
+  const entry = { author: SOS_AUTHOR, time: bangkokTime(), account: "", type: FLOATING_DEPOSIT, detail: `SOS ${i.count} รายการ`, amount: i.total };
+  if (idx >= 0) {
+    await s.serialize(() => writePending(i.tab, idx + 2, pendingValues(entry)));
+    return { tab: i.tab, row: idx + 2, replaced: true };
+  }
+  const r = await addPending({ ...entry, tab: i.tab });
+  return { ...r, replaced: false };
+}
