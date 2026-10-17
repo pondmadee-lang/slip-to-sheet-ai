@@ -2,6 +2,14 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Lock, LayoutDashboard, Wallet, BarChart3, PenLine, Link2, BookOpenCheck } from "lucide-react";
 import { lockSite } from "@/lib/gate.functions";
+import l1 from "@/assets/label-1.png.asset.json";
+import l2 from "@/assets/label-2.png.asset.json";
+import l3 from "@/assets/label-3.png.asset.json";
+import l4 from "@/assets/label-4.png.asset.json";
+import l5 from "@/assets/label-5.webp.asset.json";
+
+// blue, orange, purple, green, red
+const labels = [l1.url, l2.url, l3.url, l4.url, l5.url];
 
 const items = [
   { to: "/", label: "หน้าหลัก", icon: LayoutDashboard },
@@ -36,8 +44,9 @@ export function Nav() {
 }
 
 function NavLink({ to, label, icon: Icon }: (typeof items)[number]) {
+  const i = items.findIndex((x) => x.to === to);
   return (
-    <Link to={to} activeOptions={{ exact: true }} className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-secondary/60 px-3.5 py-1.5 text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground" activeProps={{ className: "border-transparent bg-foreground text-background shadow-sm hover:text-background" }}>
+    <Link to={to} activeOptions={{ exact: true }} style={{ backgroundImage: `url(${labels[i]})` }} className="nav-plate flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-1.5 font-medium opacity-70 transition hover:opacity-100" activeProps={{ className: "nav-plate-on opacity-100" }}>
       <Icon size={15} />{label}
     </Link>
   );

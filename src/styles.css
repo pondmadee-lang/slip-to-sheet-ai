@@ -46,8 +46,8 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-success: var(--success);
-  --font-sans: "Noto Sans Thai", "IBM Plex Sans Thai", ui-sans-serif, sans-serif;
-  --font-display: "Mali", "Noto Sans Thai", sans-serif;
+  --font-sans: "TS Klinsee", "Noto Sans Thai", ui-sans-serif, sans-serif;
+  --font-display: "TS Klinsee", "Noto Sans Thai", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --color-ring-offset-background: var(--background);
   --color-chart-1: var(--chart-1);
@@ -113,7 +113,9 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
-    background-image: radial-gradient(60rem 30rem at 10% -10%, color-mix(in oklab, var(--primary) 12%, transparent), transparent 70%), radial-gradient(50rem 30rem at 100% 0%, color-mix(in oklab, var(--chart-2) 12%, transparent), transparent 70%), repeating-linear-gradient(0deg, color-mix(in oklab, var(--foreground) 5%, transparent) 0 1px, transparent 1px 36px), repeating-linear-gradient(90deg, color-mix(in oklab, var(--foreground) 5%, transparent) 0 1px, transparent 1px 36px);
+    background-image: linear-gradient(color-mix(in oklab, var(--background) 45%, transparent), color-mix(in oklab, var(--background) 45%, transparent)), url("/__l5e/assets-v1/e5fbe3a1-6399-415e-aa92-3b6b67acef14/bg-wall.webp");
+    background-size: cover;
+    background-position: center;
     background-attachment: fixed;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
@@ -155,6 +157,10 @@
   ::selection { background: color-mix(in oklab, var(--primary) 35%, transparent); }
 }
 .glass { background: color-mix(in oklab, var(--card) 75%, transparent); backdrop-filter: blur(14px); }
+@font-face { font-family: "TS Klinsee"; src: url("/__l5e/assets-v1/8a3fbf5b-6652-4cde-82b6-8c547bb3c492/klinsee-regular.ttf") format("truetype"); font-display: swap; }
+/* Crop label images to their inner plate (source images have white glow margins) */
+.nav-plate { background-size: 124% 172%; background-position: center; background-repeat: no-repeat; color: var(--foreground); text-shadow: 0 1px 2px color-mix(in oklab, var(--background) 70%, transparent); }
+.nav-plate-on { box-shadow: 0 0 0 2px var(--foreground), var(--glow); }
 
 @keyframes sticker-float {
   0%, 100% { translate: 0 0; }
