@@ -136,5 +136,5 @@ function DeleteButton({ account, usedToday, onDone }: { account: MasterAccount; 
     try { await del({ data: { name: account.name } }); toast.success("ลบบัญชีแล้ว", { description: account.name }); onDone(); }
     catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
-  return <button onClick={run} disabled={busy} aria-label="ลบ" className="rounded p-1.5 text-destructive hover:bg-destructive/15">{busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}</button>;
+  return <button onClick={run} disabled={busy} aria-label="ลบ" className="inline-flex items-center gap-1.5 rounded-lg border border-destructive bg-destructive font-medium text-destructive-foreground shadow-sm hover:opacity-90 disabled:opacity-50 p-1.5">{busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}</button>;
 }
