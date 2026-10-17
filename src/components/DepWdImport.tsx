@@ -31,6 +31,7 @@ const LABEL: Record<BoKind, string> = { deposit: "รายการฝาก (A
 export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: MasterAccount[]; tabs: string[]; today: string; onDone: () => void }) {
   const qc = useQueryClient();
   const save = useServerFn(writeDepWd);
+  const saveCut = useServerFn(writeFloatingImport);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState<Record<BoKind, string>>({ deposit: "", withdraw: "" });
   const [tab, setTab] = useState(today);
@@ -64,11 +65,18 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
       setStatus((s) => ({ ...s, [k]: { s: "saving" } }));
       try {
         const r = await save({ data: { kind: k, tab, totals: p.totals.map(({ name, amount }) => ({ name, amount })) } });
-        setStatus((s) => ({ ...s, [k]: { s: "done", msg: `คอลัมน์ ${r.col} · ${r.written} บัญชี` } }));
+        const cut = k === "withdraw" ? p.p.creditCut : undefined;
+        let cutMsg = "";
+        if (cut && cut.count > 0 && cut.total > 0) {
+          await saveCut({ data: { tab, total: cut.total, count: cut.count, kind: "creditCut" } });
+          cutMsg = ` · ตัดเครดิต ${cut.count} รายการ ${fmtBaht(cut.total)} ฿`;
+        }
+        setStatus((s) => ({ ...s, [k]: { s: "done", msg: `คอลัมน์ ${r.col} · ${r.written} บัญชี${cutMsg}` } }));
       } catch (e) { setStatus((s) => ({ ...s, [k]: { s: "error", msg: (e as Error).message } })); }
     }
     qc.invalidateQueries({ queryKey: ["dashboard"] });
     qc.invalidateQueries({ queryKey: ["daySummary"] });
+    qc.invalidateQueries({ queryKey: ["pending"] });
     onDone();
   };
 
@@ -160,6 +168,7 @@ function Box({ kind, text, parsed, onChange, onClear }: { kind: BoKind; text: st
         <p className="mt-2 text-sm text-destructive">หาคอลัมน์บัญชีหรือยอดเงินไม่เจอ (หัวตาราง: {parsed.p.headers.join(", ")})</p>
       ) : (<>
         {parsed.p.depositFilter && <p className="mt-2 text-xs text-muted-foreground">เวลาเติม {parsed.p.depositFilter.day} · ตัดออก {parsed.p.depositFilter.excluded} รายการ</p>}
+        {parsed.p.creditCut && <p className="mt-2 text-xs text-destructive">ตัดเครดิต (ไม่มีเลขบัญชี) {parsed.p.creditCut.count} รายการ · รวม <span className="font-mono">{fmtBaht(parsed.p.creditCut.total)}</span> ฿ — บันทึกแยก ไม่เข้าบัญชีใด</p>}
         <p className="my-2 text-sm text-muted-foreground">{parsed.p.summed ? `${parsed.totals.reduce((s, t) => s + t.count, 0)} รายการ` : `${parsed.p.rows.length} แถว`} · รวม <span className="font-mono text-foreground">{fmtBaht(total)}</span> ฿</p>
         <div className="max-h-40 overflow-auto">
           <table className="w-full text-sm">
