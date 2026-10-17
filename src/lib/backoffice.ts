@@ -1,7 +1,7 @@
 // Pure parsing of rows copied from the back-office site (bookmarklet) into per-account deposit/withdraw totals.
 import helperSource from "./backoffice-bookmarklet.js?raw";
-import { normalizeHeader, readBookmarkletTable, detectColumns, guessKind, filledDate, includeRow } from "./backoffice-bookmarklet.js";
-export { normalizeHeader, readBookmarkletTable, detectColumns, guessKind, filledDate, includeRow } from "./backoffice-bookmarklet.js";
+import { normalizeHeader, readBookmarkletTable, detectColumns, guessKind, filledDate, includeRow, isFloatingRow } from "./backoffice-bookmarklet.js";
+export { normalizeHeader, readBookmarkletTable, detectColumns, guessKind, filledDate, includeRow, isFloatingRow } from "./backoffice-bookmarklet.js";
 import { normalizeBank, toNum, type MasterAccount } from "./ledger";
 
 export type BoPayload = { title: string; headers: string[]; rows: string[][]; summed?: boolean; depositFilterVersion?: number };
@@ -27,7 +27,7 @@ export function depositDateForTab(tab: string): string {
 /** Self-contained so the bookmarklet runs exactly the same filtering before summing. */
 
 export function validateDepositSummary(p: BoPayload, kind: BoKind) {
-  if (kind === "deposit" && p.summed && p.depositFilterVersion !== 2) {
+  if (kind === "deposit" && p.summed && p.depositFilterVersion !== 3) {
     throw new Error("ข้อมูลฝากจากบุ๊กมาร์กเก่าไม่มีวันที่เวลาเติม — เปลี่ยนบุ๊กมาร์กเป็นโค้ดใหม่แล้วดึงอีกครั้ง");
   }
 }
@@ -52,9 +52,10 @@ export function aggregate(p: BoPayload, accounts: MasterAccount[], cols = detect
   const totals = new Map<string, { name: string; amount: number; count: number }>();
   const unmatched = new Map<string, number>();
   const creditCut = { amount: 0, count: 0 };
+  const floating = { amount: 0, count: 0 };
   const otherDates = { amount: 0, count: 0 };
   const selectedDate = kind === "deposit" && tab ? depositDateForTab(tab) : "";
-  if (cols.accCol < 0 || cols.amtCol < 0) return { totals: [], unmatched: [], cols, creditCut, otherDates };
+  if (cols.accCol < 0 || cols.amtCol < 0) return { totals: [], unmatched: [], cols, creditCut, floating, otherDates };
   const wdCol = p.headers.findIndex((x) => x.includes("ยอดถอน"));
   for (const r of p.rows) {
     if (!includeRow(p, r, kind)) continue;
@@ -68,6 +69,11 @@ export function aggregate(p: BoPayload, accounts: MasterAccount[], cols = detect
       }
     }
     const cell = (r[cols.accCol] ?? "").trim();
+    if (kind === "deposit" && isFloatingRow(p, r, cols.accCol)) {
+      const amount = Math.abs(toNum(r[cols.amtCol]));
+      if (amount) { floating.amount = Math.round((floating.amount + amount) * 100) / 100; floating.count += p.summed ? Number(r[2]) || 1 : 1; }
+      continue;
+    }
     if (kind === "withdraw" && (p.summed ? cell === CREDIT_CUT_CELL : !ACC_RE.test(cell))) {
       const v = Math.abs(toNum(p.summed ? r[cols.amtCol] : r[wdCol >= 0 ? wdCol : cols.amtCol]));
       if (v) { creditCut.amount = Math.round((creditCut.amount + v) * 100) / 100; creditCut.count += p.summed ? Number(r[2]) || 1 : 1; }
@@ -81,7 +87,7 @@ export function aggregate(p: BoPayload, accounts: MasterAccount[], cols = detect
     t.amount = Math.round((t.amount + amt) * 100) / 100; t.count += p.summed ? Number(r[2]) || 1 : 1;
     totals.set(a.name, t);
   }
-  return { totals: [...totals.values()], unmatched: [...unmatched].map(([cell, amount]) => ({ cell, amount })), cols, creditCut, otherDates };
+  return { totals: [...totals.values()], unmatched: [...unmatched].map(([cell, amount]) => ({ cell, amount })), cols, creditCut, floating, otherDates };
 }
 
 /** Bookmarklet: reads every row (all DataTables pages when available) and copies JSON to the clipboard.

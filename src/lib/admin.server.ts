@@ -209,7 +209,7 @@ export async function clearCarry(view?: string) {
 }
 
 /** Write per-account totals into today's AD (deposits, +) or AE (withdrawals, −); replaces the whole column. */
-export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: string; amount: number }[], tab?: string, creditCut?: number) {
+export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: string; amount: number }[], tab?: string, creditCut?: number, floating?: number) {
   const today = tab && isDateTab(tab) ? tab : tabNameFor();
   const tabs = (await s.listTabs()).map((t) => t.title);
   if (!tabs.includes(today)) throw new Error(`ยังไม่มีแท็บ ${today}`);
@@ -221,28 +221,42 @@ export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: s
   const values = u.map((n) => { const v = by.get(n); if (v === undefined) return [""]; written++; return [sign * v]; });
   if (values.length) await batchWrite([{ range: a1(today, `${col}2:${col}${values.length + 1}`), values }]);
   if (kind === "withdraw") await setCreditCut(today, creditCut ?? 0);
+  if (kind === "deposit" && floating !== undefined) await setImportedStandalone(today, floating, "floating");
   return { tab: today, col, written, missing: totals.filter((t) => !u.includes(t.name)).map((t) => t.name) };
 }
 
 /** Replace the day's single credit-cut N–S row (P and Q = ตัดเครดิต so no account SUMIF matches); 0 clears it. */
 async function setCreditCut(tab: string, amount: number) {
-  const { CREDIT_CUT, isImportedCreditCut } = await import("./pending");
+  return setImportedStandalone(tab, amount, "creditCut");
+}
+
+async function setImportedStandalone(tab: string, amount: number, kind: "floating" | "creditCut") {
+  const { CREDIT_CUT, FLOATING_DEPOSIT, isImportedCreditCut, isImportedFloating, pendingValues } = await import("./pending");
+  const marker = kind === "floating" ? FLOATING_DEPOSIT : CREDIT_CUT;
+  const owns = kind === "floating" ? isImportedFloating : isImportedCreditCut;
+  const values = amount ? pendingValues({ author: "นำเข้า", time: "", account: marker, type: marker, detail: kind === "floating" ? "จากรายการเติมเงิน SOS" : "จากรายการถอน", amount }) : [];
   await s.serialize(async () => {
     const [rows = []] = await s.batchGet([s.rng(tab, `N2:S${LAST}`)], true);
-    const found = rows.map((r, i) => ({ r, row: i + 2 })).filter((x) => isImportedCreditCut(x.r));
+    const found = rows.map((r, i) => ({ r, row: i + 2 })).filter((x) => owns(x.r));
     const [keep, ...extra] = found;
     if (extra.length) await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: extra.map((x) => a1(tab, `N${x.row}:S${x.row}`)) }) });
     if (!amount) {
       if (keep) await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [a1(tab, `N${keep.row}:S${keep.row}`)] }) });
       return;
     }
-    const values = ["นำเข้า", "", CREDIT_CUT, CREDIT_CUT, "จากรายการถอน", amount];
-    const write = (row: number) => batchWrite([{ range: a1(tab, `N${row}:S${row}`), values: [values as any] }]);
-    if (keep) { await write(keep.row); return; }
+    const write = (row: number) => batchWrite([{ range: a1(tab, `N${row}:S${row}`), values: [values] }]);
+    if (keep) {
+      const [fresh = []] = await s.batchGet([s.rng(tab, `N${keep.row}:S${keep.row}`)], true);
+      if (!owns(fresh[0] ?? []) || JSON.stringify(fresh[0]) !== JSON.stringify(keep.r)) throw new Error("รายการเปลี่ยนแล้ว กรุณาดึงข้อมูลใหม่");
+      await write(keep.row);
+      const [confirmed = []] = await s.batchGet([s.rng(tab, `N${keep.row}:S${keep.row}`)], true);
+      if (!owns(confirmed[0] ?? []) || Number(confirmed[0]?.[5]) !== amount) throw new Error("ตรวจยอดนำเข้าหลังบันทึกไม่ตรง กรุณาดึงข้อมูลใหม่");
+      return;
+    }
     let last = 1;
     rows.forEach((r, i) => { if (r.some((v) => String(v ?? "").trim())) last = i + 2; });
     await s.claimRow({ tab, start: last + 1, cols: "N#:S#", used: (r) => r.some((v) => String(v ?? "").trim() !== ""), write,
-      mine: (r) => String(r[3] ?? "") === CREDIT_CUT && Math.abs(Number(String(r[5] ?? "").replace(/,/g, "")) - amount) < 0.005 });
+      mine: (r) => owns(r) && Math.abs(Number(String(r[5] ?? "").replace(/,/g, "")) - amount) < 0.005 });
   });
 }
 
@@ -273,5 +287,6 @@ export async function clearDepWd(kind: "deposit" | "withdraw" | "both", tab: str
   const cols = kind === "both" ? ["AD", "AE"] : [kind === "deposit" ? "AD" : "AE"];
   await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: cols.map((c) => a1(tab, `${c}2:${c}${LAST}`)) }) });
   if (kind !== "deposit") await setCreditCut(tab, 0);
+  if (kind !== "withdraw") await setImportedStandalone(tab, 0, "floating");
   return { tab, cols };
 }
