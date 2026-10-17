@@ -226,10 +226,10 @@ export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: s
 
 /** Replace the day's single credit-cut N–S row (P and Q = ตัดเครดิต so no account SUMIF matches); 0 clears it. */
 async function setCreditCut(tab: string, amount: number) {
-  const { CREDIT_CUT, isImportedCreditCut } = await import("./pending");
+  const { CREDIT_CUT } = await import("./pending");
   await s.serialize(async () => {
     const [rows = []] = await s.batchGet([s.rng(tab, `N2:S${LAST}`)], true);
-    const found = rows.map((r, i) => ({ r, row: i + 2 })).filter((x) => isImportedCreditCut(x.r));
+    const found = rows.map((r, i) => ({ r, row: i + 2 })).filter((x) => String(x.r[3] ?? "").trim() === CREDIT_CUT && String(x.r[2] ?? "").trim() === CREDIT_CUT);
     const [keep, ...extra] = found;
     if (extra.length) await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: extra.map((x) => a1(tab, `N${x.row}:S${x.row}`)) }) });
     if (!amount) {
