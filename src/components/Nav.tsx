@@ -1,6 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Lock, LayoutDashboard, Wallet, BarChart3, PenLine, Link2 } from "lucide-react";
+import { Lock, LayoutDashboard, Wallet, BarChart3, PenLine, Link2, BookOpenCheck } from "lucide-react";
 import { lockSite } from "@/lib/gate.functions";
 
 const items = [
@@ -18,7 +18,7 @@ export function Nav() {
   return (
     <header className="glass sticky top-2 z-30 mb-6 rounded-2xl border border-border shadow-[var(--glow)]">
       <div className="flex items-center gap-3 px-3 pt-3 sm:pb-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-primary-foreground" style={{ background: "var(--gradient-gold)" }}>ตท</div>
+        <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-primary-foreground shadow-[var(--glow)] ring-1 ring-border" style={{ background: "var(--gradient-gold)" }}><BookOpenCheck size={20} strokeWidth={2.25} /></div>
         <div className="min-w-0 leading-tight">
           <div className="font-display text-base font-semibold">ตารางเทพ</div>
           <div className="text-[11px] text-muted-foreground">ระบบบัญชีและสลิป</div>
@@ -37,7 +37,7 @@ export function Nav() {
 
 function NavLink({ to, label, icon: Icon }: (typeof items)[number]) {
   return (
-    <Link to={to} activeOptions={{ exact: true }} className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground" activeProps={{ className: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground" }}>
+    <Link to={to} activeOptions={{ exact: true }} className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border bg-secondary/60 px-3.5 py-1.5 text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground" activeProps={{ className: "border-transparent bg-foreground text-background shadow-sm hover:text-background" }}>
       <Icon size={15} />{label}
     </Link>
   );
