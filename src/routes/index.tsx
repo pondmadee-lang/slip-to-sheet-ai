@@ -8,6 +8,8 @@ import { addNextDay, clearCarry, clearDepWd, getDaySummary, carryForward, delete
 import stickerShark from "@/assets/sticker-shark.png";
 import stickerCat from "@/assets/sticker-cat.png";
 import stickerText from "@/assets/sticker-text.png";
+import stickerMoney from "@/assets/sticker-money.png";
+import stickerSheikh from "@/assets/sticker-sheikh.png";
 import { checkToday } from "@/lib/checks";
 import { netWithExtras } from "@/lib/pending";
 import { Nav } from "@/components/Nav";
