@@ -104,17 +104,15 @@ export async function monthly(month: string) {
   const days = tabs.filter((t) => dg(t).slice(2) === pick).sort((a, b) => dg(a).localeCompare(dg(b)));
   const n = days.length;
   const data = n ? await s.batchGet([...days.map((t) => s.rng(t, "A2:L800")), ...days.map((t) => s.rng(t, `U2:AE${LAST}`)), ...days.map((t) => s.rng(t, `Q2:S${LAST}`))]) : [];
-  const { floatingTotal, creditCutTotal } = await import("./pending");
-  const nsOf = (di: number) => (data[2 * n + di] ?? []).map((r) => ({ type: String(r?.[0] ?? ""), amount: r?.[2] }));
-  const floating = days.map((day, di) => ({ day, ...floatingTotal(nsOf(di)) }));
-  const creditCut = days.map((day, di) => ({ day, ...creditCutTotal(nsOf(di)) }));
+  const { floatingTotal } = await import("./pending");
+  const floating = days.map((day, di) => ({ day, ...floatingTotal((data[2 * n + di] ?? []).map((r) => ({ type: String(r?.[0] ?? ""), amount: r?.[2] }))) }));
   const dw: DepWdRow[] = [];
   days.forEach((day, di) => { for (const r of data[n + di] ?? []) dw.push({ day, name: r[0] ?? "", deposit: r[9] ?? "", withdraw: r[10] ?? "", pending: r[8] ?? "" }); });
   const txs: MonthTx[] = [];
   days.forEach((day, di) => {
     for (const r of data[di] ?? []) txs.push({ day, from: r[3] ?? "", fromType: r[4] ?? "", out: r[6] ?? "", to: r[7] ?? "", toType: r[8] ?? "", in: r[9] ?? "", fee: r[10] ?? "", status: r[11] ?? "" });
   });
-  return { month: pick, months, floating, creditCut, ...fullMonth(txs, dw, days) };
+  return { month: pick, months, floating, ...fullMonth(txs, dw, days) };
 }
 
 export async function scanFormulas(): Promise<{ tabs: string[]; issues: FormulaIssue[] }> {
@@ -209,7 +207,7 @@ export async function clearCarry(view?: string) {
 }
 
 /** Write per-account totals into today's AD (deposits, +) or AE (withdrawals, −); replaces the whole column. */
-export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: string; amount: number }[], tab?: string, creditCut?: number) {
+export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: string; amount: number }[], tab?: string) {
   const today = tab && isDateTab(tab) ? tab : tabNameFor();
   const tabs = (await s.listTabs()).map((t) => t.title);
   if (!tabs.includes(today)) throw new Error(`ยังไม่มีแท็บ ${today}`);
@@ -220,30 +218,7 @@ export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: s
   let written = 0;
   const values = u.map((n) => { const v = by.get(n); if (v === undefined) return [""]; written++; return [sign * v]; });
   if (values.length) await batchWrite([{ range: a1(today, `${col}2:${col}${values.length + 1}`), values }]);
-  if (kind === "withdraw") await setCreditCut(today, creditCut ?? 0);
   return { tab: today, col, written, missing: totals.filter((t) => !u.includes(t.name)).map((t) => t.name) };
-}
-
-/** Replace the day's single credit-cut N–S row (P and Q = ตัดเครดิต so no account SUMIF matches); 0 clears it. */
-async function setCreditCut(tab: string, amount: number) {
-  const { CREDIT_CUT, isImportedCreditCut } = await import("./pending");
-  await s.serialize(async () => {
-    const [rows = []] = await s.batchGet([s.rng(tab, `N2:S${LAST}`)], true);
-    const found = rows.map((r, i) => ({ r, row: i + 2 })).filter((x) => isImportedCreditCut(x.r));
-    const [keep, ...extra] = found;
-    if (extra.length) await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: extra.map((x) => a1(tab, `N${x.row}:S${x.row}`)) }) });
-    if (!amount) {
-      if (keep) await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [a1(tab, `N${keep.row}:S${keep.row}`)] }) });
-      return;
-    }
-    const values = ["นำเข้า", "", CREDIT_CUT, CREDIT_CUT, "จากรายการถอน", amount];
-    const write = (row: number) => batchWrite([{ range: a1(tab, `N${row}:S${row}`), values: [values as any] }]);
-    if (keep) { await write(keep.row); return; }
-    let last = 1;
-    rows.forEach((r, i) => { if (r.some((v) => String(v ?? "").trim())) last = i + 2; });
-    await s.claimRow({ tab, start: last + 1, cols: "N#:S#", used: (r) => r.some((v) => String(v ?? "").trim() !== ""), write,
-      mine: (r) => String(r[3] ?? "") === CREDIT_CUT && Math.abs(Number(String(r[5] ?? "").replace(/,/g, "")) - amount) < 0.005 });
-  });
 }
 
 /** Create the next daily tab (after the latest existing one) from the ต้นฉบับ template. */
@@ -260,11 +235,10 @@ export async function daySummary(tab: string) {
   const { sheetDaily } = await import("./daily-review");
   const tabs = (await s.listTabs()).map((t) => t.title).filter(isDateTab).sort((a, b) => { const k = (x: string) => dg(x).slice(4) + dg(x).slice(2, 4) + dg(x).slice(0, 2); return k(b).localeCompare(k(a)); });
   const pick = tab || tabs[0] || "";
-  if (!tabs.includes(pick)) return { tab: pick, tabs, floating: { total: 0, count: 0 }, creditCut: { total: 0, count: 0 }, ...sheetDaily([]) };
+  if (!tabs.includes(pick)) return { tab: pick, tabs, floating: { total: 0, count: 0 }, ...sheetDaily([]) };
   const [grid = [], ns = []] = await s.batchGet([s.rng(pick, `U1:AF${LAST}`), s.rng(pick, `Q2:S${LAST}`)]);
-  const { floatingTotal, creditCutTotal } = await import("./pending");
-  const nsRows = ns.map((r) => ({ type: String(r?.[0] ?? ""), amount: r?.[2] }));
-  return { tab: pick, tabs, floating: floatingTotal(nsRows), creditCut: creditCutTotal(nsRows), ...sheetDaily(grid) };
+  const { floatingTotal } = await import("./pending");
+  return { tab: pick, tabs, floating: floatingTotal(ns.map((r) => ({ type: String(r?.[0] ?? ""), amount: r?.[2] }))), ...sheetDaily(grid) };
 }
 
 /** Clear a daily tab's hand-typed deposit (AD) and/or withdrawal (AE) column. */
@@ -272,6 +246,5 @@ export async function clearDepWd(kind: "deposit" | "withdraw" | "both", tab: str
   if (!isDateTab(tab)) throw new Error("แท็บไม่ถูกต้อง");
   const cols = kind === "both" ? ["AD", "AE"] : [kind === "deposit" ? "AD" : "AE"];
   await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: cols.map((c) => a1(tab, `${c}2:${c}${LAST}`)) }) });
-  if (kind !== "deposit") await setCreditCut(tab, 0);
   return { tab, cols };
 }

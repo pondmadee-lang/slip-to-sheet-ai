@@ -13,8 +13,7 @@
 - Google Sheet ตารางเทพ is the only datastore (no database); all sheet access goes through `src/lib/sheets.server.ts` via the connector gateway, so credentials stay server-side.
 - Ledger logic (load state, dedupe, save, commands) lives in `src/lib/ledger.server.ts`, shared by web server functions and the Telegram webhook so both behave identically.
 - Pure parsing/matching rules live in `src/lib/ledger.ts` with tests in `ledger.test.ts`.
-- Deposit import filtering, calendar-date parsing and column detection are shared with the generated bookmarklet in `src/lib/backoffice.ts`; grouped summaries retain dates and require a version that supports daily filtering before saving.
-- Bookmarklet extraction uses one semantic header row and DataTables column/cell APIs, never flattened headers or guessed numeric/date positions, so hidden columns cannot shift account, amount or fill-date reads.
+- Deposit import filtering and column detection are shared with the generated bookmarklet in `src/lib/backoffice.ts`; versioned filtered summaries prevent old unfiltered aggregates from being saved.
 - Pending and floating-deposit validation and N–S row construction are shared in `src/lib/pending.ts` so create and edit cannot diverge; floating deposits reuse the existing account SUMIF rather than overwriting imported deposit totals.
 - Column C of daily tabs holds `[BANK] REF:<ref>` (sender bank + slip ref); dedupe matches the `REF:` part.
 - New slip images arrive only through Telegram; the gated web app can retry those images by Telegram identifiers and otherwise maintains the sheet.
@@ -28,8 +27,6 @@
 - MasterAccounts is shared on the accounts page; daily-review.ts centralizes text-history deduplication by chat/message and status filtering for consistent review.
 - Slip Log column I stores the raw OCR JSON so `repostSlip` can back-fill a missed slip without the photo; `save()` reuses the caller's fresh `loadState` to keep a bot slip at ~2 Sheets calls, and `sheets.server` retries 429/5xx with exponential backoff.
 - Monthly aggregation and account/day projections share pure rules in `monthly.ts`; read pending charges from calculated AC in the existing batch and preserve the existing transaction-net definition to avoid quota growth and balance-semantic changes.
-- Daily/monthly standalone summaries and exports share `overallNet`/`standaloneSummary` in `monthly.ts`; apply adjustments only after date filtering, outside per-account projections, to prevent double counting and extra Sheet reads.
-- Manual credit cuts reuse pending entry validation and standalone markers; import replacement/clearing matches only import-owned rows so manual entries remain intact.
 
 - Telegram quick text commands were removed; manual entries are made, edited and deleted only on the web /manual page.
 - Every row-appending write goes through `serialize` + `claimRow` in sheets.server (re-check free row, write, re-read to confirm) so simultaneous slips cannot overwrite each other; edits/deletes verify the row's author/account/amount first so shifted rows are never changed by mistake.

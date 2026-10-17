@@ -13,14 +13,14 @@ import { Button } from "@/components/ui/button";
 type Status = "idle" | "saving" | "done" | "error" | "skip";
 type Parsed = ReturnType<typeof parseBox>;
 
-function parseBox(text: string, accounts: MasterAccount[], kind: BoKind, tab: string) {
+function parseBox(text: string, accounts: MasterAccount[], kind: BoKind) {
   if (!text.trim()) return null;
   try {
     const p = JSON.parse(text) as BoPayload;
     if (!Array.isArray(p.rows) || !Array.isArray(p.headers)) throw new Error();
-    return { p, ...aggregate(p, accounts, undefined, kind, tab) };
+    return { p, ...aggregate(p, accounts, undefined, kind) };
   } catch (e) {
-    if (e instanceof Error && /บุ๊กมาร์กเก่า|เวลาเติม/.test(e.message)) return { error: e.message } as const;
+    if (e instanceof Error && e.message.includes("บุ๊กมาร์กเก่า")) return { error: e.message } as const;
     return { error: "ข้อความไม่ถูกต้อง — กดบุ๊กมาร์กบนเว็บหลังบ้านใหม่แล้ววางอีกครั้ง" } as const;
   }
 }
@@ -33,11 +33,11 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
   const save = useServerFn(writeDepWd);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState<Record<BoKind, string>>({ deposit: "", withdraw: "" });
-  const [tab, setTab] = useState(today);
   const parsed = {
-    deposit: useMemo(() => parseBox(text.deposit, accounts, "deposit", tab), [text.deposit, accounts, tab]),
-    withdraw: useMemo(() => parseBox(text.withdraw, accounts, "withdraw", tab), [text.withdraw, accounts, tab]),
+    deposit: useMemo(() => parseBox(text.deposit, accounts, "deposit"), [text.deposit, accounts]),
+    withdraw: useMemo(() => parseBox(text.withdraw, accounts, "withdraw"), [text.withdraw, accounts]),
   };
+  const [tab, setTab] = useState(today);
   const [status, setStatus] = useState<Record<BoKind, { s: Status; msg?: string }>>({ deposit: { s: "idle" }, withdraw: { s: "idle" } });
   const running = status.deposit.s === "saving" || status.withdraw.s === "saving";
   const anyData = ok(parsed.deposit) || ok(parsed.withdraw);
@@ -63,7 +63,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
       if (!ok(p) || !p || !("totals" in p)) { setStatus((s) => ({ ...s, [k]: { s: "skip", msg: "ไม่มีข้อมูล — ข้าม" } })); continue; }
       setStatus((s) => ({ ...s, [k]: { s: "saving" } }));
       try {
-        const r = await save({ data: { kind: k, tab, totals: p.totals.map(({ name, amount }) => ({ name, amount })), ...(k === "withdraw" ? { creditCut: p.creditCut.amount } : {}) } });
+        const r = await save({ data: { kind: k, tab, totals: p.totals.map(({ name, amount }) => ({ name, amount })) } });
         setStatus((s) => ({ ...s, [k]: { s: "done", msg: `คอลัมน์ ${r.col} · ${r.written} บัญชี` } }));
       } catch (e) { setStatus((s) => ({ ...s, [k]: { s: "error", msg: (e as Error).message } })); }
     }
@@ -99,7 +99,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
               <button onClick={() => navigator.clipboard.writeText(BOOKMARKLET).then(() => toast.success("คัดลอกโค้ดบุ๊กมาร์กแล้ว"))} className="mt-2 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-accent">คัดลอกโค้ดบุ๊กมาร์ก</button>
               <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
                 <li>เปิด Summary → "รายการเติมเงิน" (ไม่รวมโบนัส เฉพาะเติมเงินแล้ว) เลือกวันที่ กด GO แล้วกดบุ๊กมาร์ก → วางในช่องรายการฝาก</li>
-                <li>เปิดหน้า "รายการถอน" ทำเหมือนกัน → วางในช่องรายการถอน (รายการตัดเครดิตที่ไม่มีบัญชีจะรวมแยกให้อัตโนมัติ)</li>
+                <li>เปิดหน้า "รายการถอน" ทำเหมือนกัน → วางในช่องรายการถอน</li>
                 <li>กด "บันทึกฝาก+ถอนพร้อมกัน" แล้วเลือกวันที่</li>
               </ol>
             </section>
@@ -159,13 +159,11 @@ function Box({ kind, text, parsed, onChange, onClear }: { kind: BoKind; text: st
         <p className="mt-2 text-sm text-destructive">หาคอลัมน์บัญชีหรือยอดเงินไม่เจอ (หัวตาราง: {parsed.p.headers.join(", ")})</p>
       ) : (<>
         <p className="my-2 text-sm text-muted-foreground">{parsed.p.summed ? `${parsed.totals.reduce((s, t) => s + t.count, 0)} รายการ` : `${parsed.p.rows.length} แถว`} · รวม <span className="font-mono text-foreground">{fmtBaht(total)}</span> ฿</p>
-        {kind === "deposit" && parsed.otherDates.count > 0 && <p className="mb-2 text-sm text-muted-foreground">เวลาเติมคนละวัน · ไม่รวม {parsed.otherDates.count} รายการ · {fmtBaht(parsed.otherDates.amount)} ฿</p>}
         <div className="max-h-40 overflow-auto">
           <table className="w-full text-sm">
             <tbody>{parsed.totals.map((t) => <tr key={t.name} className="border-t border-border"><td className="py-1">{t.name}</td><td className="text-right font-mono">{t.count}</td><td className="text-right font-mono">{fmtBaht(t.amount)}</td></tr>)}</tbody>
           </table>
         </div>
-        {kind === "withdraw" && parsed.creditCut.count > 0 && <p className="mt-2 rounded-lg border border-border bg-secondary/40 p-2 text-sm">ตัดเครดิต (ไม่มีบัญชี ไม่เข้าบัญชีใด) · {parsed.creditCut.count} รายการ · <span className="font-mono">{fmtBaht(parsed.creditCut.amount)}</span> ฿</p>}
         {parsed.unmatched.length > 0 && (
           <div className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 p-2 text-xs">
             <p className="font-medium text-destructive">จับคู่ไม่ได้ {parsed.unmatched.length} รายการ (ไม่บันทึก)</p>

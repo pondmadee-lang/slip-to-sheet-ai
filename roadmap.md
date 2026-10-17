@@ -15,8 +15,3 @@
 - [x] Add manual floating deposits with positive-only amounts; 13 relevant tests passed, unlocked UI create/edit/delete readback verified and temporary entry removed
 - [x] Update deposit import for Matching WingClub top-ups, exclude bonuses and unfinished entries; 68 tests passed and actual Chromium bookmarklet verified against screenshot-format rows
 - [ ] Verify deposit import against the live Matching WingClub page and read back a real saved day — requires freshly copied data from the user's backoffice and an unlocked app session
-- [x] Import ตัดเครดิต (no-account withdraw rows, ยอดถอน) with withdrawals; show separately on daily and monthly summaries
-- [x] Filter daily deposit imports by เวลาเติม; versioned summaries retain dates, 19 tests passed and Chromium verified the 1,000-baht cross-midnight example; live saved-day verification remains blocked as noted above
-- [x] Repair bookmarklet header/hidden-column alignment while preserving fill dates, bonus exclusion and withdrawal credit cuts; 77 tests passed and Chromium verified overlapping headers with 1,000 on Oct 17 and 70 on Oct 16; live verification remains blocked above.
-- [x] Add overall net (transaction net + floating − credit cut) and selected-date daily/monthly standalone summaries; 80 tests passed; unlocked real-data verification confirmed Oct 16 overall −550,089.97, Oct 17 zero standalone amounts, 17-day monthly totals and Excel standalone sheet.
-- [x] Add manual credit-cut option with standalone positive amounts, edit/delete and day totals; protect manual rows from withdrawal reimports; unlocked create/edit/delete readback verified and temporary row removed.
