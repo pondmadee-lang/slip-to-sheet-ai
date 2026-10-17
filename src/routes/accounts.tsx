@@ -28,9 +28,9 @@ export const Route = createFileRoute("/accounts")({
   component: AccountsPage,
 });
 
-const BANKS = ["KBANK", "SCB", "KTB"] as const;
+const BANKS = ["KBANK", "SCB", "KTB", "BBL", "TTB", "BAY", "GSB", "BAAC", "KKP", "CIMBT", "TISCO", "UOB", "LHBANK", "GHB", "PROMPTPAY", "TRUE"] as const;
 const inp = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring";
-const personOf = (a: MasterAccount) => a.name.replace(/\s+(KBANK|SCB|KTB|BBL|GSB|TTB|BAY|KKP|UOB)(\s+\d+)?\s*$/i, "").trim();
+const personOf = (a: MasterAccount) => a.name.replace(/\s+(KBANK|SCB|KTB|BBL|GSB|TTB|BAY|BAAC|KKP|CIMBT|TISCO|UOB|LHBANK|GHB|PROMPTPAY|TRUE)(\s+\d+)?\s*$/i, "").trim();
 
 function AccountsPage() {
   const { data } = useSuspenseQuery(dashQuery);

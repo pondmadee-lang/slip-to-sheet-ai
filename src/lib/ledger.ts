@@ -74,6 +74,14 @@ const BANK_ALIASES: Record<string, string[]> = {
   GSB: ["GSB", "ออมสิน", "MYMO"],
   TTB: ["TTB", "ทหารไทย", "ธนชาต", "TMB"],
   BAY: ["BAY", "กรุงศรี", "KRUNGSRI"],
+  BAAC: ["BAAC", "ธ.ก.ส", "ธกส"],
+  KKP: ["KKP", "เกียรตินาคิน", "KIATNAKIN"],
+  CIMBT: ["CIMBT", "CIMB", "ซีไอเอ็มบี"],
+  TISCO: ["TISCO", "ทิสโก้"],
+  UOB: ["UOB", "ยูโอบี"],
+  LHBANK: ["LHBANK", "LH BANK", "แลนด์ แอนด์ เฮ้าส์"],
+  GHB: ["GHB", "อาคารสงเคราะห์", "ธอส"],
+  TRUE: ["TRUEMONEY", "TRUE", "ทรูมันนี่"],
   PROMPTPAY: ["PROMPTPAY", "พร้อมเพย์"],
 };
 
