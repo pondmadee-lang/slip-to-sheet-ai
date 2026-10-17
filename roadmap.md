@@ -30,3 +30,5 @@
 - [x] Monthly summary: merge deposit+floating and withdraw+credit-cut, show profit (ฝากรวม − ถอนรวม) across cards, tables, comparison and Excel; tsgo clean, 77 tests pass, build OK
 - [x] Show credit cut as green "+" in the withdraw card note and daily credit-cut listing
 - [x] Remove the ผลกำไร card/column/row and its Excel column after user review (keep the deposit/withdraw merges)
+- [ ] Account form: offer every Thai bank in the bank picker
+- [ ] Sheet: P/Q dropdowns include ฝากลอย and ตัดเครดิต on template and daily tabs
