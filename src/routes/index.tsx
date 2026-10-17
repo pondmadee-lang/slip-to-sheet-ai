@@ -71,9 +71,11 @@ function Page() {
             <h1 className="font-display text-3xl font-bold sm:text-4xl">ตารางเทพ</h1>
           </div>
           <div aria-hidden className="pointer-events-none flex shrink-0 select-none items-end">
-            <img src={stickerText} alt="" width={1152} height={576} className="hidden w-36 -rotate-3 lg:block" loading="lazy" />
-            <img src={stickerShark} alt="" width={1024} height={1024} className="ml-1 w-16 -rotate-6 drop-shadow-lg" loading="lazy" />
-            <img src={stickerCat} alt="" width={1024} height={1024} className="-ml-2 w-14 rotate-6 drop-shadow-lg" loading="lazy" />
+            <img src={stickerText} alt="" width={1152} height={576} className="hidden w-40 -rotate-3 xl:block" loading="lazy" />
+            <img src={stickerShark} alt="" width={1024} height={1024} className="w-14 -rotate-6 drop-shadow-lg" loading="lazy" />
+            <img src={stickerCat} alt="" width={1024} height={1024} className="-ml-3 w-12 rotate-6 drop-shadow-lg" loading="lazy" />
+            <img src={stickerMoney} alt="" width={1024} height={1024} className="-ml-2 w-14 -rotate-3 drop-shadow-lg" loading="lazy" />
+            <img src={stickerSheikh} alt="" width={1024} height={1024} className="-ml-3 w-12 rotate-3 drop-shadow-lg" loading="lazy" />
           </div>
         </div>
           <p className="mt-1 text-sm text-muted-foreground">
