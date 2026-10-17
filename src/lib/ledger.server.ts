@@ -332,7 +332,7 @@ export async function deletePending(tab: string, row: number, expect: Expect) {
 export const SOS_AUTHOR = "นำเข้า SOS";
 /** Import-owned floating row: replaced on reimport; manual floating entries are untouched. */
 export const CREDIT_AUTHOR = "นำเข้า ตัดเครดิต";
-export async function writeFloatingImport(i: { tab: string; total: number; count: number; kind?: "floating" | "creditCut" }) {
+export async function writeFloatingImport(i: { tab: string; total: number; count: number; kind?: "floating" | "creditCut" | undefined }) {
   const credit = i.kind === "creditCut";
   const author = credit ? CREDIT_AUTHOR : SOS_AUTHOR;
   const st = await loadState(i.tab, true);
