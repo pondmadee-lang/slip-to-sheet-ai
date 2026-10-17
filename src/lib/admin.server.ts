@@ -239,6 +239,10 @@ async function setImportedStandalone(tab: string, amount: number, kind: "floatin
     const [rows = []] = await s.batchGet([s.rng(tab, `N2:S${LAST}`)], true);
     const found = rows.map((r, i) => ({ r, row: i + 2 })).filter((x) => owns(x.r));
     const [keep, ...extra] = found;
+    if (found.length) {
+      const fresh = await s.batchGet(found.map((x) => s.rng(tab, `N${x.row}:S${x.row}`)), true);
+      if (found.some((x, i) => !owns(fresh[i]?.[0] ?? []) || JSON.stringify(fresh[i]?.[0]) !== JSON.stringify(x.r))) throw new Error("รายการเปลี่ยนแล้ว กรุณาดึงข้อมูลใหม่");
+    }
     if (extra.length) await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: extra.map((x) => a1(tab, `N${x.row}:S${x.row}`)) }) });
     if (!amount) {
       if (keep) await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [a1(tab, `N${keep.row}:S${keep.row}`)] }) });
