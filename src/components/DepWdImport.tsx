@@ -5,9 +5,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Bookmark, CheckCircle2, Circle, Download, Loader2, Save, XCircle } from "lucide-react";
-import { writeDepWd } from "@/lib/admin.functions";
+import { writeDepWd, writeFloatingImport } from "@/lib/admin.functions";
 import { fmtBaht, type MasterAccount } from "@/lib/ledger";
-import { aggregate, BOOKMARKLET, DEPOSIT_BOOKMARKLET, filterDeposits, importDay, guessKind, type BoKind, type BoPayload } from "@/lib/backoffice";
+import { aggregate, BOOKMARKLET, DEPOSIT_BOOKMARKLET, FLOATING_BOOKMARKLET, type FloatingPayload, filterDeposits, importDay, guessKind, type BoKind, type BoPayload } from "@/lib/backoffice";
 import { Button } from "@/components/ui/button";
 
 type Status = "idle" | "saving" | "done" | "error" | "skip";
@@ -109,6 +109,8 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
               ))}
             </div>
 
+            <FloatingImport tab={tab} onDone={onDone} />
+
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
               <label className="flex items-center gap-2 text-sm text-muted-foreground">
                 เลือกแท็บวันที่
@@ -171,6 +173,55 @@ function Box({ kind, text, parsed, onChange, onClear }: { kind: BoKind; text: st
           </div>
         )}
       </>))}
+    </section>
+  );
+}
+
+function FloatingImport({ tab, onDone }: { tab: string; onDone: () => void }) {
+  const qc = useQueryClient();
+  const save = useServerFn(writeFloatingImport);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => { ref.current?.setAttribute("href", FLOATING_BOOKMARKLET); }, []);
+  const parsed = useMemo(() => {
+    if (!text.trim()) return null;
+    try {
+      const f = JSON.parse(text) as FloatingPayload;
+      if (f.kind !== "floating" || f.version !== 1) return { error: "ไม่ใช่ข้อมูลจากบุ๊กมาร์กฝากลอย SOS" };
+      if (f.day !== importDay(tab)) return { error: `ข้อมูลเป็นวันที่ ${f.day} แต่เลือกแท็บ ${tab}` };
+      return f;
+    } catch { return { error: "ข้อความไม่ถูกต้อง — กดบุ๊กมาร์กฝากลอยใหม่" }; }
+  }, [text, tab]);
+  const run = async () => {
+    if (!parsed || "error" in parsed || !parsed.count) return;
+    setBusy(true);
+    try {
+      const r = await save({ data: { tab, total: parsed.total, count: parsed.count } });
+      toast.success(`${r.replaced ? "แทนที่" : "บันทึก"}ฝากลอย ${fmtBaht(parsed.total)} ฿ ลงแท็บ ${tab}`);
+      setText("");
+      qc.invalidateQueries({ queryKey: ["daySummary"] });
+      qc.invalidateQueries({ queryKey: ["pending"] });
+      onDone();
+    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <section className="mt-4 rounded-2xl border border-primary/40 bg-primary/5 p-3">
+      <h4 className="text-sm font-semibold">ฝากลอย SOS (แยกจากฝากปกติ)</h4>
+      <p className="mt-1 text-xs text-muted-foreground">หน้ารายการเติมเงิน เลือก SOS + เติมเงินแล้ว กด GO แล้วกดบุ๊กมาร์กนี้ — นับเฉพาะแถวที่ไม่มีเลขบัญชี ตามเวลาเติม ไม่รวมโบนัส · ไม่บวกเข้าบัญชีใด</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <a ref={ref} onClick={(e) => { e.preventDefault(); toast.info("ให้ลากปุ่มนี้ไปไว้ที่แถบบุ๊กมาร์ก"); }} className="inline-flex rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">📋 ฝากลอย SOS</a>
+        <Button variant="outline" size="sm" onClick={() => navigator.clipboard.writeText(FLOATING_BOOKMARKLET).then(() => toast.success("คัดลอกโค้ดบุ๊กมาร์กแล้ว"))}>คัดลอกโค้ดฝากลอย</Button>
+      </div>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder="วางข้อมูลฝากลอยที่นี่ (Ctrl+V)" className="mt-2 w-full rounded-lg border border-input bg-background p-3 font-mono text-xs outline-none focus:ring-2 focus:ring-ring" />
+      {parsed && "error" in parsed && <p className="mt-1 text-sm text-destructive">{parsed.error}</p>}
+      {parsed && !("error" in parsed) && (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>{parsed.day} · {parsed.count} รายการ · รวม <span className="font-mono font-semibold">+{fmtBaht(parsed.total)}</span> ฿</span>
+          <Button size="sm" onClick={run} disabled={busy || !parsed.count}>{busy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}บันทึกฝากลอยลงแท็บ {tab}</Button>
+        </div>
+      )}
+      <p className="mt-1 text-[11px] text-muted-foreground">บันทึกซ้ำจะแทนที่ยอด SOS เดิมของวันนั้น ไม่กระทบฝากลอยที่ลงมือ</p>
     </section>
   );
 }
