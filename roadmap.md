@@ -1,4 +1,5 @@
 - [x] Rename daily tabs to DD/MM/YY from day 1
+- [x] Handle proven phantom deposit headers; preserve real blank/hidden columns, fill dates and bonus exclusion with regression tests.
 - [x] Home page: per-account in/out/fee summary for daily tab
 - [x] Summary: add deposit/withdraw/cash columns
 - [x] Unknown dropdown account → save with status รอตรวจ

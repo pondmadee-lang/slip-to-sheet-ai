@@ -183,6 +183,43 @@ describe("Matching WingClub top-ups", () => {
 });
 
 describe("DataTables column alignment", () => {
+  it("aligns phantom blank headers while preserving fill dates and excluding bonuses", async () => {
+    const late = topupRow("bank", "1000");
+    late[9] = "2026-10-17 05:07:44";
+    const payload = topup([topupRow("bank", "70"), late, topupRow("bonus-com", "5.66")]);
+    const headers = [...payload.headers];
+    headers.splice(7, 0, "");
+    headers.push("");
+    document.body.innerHTML = `<table><thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${payload.rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("isSecureContext", true);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    vi.spyOn(window, "alert").mockImplementation(() => {});
+    try {
+      expect(readBookmarkletTable().headers).toEqual(payload.headers);
+      window.eval(BOOKMARKLETS.deposit.replace(/^javascript:/, ""));
+      await Promise.resolve();
+      const copied = JSON.parse(writeText.mock.calls[0]?.[0] ?? "null");
+      expect(aggregate(copied, accounts, undefined, "deposit", "16/10/69").totals[0]?.amount).toBe(70);
+      expect(aggregate(copied, accounts, undefined, "deposit", "17/10/69").totals[0]?.amount).toBe(1000);
+    } finally { document.body.innerHTML = ""; vi.restoreAllMocks(); vi.unstubAllGlobals(); }
+  });
+  it("preserves real blank columns without shifting money or dates", () => {
+    const payload = topup([topupRow("bank", "1000")]);
+    payload.headers.splice(7, 0, "");
+    payload.rows[0]?.splice(7, 0, "not an amount");
+    document.body.innerHTML = `<table><thead><tr>${payload.headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${payload.rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    try {
+      const extracted = readBookmarkletTable();
+      expect(extracted.headers).toEqual(payload.headers);
+      expect(aggregate({ ...extracted, title: "รายการเติมเงิน" }, accounts, undefined, "deposit", "16/10/69").totals[0]?.amount).toBe(1000);
+    } finally { document.body.innerHTML = ""; }
+  });
+  it("rejects ambiguous header mismatches instead of guessing", () => {
+    document.body.innerHTML = `<table><thead><tr><th>To</th><th></th><th>ยอดเงิน</th><th>เวลาเติม</th></tr></thead><tbody><tr><td>${to}</td><td>1000</td></tr></tbody></table>`;
+    try { expect(() => readBookmarkletTable()).toThrow("จำนวนหัวตาราง"); }
+    finally { document.body.innerHTML = ""; }
+  });
   it("reads hidden and deferred cells with their original headers, keeping 1000 on the fill day", async () => {
     const late = topupRow("direct", "1000");
     late[9] = "2026-10-17 05:07:44";
