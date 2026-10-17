@@ -17,4 +17,4 @@
 - [ ] Verify deposit import against the live Matching WingClub page and read back a real saved day — requires freshly copied data from the user's backoffice and an unlocked app session
 - [x] Fix zero-row bookmarklet extraction with a DOM fallback, tolerant completed-status text, and accurate row diagnostics; 16 focused tests and Chromium fallback verified (70 included, 500 bonus and 600 cancelled excluded)
 
-- [ ] Fix hidden-column alignment in deposit bookmarklet and verify deferred rows, bonus exclusion, and copied totals
+- [x] Fix hidden-column alignment in deposit bookmarklet; 76 tests passed and Chromium with real DataTables verified 14 headers/12 visible cells, 200 deposits totaling 200,000, and 100 bonuses excluded
