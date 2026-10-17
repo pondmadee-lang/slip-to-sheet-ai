@@ -17,3 +17,4 @@
 - [ ] Verify deposit import against the live Matching WingClub page and read back a real saved day — requires freshly copied data from the user's backoffice and an unlocked app session
 - [x] Import ตัดเครดิต (no-account withdraw rows, ยอดถอน) with withdrawals; show separately on daily and monthly summaries
 - [x] Filter daily deposit imports by เวลาเติม; versioned summaries retain dates, 19 tests passed and Chromium verified the 1,000-baht cross-midnight example; live saved-day verification remains blocked as noted above
+- [ ] Repair bookmarklet header/hidden-column alignment while preserving fill dates, bonus exclusion and withdrawal credit cuts; verify with browser fixtures.

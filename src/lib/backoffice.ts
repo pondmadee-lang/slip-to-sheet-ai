@@ -7,9 +7,43 @@ export type BoKind = "deposit" | "withdraw";
 // Withdraw page: "BANK/ชื่อ/เลข"; deposit page: "to:bank เลข/ชื่อ"
 const ACC_RE = /\/\s*(\d[\d-]{5,})\s*$|(\d[\d-]{5,})\s*\//;
 
+export function normalizeHeader(value: string): string {
+  return value.replace(/[\u200B-\u200D\uFEFF↑↓▲▼▴▾]/g, "").replace(/\s+/g, " ").trim();
+}
+
+/** Read one real header row, not flattened filter rows. DataTables cell access preserves hidden/deferred columns. */
+export function readBookmarkletTable() {
+  const text = (element: Element) => (element.textContent ?? "").trim();
+  const score = (headers: string[]) => headers.reduce((n, h) => n + (/^(to|โอนจากธนาคาร|ยอดเงิน|ยอดโอนได้|เวลาเติม)$/i.test(normalizeHeader(h)) ? 1 : 0), 0);
+  const candidates = [...document.querySelectorAll("table")].map((table) => {
+    const headerRows = [...table.querySelectorAll("thead tr")].map((row) => [...row.children].flatMap((cell) => [text(cell), ...Array.from({ length: Math.max(0, Number(cell.getAttribute("colspan") ?? 1) - 1) }, () => "")]));
+    const headers = headerRows.sort((a, b) => score(b) - score(a))[0] ?? [];
+    return { table, headers };
+  }).sort((a, b) => score(b.headers) - score(a.headers) || b.table.rows.length - a.table.rows.length);
+  const selected = candidates[0];
+  if (!selected) throw new Error("ไม่พบตาราง");
+  const { table } = selected;
+  // The backoffice owns jQuery; keep its optional API local to this browser-only reader.
+  const jq = (window as unknown as { jQuery?: any }).jQuery;
+  let headers = selected.headers;
+  let rows: string[][];
+  if (jq?.fn?.dataTable?.isDataTable(table)) {
+    const api = jq(table).DataTable();
+    headers = api.columns().header().toArray().map(text);
+    rows = api.rows({ search: "applied" }).indexes().toArray().map((index: number) => headers.map((_, column) => {
+      const cell = document.createElement("div");
+      cell.innerHTML = String(api.cell(index, column).render("display") ?? "");
+      return text(cell);
+    }));
+  } else {
+    rows = [...table.querySelectorAll("tbody tr")].map((row) => [...row.children].map(text));
+  }
+  return { headers: headers.map(normalizeHeader), rows };
+}
+
 /** Pick the column holding our bank account ("BANK/ชื่อ/เลข") and the amount column. */
 export function detectColumns(p: BoPayload) {
-  const h = p.headers.map((x) => x.trim());
+  const h = p.headers.map(normalizeHeader);
   const accountPattern = /\/\s*(\d[\d-]{5,})\s*$|(\d[\d-]{5,})\s*\//;
   const accHits = h.map((_, i) => p.rows.filter((r) => accountPattern.test(r[i] ?? "")).length);
   const named = h.findIndex((x) => /^to$/i.test(x) || x === "โอนจากธนาคาร");
@@ -27,7 +61,7 @@ export function guessKind(title: string): BoKind {
 
 /** Read the displayed local calendar date without timezone conversion. Self-contained for the bookmarklet. */
 export function filledDate(p: BoPayload, row: string[]): string {
-  const col = p.headers.findIndex((h) => h.trim() === "เวลาเติม");
+  const col = p.headers.findIndex((h) => normalizeHeader(h) === "เวลาเติม");
   const match = (row[col] ?? "").trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:\s|$)/);
   if (!match) return "";
   const year = Number(match[1]), month = Number(match[2]), day = Number(match[3]);
@@ -44,7 +78,7 @@ export function depositDateForTab(tab: string): string {
 /** Self-contained so the bookmarklet runs exactly the same filtering before summing. */
 export function includeRow(p: BoPayload, row: string[], kind: BoKind): boolean {
   if (kind !== "deposit" || p.summed) return true;
-  const headers = p.headers.map((h) => h.trim());
+  const headers = p.headers.map(normalizeHeader);
   const detail = headers.findIndex((h) => h === "รายละเอียด" || /^(detail|description)$/i.test(h));
   if (detail >= 0 && /bonus|โบนัส/i.test(row[detail] ?? "")) return false;
   const status = headers.findIndex((h) => h === "สถานะ" || /^status$/i.test(h));
