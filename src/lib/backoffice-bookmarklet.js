@@ -20,12 +20,10 @@ export function readBookmarkletTable(group = "auto") {
     const api = jq(table).DataTable();
     headers = api.columns().header().toArray().map(text);
     const needed = headers.map((h) => group === "auto" || /^(to|โอนจากธนาคาร|ยอดโอนได้|ยอดเงิน|ยอดเติม|ยอดฝาก|จำนวนเงิน|ยอดถอน|amount|เวลาเติม|รายละเอียด|detail|description|สถานะ|status)$/i.test(normalizeHeader(h)));
-    rows = api.rows({ search: "applied" }).indexes().toArray().map((index) => headers.map((_, column) => {
-      if (!needed[column]) return "";
-      const cell = document.createElement("div");
-      cell.innerHTML = String(api.cell(index, column).render("display") ?? "");
-      return text(cell);
-    }));
+    const strip = (v) => String(v ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+    const indexes = api.rows({ search: "applied" }).indexes().toArray();
+    const cols = headers.map((_, column) => !needed[column] ? null : typeof api.cells === "function" ? api.cells(indexes, column).render("display").toArray().map(strip) : indexes.map((i) => strip(api.cell(i, column).render("display"))));
+    rows = indexes.map((_, r) => headers.map((_, column) => cols[column] ? cols[column][r] : ""));
   } else {
     rows = [...table.querySelectorAll("tbody tr")].map((row) => [...row.children].map(text));
   }
