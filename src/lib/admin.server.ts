@@ -209,10 +209,15 @@ export async function clearCarry(view?: string) {
 }
 
 /** Write per-account totals into today's AD (deposits, +) or AE (withdrawals, −); replaces the whole column. */
-export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: string; amount: number }[], tab?: string, creditCut?: number, floating?: number) {
+export async function writeDepWd(kind: "deposit" | "withdraw" | "floating", totals: { name: string; amount: number }[], tab?: string, creditCut?: number, floating?: number) {
   const today = tab && isDateTab(tab) ? tab : tabNameFor();
   const tabs = (await s.listTabs()).map((t) => t.title);
   if (!tabs.includes(today)) throw new Error(`ยังไม่มีแท็บ ${today}`);
+  if (kind === "floating") {
+    if (totals.length || creditCut !== undefined || floating === undefined) throw new Error("ข้อมูลฝากลอยไม่ถูกต้อง");
+    await setImportedStandalone(today, floating, "floating");
+    return { tab: today, col: "N–S", written: floating > 0 ? 1 : 0, missing: [] as string[] };
+  }
   const col = kind === "deposit" ? "AD" : "AE";
   const sign = kind === "deposit" ? 1 : -1;
   const by = new Map(totals.map((t) => [t.name, t.amount]));
