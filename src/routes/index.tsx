@@ -5,11 +5,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Check, ChevronsLeft, ChevronsRight, Loader2, Pencil, RefreshCw, Trash2, AlertTriangle, Download } from "lucide-react";
 import { addNextDay, clearCarry, clearDepWd, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
-import stickerShark from "@/assets/sticker-shark.png";
-import stickerCat from "@/assets/sticker-cat.png";
-import stickerText from "@/assets/sticker-text.png";
-import stickerMoney from "@/assets/sticker-money.png";
-import stickerSheikh from "@/assets/sticker-sheikh.png";
+import { LedgerWordmark, PageSticker } from "@/components/PageSticker";
 import { checkToday } from "@/lib/checks";
 import { netWithExtras } from "@/lib/pending";
 import { Nav } from "@/components/Nav";
@@ -68,16 +64,9 @@ function Page() {
         <div className="min-w-0">
           <div className="flex items-center gap-3">
             <div className="min-w-0">
-              <p className="text-xs uppercase tracking-[0.3em] text-primary">Slip Ledger</p>
-              <h1 className="font-display text-3xl font-bold sm:text-4xl">ตารางเทพ</h1>
+              <LedgerWordmark />
             </div>
-            <div aria-hidden className="pointer-events-none flex shrink-0 select-none items-end">
-              <img src={stickerText} alt="" width={1152} height={576} className="hidden w-40 -rotate-3 xl:block" loading="lazy" />
-              <img src={stickerShark} alt="" width={1024} height={1024} className="w-14 -rotate-6 drop-shadow-lg" loading="lazy" />
-              <img src={stickerCat} alt="" width={1024} height={1024} className="-ml-3 w-12 rotate-6 drop-shadow-lg" loading="lazy" />
-              <img src={stickerMoney} alt="" width={1024} height={1024} className="-ml-2 w-14 -rotate-3 drop-shadow-lg" loading="lazy" />
-              <img src={stickerSheikh} alt="" width={1024} height={1024} className="-ml-3 w-12 rotate-3 drop-shadow-lg" loading="lazy" />
-            </div>
+            <PageSticker name="money" className="-rotate-6" />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1 align-middle">
@@ -108,6 +97,7 @@ function Page() {
       <Suspense fallback={null}><Checks tab={data.today} accounts={data.accounts} items={data.transactions} /></Suspense>
       <Transactions tab={data.today} items={data.transactions} accounts={data.accounts} onDone={refresh} />
       <SlipFailures tab={data.today} />
+      <div className="mt-8 flex justify-end pr-4"><PageSticker name="shark" className="rotate-6" /></div>
     </div>
   );
 }

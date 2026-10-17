@@ -47,7 +47,7 @@
   --color-ring: var(--ring);
   --color-success: var(--success);
   --font-sans: "Noto Sans Thai", "IBM Plex Sans Thai", ui-sans-serif, sans-serif;
-  --font-display: "Kanit", "Noto Sans Thai", sans-serif;
+  --font-display: "Mali", "Noto Sans Thai", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --color-ring-offset-background: var(--background);
   --color-chart-1: var(--chart-1);
@@ -121,7 +121,7 @@
     text-rendering: optimizeLegibility;
     font-feature-settings: "tnum";
   }
-  h1, h2, h3 { letter-spacing: -0.01em; }
+  h1, h2, h3 { letter-spacing: 0; }
 }
 
 /* Official-ish bank brand colors */

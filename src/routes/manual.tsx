@@ -9,6 +9,7 @@ import { amtOf, amtTone, toNum } from "@/lib/ledger";
 import { CREDIT_CUT, FLOATING_ACCOUNT, FLOATING_DEPOSIT, floatingTotal } from "@/lib/pending";
 import type { MasterAccount } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
+import { PageSticker } from "@/components/PageSticker";
 import { Button } from "@/components/ui/button";
 
 const dashQuery = queryOptions({ queryKey: ["dashboard", ""], queryFn: () => getDashboard({ data: { tab: "" } }), staleTime: 60_000, retry: false });
@@ -67,7 +68,7 @@ function ManualPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 pb-16 pt-6 sm:px-6">
       <Nav />
-      <h1 className="font-display text-3xl font-bold">บันทึกด้วยมือ</h1>
+      <div className="flex items-center justify-between gap-3"><h1 className="font-display text-3xl font-bold">บันทึกด้วยมือ</h1><PageSticker name="cat" className="rotate-6" /></div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         ลงในแท็บ
         <select aria-label="เลือกวัน" value={shown} onChange={(e) => setDay(e.target.value === data.realToday ? "" : e.target.value)} className="h-9 rounded-lg border border-input bg-card px-2 font-mono text-foreground">
@@ -87,6 +88,7 @@ function ManualPage() {
       <div className="mt-4">
         <Suspense fallback={<Loader2 className="mx-auto animate-spin" />}>{tab === "pending" || tab === "floating" || tab === "creditCut" ? <PendingForm key={tab + day} day={day} accounts={data.accounts} special={tab === "floating" ? FLOATING_DEPOSIT : tab === "creditCut" ? CREDIT_CUT : undefined} /> : <MoveForm key={tab + day} day={day} kind={tab} accounts={data.accounts} />}</Suspense>
       </div>
+      <div className="mt-8 flex justify-start pl-4"><PageSticker name="shark" className="-rotate-6" /></div>
     </div>
   );
 }

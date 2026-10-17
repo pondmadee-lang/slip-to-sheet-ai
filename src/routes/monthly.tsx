@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { getMonthly } from "@/lib/admin.functions";
 import { amtTone, fmtBaht, dg } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
+import { PageSticker } from "@/components/PageSticker";
 import { Button } from "@/components/ui/button";
 import { netWithExtras } from "@/lib/pending";
 
@@ -105,7 +106,7 @@ function MonthlyPage() {
   return <div className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6">
     <Nav />
     <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="font-display text-3xl font-bold">สรุปรายเดือน</h1><p className="mt-1 text-sm text-muted-foreground">{data.month ? label(data.month) : "ยังไม่มีข้อมูลรายเดือน"} · {allowed.size} วัน · {accounts.length} บัญชี</p></div>
+      <div><div className="flex items-center gap-3"><h1 className="font-display text-3xl font-bold">สรุปรายเดือน</h1><PageSticker name="money" className="-rotate-6" /></div><p className="mt-1 text-sm text-muted-foreground">{data.month ? label(data.month) : "ยังไม่มีข้อมูลรายเดือน"} · {allowed.size} วัน · {accounts.length} บัญชี</p></div>
       <div className="flex flex-wrap items-center gap-2">
         <select aria-label="เดือน" value={data.month} onChange={(e) => { setAccount(""); setSearch(""); setFrom(""); setTo(""); void navigate({ search: { m: e.target.value } }); }} className="h-10 rounded-md border border-input bg-card px-3 text-sm">
           {!data.months.length && <option value="">ไม่มีเดือน</option>}
