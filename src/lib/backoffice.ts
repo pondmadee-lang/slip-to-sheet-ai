@@ -100,14 +100,16 @@ export function filterFloating(p: { headers: string[]; rows: string[][] }, day: 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("เลือกวันที่สำหรับยอดฝากลอยก่อน");
   const h = p.headers.map((x) => x.replace(/\s+/g, "").toLowerCase());
   const timeCol = h.findIndex((x) => x.includes("เวลาเติม"));
+  const xferCol = h.findIndex((x) => x.includes("เวลาโอน"));
   const statusCol = h.findIndex((x) => x.includes("สถานะ"));
   const toCol = h.findIndex((x) => x === "to" || x.includes("บัญชีรับ") || x.includes("ธนาคาร"));
   const amtCol = h.findIndex((x) => x.includes("ยอดเงิน") || x.includes("ยอดเติม") || x.includes("จำนวนเงิน"));
-  if (timeCol < 0 || statusCol < 0 || toCol < 0 || amtCol < 0) throw new Error("ไม่พบคอลัมน์เวลาเติม/สถานะ/To/ยอดเงิน");
+  if (timeCol < 0 || xferCol < 0 || statusCol < 0 || toCol < 0 || amtCol < 0) throw new Error("ไม่พบคอลัมน์เวลาโอน/เวลาเติม/สถานะ/To/ยอดเงิน");
   let total = 0, count = 0;
   for (const r of p.rows) {
     if (r.some((c) => /bonus|โบนัส/i.test(c || ""))) continue;
     if ((r[statusCol] || "").trim() !== "เติมเงินแล้ว") continue;
+    if (/[1-9]/.test(r[xferCol] || "1")) continue;
     if (/\d{6,}/.test((r[toCol] || "").replace(/-/g, ""))) continue;
     const m = (r[timeCol] || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (!m) continue;
