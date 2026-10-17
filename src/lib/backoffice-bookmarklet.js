@@ -25,7 +25,17 @@ export function readBookmarkletTable(group = "auto") {
     const cols = headers.map((_, column) => !needed[column] ? null : typeof api.cells === "function" ? api.cells(indexes, column).render("display").toArray().map(strip) : indexes.map((i) => strip(api.cell(i, column).render("display"))));
     rows = indexes.map((_, r) => headers.map((_, column) => cols[column] ? cols[column][r] : ""));
   } else {
-    rows = [...table.querySelectorAll("tbody tr")].map((row) => [...row.children].map(text));
+    const bodyRows = [...table.querySelectorAll("tbody tr")].filter((row) => !row.querySelector("td[colspan]"));
+    const widths = new Set(bodyRows.map((row) => row.children.length));
+    const namedHeaders = headers.filter((h) => normalizeHeader(h) !== "");
+    // Remove phantom headers only when actual row widths prove the mapping.
+    if (widths.size === 1 && !widths.has(headers.length)) {
+      if (widths.has(namedHeaders.length)) headers = namedHeaders;
+      else throw new Error("จำนวนหัวตารางไม่ตรงกับช่องข้อมูล — ไม่คัดลอกเพื่อป้องกันยอดและเวลาเติมผิดช่อง");
+    } else if (widths.size > 1) {
+      throw new Error("จำนวนช่องข้อมูลแต่ละแถวไม่ตรงกัน — ไม่คัดลอกเพื่อป้องกันยอดผิดช่อง");
+    }
+    rows = bodyRows.map((row) => [...row.children].map(text));
   }
   return { headers: headers.map(normalizeHeader), rows };
 }
