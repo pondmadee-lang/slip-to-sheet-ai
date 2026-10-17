@@ -14,4 +14,4 @@
 - [x] Preserve signed pending amounts when adding/editing and monthly totals; inspected AC/AF formulas in template and daily tabs, verified signed-in create/edit/delete with temporary values, 57 tests passed
 - [x] Add manual floating deposits with positive-only amounts; 13 relevant tests passed, unlocked UI create/edit/delete readback verified and temporary entry removed
 
-- [ ] Filter deposit imports by เวลาเติม calendar day, completed status and no bonuses; test bookmark extraction and paste validation.
+- [x] Filter deposit imports by เวลาเติม calendar day, completed status and no bonuses; 19 related tests and actual browser bookmark extraction passed; no sheet totals changed.
