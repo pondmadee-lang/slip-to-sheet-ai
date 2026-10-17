@@ -17,5 +17,5 @@
 - [x] Filter deposit imports by เวลาเติม calendar day, completed status and no bonuses; 19 related tests and actual browser bookmark extraction passed; no sheet totals changed.
 - [x] Separate "ฝากลอย SOS" import (completed, no bank account, by เวลาเติม) independent of the normal deposit button
 - [x] ตัดเครดิต: manual add/edit/delete; floating + credit cut shown and included in daily/monthly net
-- [ ] Color every money amount by sign: positive green, negative red, zero white
-- [ ] Add date-range option on daily/monthly summary pages to compare ยอดโอนลอย, ยอดตัดเครดิต and ยอดสุทธิรวม between ranges
+- [x] Color every money amount by sign: positive green, negative red, zero white; verified on home, monthly, manual, accounts pages
+- [x] Add date-range option on daily/monthly summary pages to compare ยอดโอนลอย, ยอดตัดเครดิต and ยอดสุทธิรวม between ranges; 73 tests and browser verification
