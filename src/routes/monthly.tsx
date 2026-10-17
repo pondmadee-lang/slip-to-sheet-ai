@@ -58,6 +58,9 @@ function MonthlyPage() {
   const [exporting, setExporting] = useState(false);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [cmp, setCmp] = useState(false);
+  const [cmpA, setCmpA] = useState<[string, string]>(["", ""]);
+  const [cmpB, setCmpB] = useState<[string, string]>(["", ""]);
   const dayKeys = data.days.map((d) => d.day);
   const fi = Math.max(0, dayKeys.indexOf(from)), tiRaw = dayKeys.indexOf(to), ti = tiRaw < 0 ? dayKeys.length - 1 : tiRaw;
   const ranged = !!(from || to);
@@ -78,6 +81,20 @@ function MonthlyPage() {
   for (const f of data.floating ?? []) extra.set(f.day, { float: f.total, cut: 0 });
   for (const c of data.creditCut ?? []) extra.set(c.day, { float: extra.get(c.day)?.float ?? 0, cut: c.total });
   const grandNet = netWithExtras(totals.net, floatTotal, cutTotal);
+  const rangeSum = (rf: string, rt: string) => {
+    const i0 = rf ? dayKeys.indexOf(rf) : 0, i1 = rt ? dayKeys.indexOf(rt) : dayKeys.length - 1;
+    const [lo, hi] = i0 <= i1 ? [Math.max(0, i0), Math.max(0, i1)] : [Math.max(0, i1), Math.max(0, i0)];
+    let net = 0, float = 0, cut = 0;
+    for (const k of dayKeys.slice(lo, hi + 1)) { const d = data.days.find((x) => x.day === k); if (d) net += d.net; float += extra.get(k)?.float ?? 0; cut += extra.get(k)?.cut ?? 0; }
+    return { net, float, cut, grand: netWithExtras(net, float, cut), days: hi - lo + 1 };
+  };
+  const toggleCmp = () => {
+    if (cmp) { setCmp(false); return; }
+    const mid = Math.max(1, Math.floor(dayKeys.length / 2));
+    setCmpA(["", dayKeys[mid - 1] ?? ""]);
+    setCmpB([dayKeys[mid] ?? "", ""]);
+    setCmp(true);
+  };
   const exportData = async () => {
     setExporting(true);
     try { await exportXlsx(data.month, selected, accounts, days, totals, selected ? null : { extra, floatTotal, cutTotal, grandNet }); }
@@ -102,6 +119,7 @@ function MonthlyPage() {
           <option value="">ถึงวันสุดท้าย</option>{dayKeys.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}
         </select>
         {ranged && <Button variant="ghost" className="h-10" onClick={() => { setFrom(""); setTo(""); }}>ทั้งเดือน</Button>}
+        <Button variant={cmp ? "default" : "outline"} className="h-10" disabled={!data.month} onClick={toggleCmp}>เปรียบเทียบช่วง</Button>
         <Button variant="outline" className="h-10" disabled={exporting || !data.month} onClick={exportData}>{exporting ? <Loader2 className="animate-spin" /> : <Download />}ดาวน์โหลด Excel</Button>
       </div>
     </header>
@@ -117,6 +135,39 @@ function MonthlyPage() {
       {!selected && <div className="min-w-0"><p className="text-xs text-muted-foreground">ตัดเครดิต (ไม่เข้าบัญชีใด) · {cutCount} รายการ</p><p className={`mt-1 break-words font-mono text-xl ${amtTone(-Math.abs(cutTotal))}`}>{fmtBaht(cutTotal)}<span className="ml-1 text-xs text-muted-foreground">฿</span></p></div>}
       {!selected && <div className="min-w-0"><p className="text-xs text-muted-foreground">ยอดสุทธิรวม (สุทธิ + ฝากลอย − ตัดเครดิต)</p><p className={`mt-1 break-words font-mono text-xl ${amtTone(grandNet)}`}>{fmtBaht(grandNet)}<span className="ml-1 text-xs text-muted-foreground">฿</span></p></div>}
     </section>
+    {cmp && (() => {
+      const a = rangeSum(cmpA[0], cmpA[1]), b = rangeSum(cmpB[0], cmpB[1]);
+      const sel = (v: [string, string], set: (x: [string, string]) => void, lbl: string) => (
+        <span className="flex items-center gap-1">
+          <span className="text-sm text-muted-foreground">{lbl}</span>
+          <select aria-label={`${lbl} ตั้งแต่วันที่`} value={v[0]} onChange={(e) => set([e.target.value, v[1]])} className="h-9 rounded-md border border-input bg-card px-2 text-sm"><option value="">ตั้งแต่วันแรก</option>{dayKeys.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}</select>
+          <select aria-label={`${lbl} ถึงวันที่`} value={v[1]} onChange={(e) => set([v[0], e.target.value])} className="h-9 rounded-md border border-input bg-card px-2 text-sm"><option value="">ถึงวันสุดท้าย</option>{dayKeys.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}</select>
+        </span>
+      );
+      const rows: [string, number, number, boolean][] = [
+        ["ฝากลอย", a.float, b.float, false],
+        ["ตัดเครดิต", a.cut, b.cut, true],
+        ["สุทธิรายการเงิน", a.net, b.net, false],
+        ["ยอดสุทธิรวม", a.grand, b.grand, false],
+      ];
+      const cell = (v: number, neg: boolean) => `${neg ? "−" : ""}${fmtBaht(neg ? Math.abs(v) : v)}`;
+      return (
+        <section aria-label="เปรียบเทียบช่วงวันที่" className="mb-6 rounded-2xl border border-border bg-card p-4">
+          <div className="mb-3 flex flex-wrap items-center gap-3">{sel(cmpA, setCmpA, "ช่วง A")}{sel(cmpB, setCmpB, "ช่วง B")}</div>
+          <p className="mb-2 text-xs text-muted-foreground">ช่วง A {cmpA[0] ? displayDay(cmpA[0]) : displayDay(dayKeys[0] ?? "")}–{cmpA[1] ? displayDay(cmpA[1]) : displayDay(dayKeys[dayKeys.length - 1] ?? "")} ({a.days} วัน) · ช่วง B {cmpB[0] ? displayDay(cmpB[0]) : displayDay(dayKeys[0] ?? "")}–{cmpB[1] ? displayDay(cmpB[1]) : displayDay(dayKeys[dayKeys.length - 1] ?? "")} ({b.days} วัน) · คำนวณจากทุกบัญชี · ผลต่าง = ช่วง B − ช่วง A</p>
+          <div className="overflow-x-auto">
+            <table className="w-full max-w-2xl text-sm">
+              <thead><tr className="text-xs text-muted-foreground"><th className="py-2 text-left">ยอด</th><th className="text-right">ช่วง A</th><th className="text-right">ช่วง B</th><th className="text-right">ผลต่าง (B − A)</th></tr></thead>
+              <tbody>{rows.map(([l, va, vb, neg]) => {
+                const da = neg ? -Math.abs(va) : va, db = neg ? -Math.abs(vb) : vb;
+                const diff = Math.round((db - da) * 100) / 100;
+                return <tr key={l} className="border-t border-border"><td className="py-2">{l}</td><td className={`text-right font-mono ${amtTone(da)}`}>{cell(da, neg)}</td><td className={`text-right font-mono ${amtTone(db)}`}>{cell(db, neg)}</td><td className={`text-right font-mono font-semibold ${amtTone(diff)}`}>{cell(diff, neg)}</td></tr>;
+              })}</tbody>
+            </table>
+          </div>
+        </section>
+      );
+    })()}
     {!selected && floatDays.length > 0 && <div className="mb-6 rounded-md border border-border p-3 text-sm"><p className="mb-2 text-xs text-muted-foreground">ฝากลอยรายวัน (แยกจากยอดบัญชี)</p><div className="flex flex-wrap gap-x-5 gap-y-1">{floatDays.map((f) => <span key={f.day} className={`font-mono ${amtTone(f.total)}`}>{displayDay(f.day)}: +{fmtBaht(f.total)}</span>)}</div></div>}
     {!selected && cutDays.length > 0 && <div className="mb-6 rounded-md border border-border p-3 text-sm"><p className="mb-2 text-xs text-muted-foreground">ตัดเครดิตรายวัน (แยกจากยอดบัญชี)</p><div className="flex flex-wrap gap-x-5 gap-y-1">{cutDays.map((f) => <span key={f.day} className={`font-mono ${amtTone(-Math.abs(f.total))}`}>{displayDay(f.day)}: {fmtBaht(f.total)}</span>)}</div></div>}
     <p className="mb-4 text-xs leading-relaxed text-muted-foreground">สุทธิรายการเงิน = รับเงิน − ย้ายเงิน − กดเงิน − ค่าธรรมเนียม (ตามสรุปเดิม ไม่ใช่ยอดคงเหลือปลายเดือน) · ฝาก / ถอน / ค่าคงค้าง แสดงแยกจากยอดสุทธิ · ฝากลอยแสดงแยก ไม่บวกเข้าบัญชีใด · รายการเงินนับเฉพาะสถานะสำเร็จ</p>
