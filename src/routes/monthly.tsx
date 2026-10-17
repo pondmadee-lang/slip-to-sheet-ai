@@ -139,7 +139,7 @@ function MonthlyPage() {
     <section aria-label="ยอดรวมแต่ละหมวดหมู่" className="mb-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-border py-5 lg:grid-cols-4">
       {columns.map(([k, l]) => {
         const v = !selected && k === "deposit" ? mergedDep : !selected && k === "withdraw" ? mergedWd : totals[k];
-        return <div key={k} className="min-w-0"><p className="text-xs text-muted-foreground">{mergedLabel(k, l, !selected)}</p><p className={`mt-1 break-words font-mono text-xl ${amtTone(v)}`}>{fmtBaht(v)}<span className="ml-1 text-xs text-muted-foreground">฿</span></p></div>;
+        return <div key={k} className="min-w-0"><p className="text-xs text-muted-foreground">{mergedLabel(k, l, !selected)}</p><p className={`mt-1 break-words font-mono text-xl ${amtTone(v)}`}>{fmtBaht(v)}<span className="ml-1 text-xs text-muted-foreground">฿</span></p>{!selected && k === "withdraw" && cutTotal > 0 && <p className="text-xs text-success">รวมตัดเครดิต +{fmtBaht(cutTotal)} ฿</p>}</div>;
       })}
       {!selected && <div className="min-w-0"><p className="text-xs text-muted-foreground">ผลกำไร (ฝากรวม − ถอนรวม)</p><p className={`mt-1 break-words font-mono text-xl font-semibold ${amtTone(profit)}`}>{fmtBaht(profit)}<span className="ml-1 text-xs text-muted-foreground">฿</span></p></div>}
     </section>
@@ -177,7 +177,7 @@ function MonthlyPage() {
       );
     })()}
     {!selected && floatDays.length > 0 && <div className="mb-6 rounded-md border border-border p-3 text-sm"><p className="mb-2 text-xs text-muted-foreground">ฝากลอยรายวัน (รวมในยอดฝากด้านบนแล้ว)</p><div className="flex flex-wrap gap-x-5 gap-y-1">{floatDays.map((f) => <span key={f.day} className={`font-mono ${amtTone(f.total)}`}>{displayDay(f.day)}: +{fmtBaht(f.total)}</span>)}</div></div>}
-    {!selected && cutDays.length > 0 && <div className="mb-6 rounded-md border border-border p-3 text-sm"><p className="mb-2 text-xs text-muted-foreground">ตัดเครดิตรายวัน (รวมในยอดถอนด้านบนแล้ว)</p><div className="flex flex-wrap gap-x-5 gap-y-1">{cutDays.map((f) => <span key={f.day} className={`font-mono ${amtTone(-Math.abs(f.total))}`}>{displayDay(f.day)}: {fmtBaht(f.total)}</span>)}</div></div>}
+    {!selected && cutDays.length > 0 && <div className="mb-6 rounded-md border border-border p-3 text-sm"><p className="mb-2 text-xs text-muted-foreground">ตัดเครดิตรายวัน (รวมในยอดถอนด้านบนแล้ว)</p><div className="flex flex-wrap gap-x-5 gap-y-1">{cutDays.map((f) => <span key={f.day} className="font-mono text-success">{displayDay(f.day)}: +{fmtBaht(f.total)}</span>)}</div></div>}
     <p className="mb-4 text-xs leading-relaxed text-muted-foreground">ฝากรวมฝากลอย · ถอนรวมตัดเครดิต · ผลกำไร = ฝากรวม − ถอนรวม (เฉพาะมุมมองทุกบัญชี) · สุทธิรายการเงิน = รับเงิน − ย้ายเงิน − กดเงิน − ค่าธรรมเนียม (ตามสรุปเดิม ไม่ใช่ยอดคงเหลือปลายเดือน) · รายการเงินนับเฉพาะสถานะสำเร็จ</p>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div role="tablist" aria-label="รูปแบบสรุป" className="flex gap-1 rounded-md bg-secondary p-1">
