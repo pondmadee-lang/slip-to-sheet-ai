@@ -46,8 +46,8 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-success: var(--success);
-  --font-sans: "TS Klinsee", "Noto Sans Thai", ui-sans-serif, sans-serif;
-  --font-display: "TS Klinsee", "Noto Sans Thai", sans-serif;
+  --font-sans: "ArunSer", "Noto Sans Thai", ui-sans-serif, sans-serif;
+  --font-display: "ArunSer", "Noto Sans Thai", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --color-ring-offset-background: var(--background);
   --color-chart-1: var(--chart-1);
@@ -157,9 +157,12 @@
   ::selection { background: color-mix(in oklab, var(--primary) 35%, transparent); }
 }
 .glass { background: color-mix(in oklab, var(--card) 75%, transparent); backdrop-filter: blur(14px); }
-@font-face { font-family: "TS Klinsee"; src: url("/__l5e/assets-v1/8a3fbf5b-6652-4cde-82b6-8c547bb3c492/klinsee-regular.ttf") format("truetype"); font-display: swap; }
-/* Crop label images to their inner plate (source images have white glow margins) */
-.nav-plate { background-size: 124% 172%; background-position: center; background-repeat: no-repeat; color: var(--foreground); text-shadow: 0 1px 2px color-mix(in oklab, var(--background) 70%, transparent); }
+@font-face { font-family: "ArunSer"; src: url("/__l5e/assets-v1/9797de1d-5f34-4bad-8cf2-e10b2ab30eeb/ArunSer.ttf") format("truetype"); font-display: swap; }
+/* Base type bumped +2pt (16px -> 18.67px) so every rem-based size scales up */
+html { font-size: 18.67px; }
+/* Crop label image to its inner plate (source image has white margins) and grow on hover */
+.nav-plate { background-size: 108% 430%; background-position: center; background-repeat: no-repeat; color: var(--foreground); text-shadow: 0 1px 2px color-mix(in oklab, var(--background) 70%, transparent); transition: transform .18s ease, opacity .18s ease; }
+.nav-plate:hover { transform: scale(1.12); z-index: 1; }
 .nav-plate-on { box-shadow: 0 0 0 2px var(--foreground), var(--glow); }
 
 @keyframes sticker-float {
