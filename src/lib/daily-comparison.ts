@@ -2,7 +2,7 @@ import { dg, isDailyTab, toNum } from "./ledger";
 import { netWithExtras } from "./pending";
 
 export type DailyComparisonSource = {
-  headers: { column: string }[];
+  headers: { column: string | undefined }[];
   rows: { values: string[] }[];
   floating: { total: number };
   creditCut: { total: number };
