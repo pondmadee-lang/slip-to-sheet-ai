@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { FLOATING_DEPOSIT, pendingAmountSchema, pendingValues } from "./pending";
+import { CREDIT_CUT, FLOATING_DEPOSIT, isImportedCreditCut, pendingAmountSchema, pendingValues } from "./pending";
+
+describe("manual credit cuts", () => {
+  const entry = { author: "ผู้ทำ", time: "07:20", account: "บัญชีจริง", type: CREDIT_CUT, detail: "ตัดเครดิตด้วยมือ", amount: 200 };
+  it("uses a standalone marker instead of any bank account", () => {
+    expect(pendingValues(entry).slice(2)).toEqual(["ตัดเครดิต", "ตัดเครดิต", "ตัดเครดิตด้วยมือ", 200]);
+  });
+  it("rejects negative cuts for both create and edit", () => {
+    expect(() => pendingValues({ ...entry, amount: -200 })).toThrow("ยอดตัดเครดิตต้องเป็นบวก");
+  });
+  it("protects manual rows from imported replacement or clearing", () => {
+    expect(isImportedCreditCut(pendingValues(entry))).toBe(false);
+    expect(isImportedCreditCut(["นำเข้า", "", CREDIT_CUT, CREDIT_CUT, "จากรายการถอน", 640])).toBe(true);
+  });
+});
 
 describe("signed pending balances", () => {
   const entry = { author: "ผู้ทำ", time: "19:55", account: "บัญชี", type: "อื่นๆ", detail: "คงค้าง" };
