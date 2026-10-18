@@ -78,3 +78,7 @@ export const repostSlip = createServerFn({ method: "POST" }).middleware([require
 export const writeFloatingImport = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ tab: z.string().min(1).max(20), total: z.number().min(0).max(100_000_000), count: z.number().int().min(0).max(100_000), kind: z.enum(["floating", "creditCut"]).optional() }).parse(d))
   .handler(async ({ data }) => (await import("./ledger.server")).writeFloatingImport(data));
+
+export const addCrossDayPending = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => z.object({ tab: z.string().min(1).max(20), author: z.string().max(100), items: z.array(z.object({ xferDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), amount: z.number().positive().max(100_000_000), name: z.string().max(200), ref: z.string().max(100) })).max(200) }).parse(d))
+  .handler(async ({ data }) => (await import("./ledger.server")).addCrossDayPending(data));

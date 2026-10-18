@@ -334,3 +334,23 @@ export async function deletePending(tab: string, row: number, expect: Expect) {
 export async function writeFloatingImport(i: { tab: string; total: number; count: number; kind?: "floating" | "creditCut" | undefined }) {
   return (await import("./summary-extras.server")).writeSummaryExtra(i);
 }
+
+/** Cross-day transfers: +amount pending on the transfer day, −amount on the top-up day; skipped when the detail key already exists. */
+export async function addCrossDayPending(i: { tab: string; author: string; items: { xferDay: string; amount: number; name: string; ref: string }[] }) {
+  const tabOf = (iso: string) => { const [y, m, d] = iso.split("-"); return `${d}/${m}/${String((Number(y) + 543) % 100).padStart(2, "0")}`; };
+  const fill = tabOf(importDayIso(i.tab));
+  let added = 0, skipped = 0; const missing: string[] = [];
+  for (const it of i.items) {
+    const xfer = tabOf(it.xferDay);
+    const key = `ข้ามวัน ${it.ref || it.amount.toFixed(2)} โอน ${xfer} เติม ${fill}`;
+    for (const [tab, amount] of [[xfer, it.amount], [i.tab, -it.amount]] as const) {
+      const [rows = []] = await sheets.batchGet([sheets.rng(tab, "N2:S534")], true).catch(() => [null] as never);
+      if (!rows) { missing.push(tab); continue; }
+      if (rows.some((r) => String(r[4] ?? "") === key && Math.abs(toNum(r[5]) - amount) < 0.005)) { skipped++; continue; }
+      await addPending({ author: i.author, account: it.name, type: "โอนข้ามวัน", detail: key, amount, tab });
+      added++;
+    }
+  }
+  return { added, skipped, missing: [...new Set(missing)] };
+}
+function importDayIso(tab: string) { const m = tab.match(/^(\d{2})\/?(\d{2})\/?(\d{2})$/); return m ? `${2500 + Number(m[3]) - 543}-${m[2]}-${m[1]}` : ""; }
