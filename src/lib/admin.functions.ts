@@ -76,5 +76,5 @@ export const repostSlip = createServerFn({ method: "POST" }).middleware([require
   .handler(async ({ data }) => (await import("./ledger.server")).repostSlip(data.tab, data.msgId, data.from, data.to, data.chatId));
 
 export const writeFloatingImport = createServerFn({ method: "POST" }).middleware([requireUnlocked])
-  .inputValidator((d: unknown) => z.object({ tab: z.string().min(1).max(20), total: z.number().positive().max(100_000_000), count: z.number().int().min(1).max(100_000), kind: z.enum(["floating", "creditCut"]).optional() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ tab: z.string().min(1).max(20), total: z.number().min(0).max(100_000_000), count: z.number().int().min(0).max(100_000), kind: z.enum(["floating", "creditCut"]).optional() }).parse(d))
   .handler(async ({ data }) => (await import("./ledger.server")).writeFloatingImport(data));

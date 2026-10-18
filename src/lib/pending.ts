@@ -12,9 +12,8 @@ export type PendingEntry = { author: string; time: string; account: string; type
 /** N–S values preserve the signed amount for both creation and editing. */
 export function pendingValues(entry: PendingEntry): (string | number)[] {
   const amount = pendingAmountSchema.parse(entry.amount);
-  const floating = entry.type.trim() === FLOATING_DEPOSIT;
-  if (floating && amount <= 0) throw new Error("ยอดฝากลอยต้องเป็นบวก");
-  return [entry.author, entry.time, floating ? FLOATING_ACCOUNT : entry.type.trim() === CREDIT_CUT ? CREDIT_CUT : entry.account, entry.type.trim() || "อื่นๆ", entry.detail, amount];
+  if ([FLOATING_DEPOSIT, CREDIT_CUT].includes(entry.type.trim()) || [FLOATING_ACCOUNT, CREDIT_CUT].includes(entry.account.trim())) throw new Error("ฝากลอยและตัดเครดิตบันทึกเฉพาะยอดสรุป ไม่ใช่รายการคงค้าง");
+  return [entry.author, entry.time, entry.account, entry.type.trim() || "อื่นๆ", entry.detail, amount];
 }
 
 /** Sum of floating-deposit rows (type in Q, amount in S). */

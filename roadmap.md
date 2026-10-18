@@ -39,3 +39,4 @@
 - [x] Guard writeRow against blank/conflicting incoming transfer I; slip readback verifies H/I; tests verify I214 payload and never writing J.
 - [x] Validate dropdown names for app writes; missing names remain pending. Checked 21 daily/template formulas, filled 8 historical I cells, verified 160000 credited and unlocked audit shows zero omissions through October 17.
 - [ ] Force invalid direct Google Sheet edits to pending — requires an installed Google Apps Script edit trigger; app validation does not run on direct sheet edits.
+- [x] Store new floating/credit-cut imports as summary-only totals, remove manual options, preserve historical totals via read fallback, and annotate deposit/withdraw components; 39 tests and unlocked real-sheet October 16 summaries verified. Historical N:S rows were not changed.

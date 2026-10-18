@@ -16,20 +16,19 @@ describe("signed pending balances", () => {
   it("accepts signed decimal amounts", () => {
     expect(pendingValues({ ...entry, amount: -200.25 })[5]).toBe(-200.25);
   });
-  it("floating deposits write +200 and cannot write a negative amount on create or edit", () => {
-    expect(pendingValues({ ...entry, type: FLOATING_DEPOSIT, amount: 200 })[5]).toBe(200);
-    expect(() => pendingValues({ ...entry, type: FLOATING_DEPOSIT, amount: -200 })).toThrow("ยอดฝากลอยต้องเป็นบวก");
+  it("floating deposits cannot become pending entries", () => {
+    expect(() => pendingValues({ ...entry, type: FLOATING_DEPOSIT, amount: 100 })).toThrow("เฉพาะยอดสรุป");
+  });
+  it("credit cuts cannot become pending entries", () => {
+    expect(() => pendingValues({ ...entry, type: "ตัดเครดิต", amount: 100 })).toThrow("เฉพาะยอดสรุป");
   });
   it("rejects invalid, zero and out-of-range amounts", () => {
     for (const value of [NaN, Infinity, -Infinity, 0, 100_000_001, -100_000_001]) expect(pendingAmountSchema.safeParse(value).success).toBe(false);
   });
 });
 import { describe as d2, it as i2, expect as e2 } from "vitest";
-import { pendingValues as pv, floatingTotal as ft } from "./pending";
+import { floatingTotal as ft } from "./pending";
 d2("floating deposit not credited to an account", () => {
-  i2("column P is the floating marker, not the chosen account", () => {
-    e2(pv({ author: "a", time: "10:00", account: "สกุญญา", type: "ฝากลอย", detail: "x", amount: 500 })[2]).toBe("ฝากลอย");
-  });
   i2("sums only floating rows", () => {
     e2(ft([{ type: "ฝากลอย", amount: "1,000" }, { type: "อื่นๆ", amount: 50 }, { type: "ฝากลอย", amount: 200.5 }])).toEqual({ total: 1200.5, count: 2 });
   });

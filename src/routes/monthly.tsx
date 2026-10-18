@@ -9,6 +9,7 @@ import { amtTone, fmtBaht, dg } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
 import { PageSticker } from "@/components/PageSticker";
 import { Button } from "@/components/ui/button";
+import { combinedSummary } from "@/lib/summary-extras";
 import { monthlySignedAmount, formatMonthlyAmount } from "@/lib/monthly-display";
 
 const monthQuery = (month: string) => queryOptions({ queryKey: ["monthly", month], queryFn: () => getMonthly({ data: { month } }), staleTime: Infinity, retry: false });
@@ -35,7 +36,7 @@ function aggregate(rows: Monthly["accountDays"]): Monthly["accounts"] {
 }
 const displayDay = (day: string) => dg(day).replace(/^(\d\d)(\d\d)(\d\d)$/, "$1/$2/$3");
 /** Deposit merged with floating deposits; withdraw merged with credit cuts. */
-const mergeKey = (k: (typeof columns)[number][0], base: number, float: number, cut: number) => monthlySignedAmount(k, k === "deposit" ? base + float : k === "withdraw" ? base + cut : base);
+const mergeKey = (k: (typeof columns)[number][0], base: number, float: number, cut: number) => k === "deposit" ? combinedSummary(base, 0, float, 0).deposit : k === "withdraw" ? combinedSummary(0, base, 0, cut).withdraw : monthlySignedAmount(k, base);
 const mergedLabel = (k: string, l: string, withExtras: boolean) => (withExtras && k === "deposit" ? "ฝาก (รวมฝากลอย)" : withExtras && k === "withdraw" ? "ถอน (รวมตัดเครดิต)" : l);
 
 export const Route = createFileRoute("/monthly")({
@@ -84,7 +85,7 @@ function MonthlyPage() {
   // Floating deposits and credit cuts belong to no account, so they merge only in the all-accounts view.
   const floatAdd = selected ? 0 : floatTotal, cutAdd = selected ? 0 : cutTotal;
   const mergedDep = Math.round((totals.deposit + floatAdd) * 100) / 100;
-  const mergedWd = Math.round((totals.withdraw + cutAdd) * 100) / 100;
+  const mergedWd = Math.abs(combinedSummary(0, totals.withdraw, 0, cutAdd).withdraw);
   const extra = new Map<string, { float: number; cut: number }>();
   for (const f of data.floating ?? []) extra.set(f.day, { float: f.total, cut: 0 });
   for (const c of data.creditCut ?? []) extra.set(c.day, { float: extra.get(c.day)?.float ?? 0, cut: c.total });
@@ -93,7 +94,7 @@ function MonthlyPage() {
     const [lo, hi] = i0 <= i1 ? [Math.max(0, i0), Math.max(0, i1)] : [Math.max(0, i1), Math.max(0, i0)];
     let net = 0, float = 0, cut = 0, dep = 0, wd = 0;
     for (const k of dayKeys.slice(lo, hi + 1)) { const d = data.days.find((x) => x.day === k); if (d) { net += d.net; dep += d.deposit; wd += d.withdraw; } float += extra.get(k)?.float ?? 0; cut += extra.get(k)?.cut ?? 0; }
-    return { net, dep: dep + float, wd: monthlySignedAmount("withdraw", wd + cut), days: hi - lo + 1 };
+    return { net, dep: dep + float, wd: combinedSummary(0, wd, 0, cut).withdraw, days: hi - lo + 1 };
   };
   const toggleCmp = () => {
     if (cmp) { setCmp(false); return; }
@@ -139,7 +140,7 @@ function MonthlyPage() {
     <section aria-label="ยอดรวมแต่ละหมวดหมู่" className="mb-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-border py-5 lg:grid-cols-4">
       {columns.map(([k, l]) => {
         const v = monthlySignedAmount(k, !selected && k === "deposit" ? mergedDep : !selected && k === "withdraw" ? mergedWd : totals[k]);
-        return <div key={k} className="min-w-0"><p className="text-xs text-muted-foreground">{mergedLabel(k, l, !selected)}</p><p className={`mt-1 break-words font-mono text-xl ${amtTone(v)}`}>{formatMonthlyAmount(v)}<span className="ml-1 text-xs text-muted-foreground">฿</span></p>{!selected && k === "withdraw" && cutTotal > 0 && <p className={`text-xs ${amtTone(monthlySignedAmount("creditCut", cutTotal))}`}>รวมตัดเครดิต {formatMonthlyAmount(monthlySignedAmount("creditCut", cutTotal))} ฿</p>}</div>;
+        return <div key={k} className="min-w-0"><p className="text-xs text-muted-foreground">{mergedLabel(k, l, !selected)}</p><p className={`mt-1 break-words font-mono text-xl ${amtTone(v)}`}>{formatMonthlyAmount(v)}<span className="ml-1 text-xs text-muted-foreground">฿</span></p>{!selected && k === "deposit" && <p className="text-xs text-muted-foreground">รายการฝาก {fmtBaht(totals.deposit)} + ฝากลอย {fmtBaht(floatTotal)} = {fmtBaht(mergedDep)} ฿</p>}{!selected && k === "withdraw" && <p className="text-xs text-muted-foreground">รายการถอน {fmtBaht(Math.abs(totals.withdraw))} + ตัดเครดิต {fmtBaht(cutTotal)} = {fmtBaht(mergedWd)} ฿</p>}</div>;
       })}
     </section>
     {cmp && (() => {
