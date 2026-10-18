@@ -4,29 +4,29 @@ import { monthlyReport, totalReport } from "./monthly-report";
 const days = [
   { day: "16/10/69", deposit: 10000, withdraw: 8000, fee: 10, pending: -200, withdrawn: 1000 },
   { day: "17/10/69", deposit: 5000, withdraw: 6000, fee: 20, pending: 50, withdrawn: 2000 },
-];
-const report = () => monthlyReport(days, [{ day: days[0].day, total: 680.03 }], [{ day: days[0].day, total: 200 }]);
+] as const;
+const report = () => monthlyReport([...days], [{ day: days[0].day, total: 680.03 }], [{ day: days[0].day, total: 200 }]);
 describe("replacement monthly report", () => {
   it("includes SOS deposits daily and monthly", () => {
-    expect(report().rows[0].deposit).toBe(10680.03);
+    expect(report().rows[0]?.deposit).toBe(10680.03);
     expect(report().total.deposit).toBe(15680.03);
   });
   it("includes credit cuts in negative withdrawals daily and monthly", () => {
-    expect(report().rows[0].withdraw).toBe(-8200);
+    expect(report().rows[0]?.withdraw).toBe(-8200);
     expect(report().total.withdraw).toBe(-14200);
   });
   it("profit is merged deposits minus merged outgoing withdrawals", () => {
-    expect(report().rows[0].profit).toBe(2480.03);
-    expect(report().rows[1].profit).toBe(-1000);
+    expect(report().rows[0]?.profit).toBe(2480.03);
+    expect(report().rows[1]?.profit).toBe(-1000);
     expect(report().total.profit).toBe(1480.03);
   });
   it("combines negative fees with signed pending balances", () => {
-    expect(report().rows[0].charges).toBe(-210);
-    expect(report().rows[1].charges).toBe(30);
+    expect(report().rows[0]?.charges).toBe(-210);
+    expect(report().rows[1]?.charges).toBe(30);
     expect(report().total.charges).toBe(-180);
   });
   it("totals outgoing cash withdrawals daily and monthly", () => {
-    expect(report().rows[0].cash).toBe(-1000);
+    expect(report().rows[0]?.cash).toBe(-1000);
     expect(report().total.cash).toBe(-3000);
   });
   it("selected daily totals exclude extras outside the selected day", () => {
