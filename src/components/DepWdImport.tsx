@@ -67,7 +67,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
         const r = await save({ data: { kind: k, tab, totals: p.totals.map(({ name, amount }) => ({ name, amount })) } });
         const cut = k === "withdraw" ? p.p.creditCut : undefined;
         let cutMsg = "";
-        if (cut && cut.count > 0 && cut.total > 0) {
+        if (cut) {
           await saveCut({ data: { tab, total: cut.total, count: cut.count, kind: "creditCut" } });
           cutMsg = ` · ตัดเครดิต ${cut.count} รายการ ${fmtBaht(cut.total)} ฿`;
         }
@@ -76,7 +76,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
     }
     qc.invalidateQueries({ queryKey: ["dashboard"] });
     qc.invalidateQueries({ queryKey: ["daySummary"] });
-    qc.invalidateQueries({ queryKey: ["pending"] });
+    qc.invalidateQueries({ queryKey: ["monthly"] });
     onDone();
   };
 
@@ -207,10 +207,10 @@ function FloatingImport({ tab, onDone }: { tab: string; onDone: () => void }) {
     setBusy(true);
     try {
       const r = await save({ data: { tab, total: parsed.total, count: parsed.count } });
-      toast.success(`${r.replaced ? "แทนที่" : "บันทึก"}ฝากลอย ${fmtBaht(parsed.total)} ฿ ลงแท็บ ${tab}`);
+      toast.success(`${r.replaced ? "แทนที่" : "บันทึก"}ฝากลอย ${fmtBaht(parsed.total)} ฿ สำหรับสรุปวันที่ ${tab}`);
       setText("");
       qc.invalidateQueries({ queryKey: ["daySummary"] });
-      qc.invalidateQueries({ queryKey: ["pending"] });
+      qc.invalidateQueries({ queryKey: ["monthly"] });
       onDone();
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
@@ -227,10 +227,10 @@ function FloatingImport({ tab, onDone }: { tab: string; onDone: () => void }) {
       {parsed && !("error" in parsed) && (
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
           <span>{parsed.day} · {parsed.count} รายการ · รวม <span className={`font-mono font-semibold ${amtTone(parsed.total)}`}>+{fmtBaht(parsed.total)}</span> ฿</span>
-          <Button size="sm" onClick={run} disabled={busy || !parsed.count}>{busy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}บันทึกฝากลอยลงแท็บ {tab}</Button>
+          <Button size="sm" onClick={run} disabled={busy || !parsed.count}>{busy ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}บันทึกยอดสรุปฝากลอย {tab}</Button>
         </div>
       )}
-      <p className="mt-1 text-[calc((11px+5pt)*var(--font-scale,1))] text-muted-foreground">บันทึกซ้ำจะแทนที่ยอด SOS เดิมของวันนั้น ไม่กระทบฝากลอยที่ลงมือ</p>
+      <p className="mt-1 text-[calc((11px+5pt)*var(--font-scale,1))] text-muted-foreground">บันทึกซ้ำแทนที่ยอดฝากลอยของวันนั้น · เฉพาะสรุปเงิน ไม่ลงบัญชี คงค้าง หรือบันทึกมือ</p>
     </section>
   );
 }

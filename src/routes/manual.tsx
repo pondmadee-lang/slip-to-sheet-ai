@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { ArrowRightLeft, Banknote, ClipboardList, Loader2, Pencil, Trash2, X } from "lucide-react";
 import { addPending, deleteManual, deletePendingRow, editManual, editPendingRow, getDashboard, getPending, listManual, saveManual } from "@/lib/slip.functions";
 import { amtOf, amtTone, toNum } from "@/lib/ledger";
-import { CREDIT_CUT, FLOATING_ACCOUNT, FLOATING_DEPOSIT, floatingTotal } from "@/lib/pending";
 import type { MasterAccount } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
 import { PageSticker } from "@/components/PageSticker";
@@ -20,9 +19,9 @@ export const Route = createFileRoute("/manual")({
   head: () => ({
     meta: [
       { title: "ลงรายการทั้งหมด — ตารางเทพ" },
-      { name: "description", content: "ลงฝากลอย ค่าคงค้าง กดเงิน และย้ายเงินแบบไม่มีสลิปลงตารางเทพจากหน้าเว็บ" },
+      { name: "description", content: "ลงค่าคงค้าง กดเงิน และย้ายเงินแบบไม่มีสลิปลงตารางเทพจากหน้าเว็บ" },
       { property: "og:title", content: "ลงรายการทั้งหมด — ตารางเทพ" },
-      { property: "og:description", content: "บันทึกฝากลอย ค่าคงค้าง กดเงิน และย้ายเงินในตารางเทพ" },
+      { property: "og:description", content: "บันทึกค่าคงค้าง กดเงิน และย้ายเงินในตารางเทพ" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -35,8 +34,6 @@ const inp = "h-11 w-full rounded-xl border border-input bg-background px-3 text-
 const nowHM = () => new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" });
 const TABS = [
   { k: "pending", label: "ค่าคงค้าง", sub: "ช่อง N–S", icon: ClipboardList },
-  { k: "floating", label: "ฝากลอย", sub: "ยอด +", icon: Banknote },
-  { k: "creditCut", label: "ตัดเครดิต", sub: "ไม่เข้าบัญชี", icon: Banknote },
   { k: "withdraw", label: "กดเงิน", sub: "ช่อง A–L", icon: Banknote },
   { k: "transfer", label: "ย้ายเงิน", sub: "ไม่มีสลิป", icon: ArrowRightLeft },
 ] as const;
@@ -76,7 +73,7 @@ function ManualPage() {
         </select>
         {day && <button type="button" onClick={() => setDay("")} className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">กลับวันนี้</button>}
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-5">
+      <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-3">
         {TABS.map(({ k, label, sub, icon: I }) => (
           <Button variant="outline" key={k} onClick={() => setTab(k)} className={`h-auto flex-col items-start whitespace-normal rounded-xl border p-3 text-left transition ${tab === k ? "border-primary bg-primary text-primary-foreground shadow-md hover:bg-primary hover:text-primary-foreground" : "border-border bg-card hover:border-primary/50"}`}>
             <I size={18} />
@@ -86,7 +83,7 @@ function ManualPage() {
         ))}
       </div>
       <div className="mt-4">
-        <Suspense fallback={<Loader2 className="mx-auto animate-spin" />}>{tab === "pending" || tab === "floating" || tab === "creditCut" ? <PendingForm key={tab + day} day={day} accounts={data.accounts} special={tab === "floating" ? FLOATING_DEPOSIT : tab === "creditCut" ? CREDIT_CUT : undefined} /> : <MoveForm key={tab + day} day={day} kind={tab} accounts={data.accounts} />}</Suspense>
+        <Suspense fallback={<Loader2 className="mx-auto animate-spin" />}>{tab === "pending" ? <PendingForm key={tab + day} day={day} accounts={data.accounts} /> : <MoveForm key={tab + day} day={day} kind={tab} accounts={data.accounts} />}</Suspense>
       </div>
       <div className="mt-8 flex justify-start pl-4"><PageSticker name="shark" className="-rotate-6" /></div>
     </div>
@@ -99,8 +96,7 @@ function useAuthor() {
   return [author, (v: string) => { set(v); localStorage.setItem("manual-author", v); }] as const;
 }
 
-function PendingForm({ accounts, day, special }: { accounts: MasterAccount[]; day: string; special?: string | undefined }) {
-  const floating = !!special;
+function PendingForm({ accounts, day }: { accounts: MasterAccount[]; day: string }) {
   const { data } = useSuspenseQuery(pendingQuery(day));
   const qc = useQueryClient();
   const add = useServerFn(addPending);
@@ -110,20 +106,16 @@ function PendingForm({ accounts, day, special }: { accounts: MasterAccount[]; da
   const [author, setAuthor] = useAuthor();
   const [time, setTime] = useState("");
   const [account, setAccount] = useState("");
-  const [type, setType] = useState(special ?? "อื่นๆ");
+  const [type, setType] = useState("อื่นๆ");
   const [detail, setDetail] = useState("");
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
-  const positiveOnly = floating || type.trim() === FLOATING_DEPOSIT;
-  const isCut = special === CREDIT_CUT;
-  const label = special ?? "ค่าคงค้าง";
-  const rows = data.items.filter((r) => special ? r.type.trim() === special : r.type.trim() !== FLOATING_DEPOSIT && r.type.trim() !== CREDIT_CUT);
-  const floatSum = floatingTotal(rows.map((r) => ({ type: r.type, amount: r.amount })), special ?? FLOATING_DEPOSIT);
+  const label = "ค่าคงค้าง";
+  const rows = data.items;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const acct = isCut ? CREDIT_CUT : floating ? FLOATING_ACCOUNT : account;
-    if (!floating && !accounts.some((a) => a.name === acct)) { toast.error("เลือกบัญชีจากรายการ"); return; }
-    if (positiveOnly && Number(amount) <= 0) { toast.error(`ยอด${label}ให้ใส่เป็นบวก`); return; }
+    const acct = account;
+    if (!accounts.some((a) => a.name === acct)) { toast.error("เลือกบัญชีจากรายการ"); return; }
     setBusy(true);
     try {
       const r = editing
@@ -139,19 +131,18 @@ function PendingForm({ accounts, day, special }: { accounts: MasterAccount[]; da
   };
   return (
     <>
-      {floating && <div className={`mb-4 rounded-2xl border p-4 ${isCut ? "border-destructive/40 bg-destructive/10" : "border-success/40 bg-success/10"}`}><p className="text-sm text-muted-foreground">ยอดรวม{label} · {data.tab} ({floatSum.count} รายการ){isCut ? " · หักออกจากยอดสุทธิ" : " · บวกเข้ายอดสุทธิ"}</p><p className={`font-mono text-2xl font-semibold ${isCut ? "text-destructive" : "text-success"}`}>{isCut ? "−" : "+"}{floatSum.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</p></div>}
       <form onSubmit={submit} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
         <div className="grid gap-3 md:grid-cols-6">
           <div className="sm:col-span-2"><Field label="ผู้ทำรายการ" col="N"><input required value={author} onChange={(e) => setAuthor(e.target.value)} className={inp} /></Field></div>
           <div className="sm:col-span-1"><Field label="เวลา" col="O"><input type="time" value={time} onChange={(e) => setTime(e.target.value)} placeholder={nowHM()} className={inp} /></Field></div>
-          <div className="sm:col-span-3"><Field label="บัญชี" col="P">{floating ? <input value={`${isCut ? CREDIT_CUT : FLOATING_ACCOUNT} (ไม่เข้าบัญชีใด)`} readOnly className={`${inp} text-muted-foreground`} /> : <AccountSelect accounts={accounts} value={account} onChange={setAccount} />}</Field></div>
-          <div className="sm:col-span-2"><Field label="รายการ" col="Q"><input value={type} readOnly={floating} onChange={(e) => setType(e.target.value)} className={inp} /></Field></div>
-          <div className="sm:col-span-2"><Field label="รายละเอียด" col="R"><input required value={detail} onChange={(e) => setDetail(e.target.value)} placeholder={floating ? `รายละเอียด${label}` : "เช่น ซื้อผัดไท"} className={inp} /></Field></div>
-          <div className="sm:col-span-2"><Field label={positiveOnly ? `ยอด${label} (+)` : "ยอดเงิน (+ / −)"} col="S"><input required aria-label={floating ? `ยอด${label}` : "ยอดคงค้าง"} type="text" inputMode={positiveOnly ? "decimal" : "text"} value={amount} onChange={(e) => setAmount(e.target.value)} pattern={positiveOnly ? "[+]?[0-9]+([.][0-9]{1,2})?" : "[+-]?[0-9]+([.][0-9]{1,2})?"} className={`${inp} font-mono`} /></Field></div>
+          <div className="sm:col-span-3"><Field label="บัญชี" col="P"><AccountSelect accounts={accounts} value={account} onChange={setAccount} /></Field></div>
+          <div className="sm:col-span-2"><Field label="รายการ" col="Q"><input value={type} onChange={(e) => setType(e.target.value)} className={inp} /></Field></div>
+          <div className="sm:col-span-2"><Field label="รายละเอียด" col="R"><input required value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="เช่น ซื้อผัดไท" className={inp} /></Field></div>
+          <div className="sm:col-span-2"><Field label="ยอดเงิน (+ / −)" col="S"><input required aria-label="ยอดคงค้าง" type="text" inputMode="text" value={amount} onChange={(e) => setAmount(e.target.value)} pattern="[+-]?[0-9]+([.][0-9]{1,2})?" className={`${inp} font-mono`} /></Field></div>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">{editing ? `กำลังแก้ไขแถว ${editing.row}` : ""}</p>
         <div className="mt-3 flex gap-2">
-          <Button type="submit" disabled={busy || !Number.isFinite(Number(amount)) || Number(amount) === 0 || (positiveOnly && Number(amount) < 0) || Math.abs(Number(amount)) > 100_000_000} className="h-11 flex-1">{busy && <Loader2 size={16} className="animate-spin" />}{editing ? `บันทึกการแก้ไขแถว ${editing.row}` : `บันทึก${label}`}</Button>
+          <Button type="submit" disabled={busy || !Number.isFinite(Number(amount)) || Number(amount) === 0 || Math.abs(Number(amount)) > 100_000_000} className="h-11 flex-1">{busy && <Loader2 size={16} className="animate-spin" />}{editing ? `บันทึกการแก้ไขแถว ${editing.row}` : `บันทึก${label}`}</Button>
           {editing && <Button variant="outline" type="button" onClick={() => { setEditing(null); setDetail(""); setAmount(""); setTime(""); }} className="h-11"><X size={14} />ยกเลิก</Button>}
         </div>
       </form>

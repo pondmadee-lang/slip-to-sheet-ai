@@ -248,7 +248,7 @@ export async function listPending(tab?: string) {
   const st = await loadState(tab);
   const [rows = []] = await st.sheets.batchGet([st.sheets.rng(st.today, "N2:S534")]);
   const items = rows.map((r, i) => ({ row: i + 2, author: r[0] ?? "", time: r[1] ?? "", account: r[2] ?? "", type: r[3] ?? "", detail: r[4] ?? "", amount: r[5] ?? "" }))
-    .filter((r) => [r.author, r.time, r.account, r.type, r.detail, r.amount].some((v) => String(v).trim()));
+    .filter((r) => !["ฝากลอย", "ตัดเครดิต"].includes(r.type.trim()) && [r.author, r.time, r.account, r.type, r.detail, r.amount].some((v) => String(v).trim()));
   return { tab: st.today, items };
 }
 
@@ -330,23 +330,7 @@ export async function deletePending(tab: string, row: number, expect: Expect) {
   });
 }
 
-export const SOS_AUTHOR = "นำเข้า SOS";
-/** Import-owned floating row: replaced on reimport; manual floating entries are untouched. */
-export const CREDIT_AUTHOR = "นำเข้า ตัดเครดิต";
+/** Summary-only imports never write account or pending cells. */
 export async function writeFloatingImport(i: { tab: string; total: number; count: number; kind?: "floating" | "creditCut" | undefined }) {
-  const credit = i.kind === "creditCut";
-  const author = credit ? CREDIT_AUTHOR : SOS_AUTHOR;
-  const st = await loadState(i.tab, true);
-  if (st.today !== i.tab) throw new Error(`ไม่พบแท็บ ${i.tab}`);
-  const s = st.sheets;
-  const [rows = []] = await s.batchGet([s.rng(i.tab, "N2:S534")], true);
-  const idx = rows.findIndex((r) => String(r[0] ?? "") === author);
-  const { FLOATING_DEPOSIT, CREDIT_CUT } = await import("./pending");
-  const entry = { author, time: bangkokTime(), account: "", type: credit ? CREDIT_CUT : FLOATING_DEPOSIT, detail: `${credit ? "ตัดเครดิต" : "SOS"} ${i.count} รายการ`, amount: i.total };
-  if (idx >= 0) {
-    await s.serialize(() => writePending(i.tab, idx + 2, pendingValues(entry)));
-    return { tab: i.tab, row: idx + 2, replaced: true };
-  }
-  const r = await addPending({ ...entry, tab: i.tab });
-  return { ...r, replaced: false };
+  return (await import("./summary-extras.server")).writeSummaryExtra(i);
 }
