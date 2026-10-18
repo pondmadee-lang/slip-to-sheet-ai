@@ -14,7 +14,7 @@ const items = [
   { to: "/", label: "หน้าหลัก", icon: LayoutDashboard },
   { to: "/accounts", label: "บัญชี", icon: Wallet },
   { to: "/monthly", label: "สรุปรายเดือน", icon: BarChart3 },
-  { to: "/manual", label: "บันทึกด้วยมือ", icon: PenLine },
+  { to: "/manual", label: "ลงรายการทั้งหมด", icon: PenLine },
   { to: "/mapping", label: "Slip Mapping", icon: Link2 },
 ] as const;
 
