@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Bookmark, CheckCircle2, Circle, Download, Loader2, Save, XCircle } from "lucide-react";
 import { writeDepWd, writeFloatingImport } from "@/lib/admin.functions";
 import { amtTone, fmtBaht, type MasterAccount } from "@/lib/ledger";
-import { aggregate, BOOKMARKLET, DEPOSIT_BOOKMARKLET, filterDeposits, importDay, guessKind, type BoKind, type BoPayload } from "@/lib/backoffice";
+import { aggregate, BOOKMARKLET, DEPOSIT_BOOKMARKLET, filterCrossDay, filterDeposits, importDay, guessKind, type BoKind, type BoPayload } from "@/lib/backoffice";
 import { Button } from "@/components/ui/button";
 
 type Status = "idle" | "saving" | "done" | "error" | "skip";
@@ -18,7 +18,7 @@ function parseBox(text: string, accounts: MasterAccount[], kind: BoKind, tab: st
   try {
     let p = JSON.parse(text) as BoPayload;
     if (!Array.isArray(p.rows) || !Array.isArray(p.headers)) throw new Error();
-    if (kind === "deposit") p = filterDeposits(p, importDay(tab));
+    if (kind === "deposit") { const day = importDay(tab); const xd = p.summed ? p.crossDay : filterCrossDay(p, day); p = { ...filterDeposits(p, day), ...(xd ? { crossDay: xd } : {}) }; }
     return { p, ...aggregate(p, accounts) };
   } catch (e) {
     return { error: e instanceof Error && e.message ? e.message : "ข้อความไม่ถูกต้อง — กดบุ๊กมาร์กบนเว็บหลังบ้านใหม่แล้ววางอีกครั้ง" } as const;
