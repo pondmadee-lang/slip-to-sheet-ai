@@ -7,10 +7,13 @@ export function summaryExtras(day: string, stored: string[][], legacy: string[][
   const rows = legacy.map((r) => ({ type: String(r[0] ?? ""), amount: r[2] }));
   const pick = (kind: ExtraKind, label: string) => {
     const found = stored.find((r) => dg(r[0] ?? "") === dg(day) && r[1] === kind);
-    return found ? { total: Math.abs(toNum(found[2])), count: toNum(found[3]) } : floatingTotal(rows, label);
+    if (found) return { total: Math.abs(toNum(found[2])), count: toNum(found[3]) };
+    const old = floatingTotal(rows, label);
+    return { ...old, total: Math.abs(old.total) };
   };
   return { floating: pick("floating", FLOATING_DEPOSIT), creditCut: pick("creditCut", CREDIT_CUT) };
 }
 export function combinedSummary(baseDeposit: number, baseWithdraw: number, floating: number, creditCut: number) {
-  return { deposit: Math.round((baseDeposit + floating) * 100) / 100, withdraw: -Math.round((Math.abs(baseWithdraw) + Math.abs(creditCut)) * 100) / 100 };
+  const outgoing = Math.round((Math.abs(baseWithdraw) + Math.abs(creditCut)) * 100) / 100;
+  return { deposit: Math.round((baseDeposit + floating) * 100) / 100, withdraw: outgoing === 0 ? 0 : -outgoing };
 }

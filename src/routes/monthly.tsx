@@ -85,7 +85,7 @@ function MonthlyPage() {
   // Floating deposits and credit cuts belong to no account, so they merge only in the all-accounts view.
   const floatAdd = selected ? 0 : floatTotal, cutAdd = selected ? 0 : cutTotal;
   const mergedDep = Math.round((totals.deposit + floatAdd) * 100) / 100;
-  const mergedWd = Math.round((totals.withdraw + cutAdd) * 100) / 100;
+  const mergedWd = Math.abs(combinedSummary(0, totals.withdraw, 0, cutAdd).withdraw);
   const extra = new Map<string, { float: number; cut: number }>();
   for (const f of data.floating ?? []) extra.set(f.day, { float: f.total, cut: 0 });
   for (const c of data.creditCut ?? []) extra.set(c.day, { float: extra.get(c.day)?.float ?? 0, cut: c.total });
