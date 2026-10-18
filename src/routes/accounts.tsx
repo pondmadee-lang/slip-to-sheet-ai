@@ -114,15 +114,15 @@ function AccountForm({ account, onClose, onDone }: { account: MasterAccount | nu
     } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
   };
   return (
-    <form onSubmit={submit} className="mb-4 rounded-2xl border border-primary/40 bg-card p-4">
-      <div className="mb-3 flex items-center justify-between"><h2 className="font-display font-semibold">{account ? "แก้ไขบัญชี" : "เพิ่มบัญชีใหม่"}</h2><button type="button" onClick={onClose} aria-label="ปิด"><X size={16} /></button></div>
+    <form onSubmit={submit} className={`mb-4 rounded-2xl border border-primary/40 bg-card p-4 bank-card ${bankClass(bank)}`}>
+      <div className="mb-3 flex items-center justify-between"><h2 className="font-display font-semibold">{account ? "แก้ไขบัญชี" : "เพิ่มบัญชีใหม่"}</h2><div className="flex items-center gap-2"><span className={`${bankClass(bank)} bank-chip rounded px-2 py-0.5 text-xs font-semibold`}>{bank}</span><button type="button" onClick={onClose} aria-label="ปิด"><X size={16} /></button></div></div>
       <div className="grid gap-2 sm:grid-cols-4">
-        <input required value={person} onChange={(e) => setPerson(e.target.value)} placeholder="ชื่อ" className={inp} />
-        <select value={bank} onChange={(e) => setBank(e.target.value as (typeof BANKS)[number])} className={inp}>{BANKS.map((b) => <option key={b}>{b}</option>)}</select>
-        <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="เลขบัญชี" inputMode="numeric" className={`${inp} font-mono`} />
+        <input required value={person} onChange={(e) => setPerson(e.target.value)} placeholder="ชื่อ" className={`${inp} ${bankClass(bank)} bank-field`} />
+        <select value={bank} onChange={(e) => setBank(e.target.value as (typeof BANKS)[number])} className={`${inp} ${bankClass(bank)} bank-field`}>{BANKS.map((b) => <option key={b}>{b}</option>)}</select>
+        <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="เลขบัญชี" inputMode="numeric" className={`${inp} font-mono ${bankClass(bank)} bank-field`} />
       </div>
       <div className="mt-3 flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">จะบันทึกเป็น: <span className="font-mono text-foreground">{preview || "—"}</span></p>
+        <p className="text-xs text-muted-foreground">จะบันทึกเป็น: <span className={`font-mono bank-text ${bankClass(bank)}`}>{preview || "—"}</span></p>
         <button disabled={busy || !person.trim()} className="flex h-10 items-center gap-1 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={14} className="animate-spin" />}บันทึก</button>
       </div>
     </form>
