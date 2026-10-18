@@ -110,7 +110,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
               <p className="mt-2 text-xs text-muted-foreground">ถ้าลากไม่ได้: คลิกขวาที่แถบบุ๊กมาร์ก → เพิ่มหน้า → ตั้งชื่อ "ดึงไปตารางเทพ" แล้ววางโค้ดนี้ในช่อง URL</p>
               <div className="mt-2 flex flex-wrap gap-2">{(["deposit", "withdraw"] as const).map((kind) => <Button key={kind} variant="outline" size="sm" onClick={() => navigator.clipboard.writeText(kind === "deposit" ? DEPOSIT_BOOKMARKLET : BOOKMARKLET).then(() => toast.success("คัดลอกโค้ดบุ๊กมาร์กแล้ว"))}>คัดลอกโค้ด{kind === "deposit" ? "ฝาก" : "ถอน"}</Button>)}</div>
               <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
-                <li>เปิดหน้า "รายการเติมเงิน" เลือกวันที่ กด GO แล้วกดบุ๊กมาร์กฝากปกติ → ระบุวันตามเวลาเติม → วางในช่องรายการฝาก</li>
+                <li>เปิดหน้า "รายการเติมเงิน" เลือกวันที่ กด GO แล้วกดบุ๊กมาร์กฝากปกติ → ระบุวันตามเวลาโอน → วางในช่องรายการฝาก</li>
                 <li>เปิดหน้า "รายการถอน" ทำเหมือนกัน → วางในช่องรายการถอน</li>
                 <li>กด "บันทึกฝาก+ถอนพร้อมกัน" แล้วเลือกวันที่</li>
               </ol>
