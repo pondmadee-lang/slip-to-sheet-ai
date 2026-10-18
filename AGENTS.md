@@ -37,3 +37,4 @@
 
 - Deposit time/status/bonus filtering is a self-contained pure function in backoffice.ts embedded in the deposit bookmarklet and reused on paste; dated summaries reject a different destination day to prevent cross-day imports.
 - Pending-row dropdown in column P reads the helper list in ต้นฉบับ!AJ (ฝากลอย, ตัดเครดิต + accounts); keep AJ free of other data.
+- Historical receipt auditing is read-only, uses received-audit.ts for exact daily SUMIFS eligibility and X reconciliation, and batches full A:L/U:X reads only on explicit requests to avoid hidden writes and quota growth.

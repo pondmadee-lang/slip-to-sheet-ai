@@ -34,3 +34,5 @@
 - [x] Sheet: P/Q dropdowns include ฝากลอย and ตัดเครดิต on template and daily tabs
 - [x] Add สราวุธ GSB 020492724503 to current-month daily tabs through today and dropdowns; automatic account-add synchronization implemented, 12 relevant tests passed, existing U:AH rows unchanged, repeat sync created no duplicates, real-sheet October 1 table verified unlocked
 - [x] Monthly summary: outgoing categories negative, incoming positive, signed pending preserved across summaries/comparison/Excel without changing calculations; 25 tests passed, unlocked real-sheet totals and category/comparison views verified
+- [ ] Add read-only historical report for incoming transactions excluded from account totals; verify rules and real-sheet report.
+- [ ] Remove background from the existing red navigation label image while preserving its red banner.
