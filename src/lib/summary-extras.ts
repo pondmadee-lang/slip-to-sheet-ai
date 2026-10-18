@@ -15,5 +15,6 @@ export function summaryExtras(day: string, stored: string[][], legacy: string[][
 }
 export function combinedSummary(baseDeposit: number, baseWithdraw: number, floating: number, creditCut: number) {
   const outgoing = Math.round((Math.abs(baseWithdraw) + Math.abs(creditCut)) * 100) / 100;
-  return { deposit: Math.round((baseDeposit + floating) * 100) / 100, withdraw: outgoing === 0 ? 0 : -outgoing };
+  const deposit = Math.round((baseDeposit + floating) * 100) / 100;
+  return { deposit, withdraw: outgoing === 0 ? 0 : -outgoing, profit: Math.round((deposit - outgoing) * 100) / 100 };
 }

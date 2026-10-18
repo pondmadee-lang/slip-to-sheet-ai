@@ -304,12 +304,14 @@ function DaySummary({ tab, tabs }: { tab: string; tabs: string[] }) {
   return (
     <section className="mb-6">
       <h2 className="mb-3 font-display text-lg font-semibold">สรุปรายบัญชีรายวัน · {data.tab}</h2>
-      <div className="mb-3 inline-block rounded-2xl border border-success/40 bg-success/10 px-4 py-2"><span className="text-sm text-muted-foreground">ฝากลอย ({data.floating.count} รายการ, ไม่รวมในบัญชี) </span><span className={`font-mono font-semibold ${amtTone(data.floating.total)}`}>+{data.floating.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</span></div>
-      <div className="mb-3 ml-2 inline-block rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2"><span className="text-sm text-muted-foreground">ตัดเครดิต ({data.creditCut.count} รายการ, รวมในยอดถอน ไม่รวมในบัญชี) </span><span className={`font-mono font-semibold ${amtTone(-Math.abs(data.creditCut.total))}`}>{fmtBaht(data.creditCut.total === 0 ? 0 : -Math.abs(data.creditCut.total))}</span></div>
-      {(() => { const ci = data.headers.findIndex((h) => h.column === "AF"); const net = ci < 0 ? 0 : data.rows.reduce((n, r) => n + toNum(r.values[ci] ?? ""), 0); const total = netWithExtras(net, data.floating.total, data.creditCut.total); return <div className="mb-3 ml-2 inline-block rounded-2xl border border-primary/40 bg-primary/10 px-4 py-2"><span className="text-sm text-muted-foreground">ยอดสุทธิรวมวันนี้ (สุทธิบัญชี {fmtBaht(net)} + ฝากลอย − ตัดเครดิต) </span><span className={`font-mono font-semibold ${amtTone(total)}`}>{fmtBaht(total)}</span></div>; })()}
       <section aria-label="สรุปเงินฝากถอน" className="mb-4 grid gap-4 border-y border-border py-4 sm:grid-cols-2">
         <div><h3 className="text-sm text-muted-foreground">ฝากรวมฝากลอย</h3><p className={`font-mono text-xl ${amtTone(combined.deposit)}`}>+{fmtBaht(combined.deposit)} ฿</p><p className="text-xs text-muted-foreground">รายการฝาก {fmtBaht(baseDeposit)} + ฝากลอย {fmtBaht(data.floating.total)} = {fmtBaht(combined.deposit)} ฿</p></div>
         <div><h3 className="text-sm text-muted-foreground">ถอนรวมตัดเครดิต</h3><p className={`font-mono text-xl ${amtTone(combined.withdraw)}`}>{fmtBaht(combined.withdraw)} ฿</p><p className="text-xs text-muted-foreground">รายการถอน {fmtBaht(Math.abs(baseWithdraw))} + ตัดเครดิต {fmtBaht(Math.abs(data.creditCut.total))} = {fmtBaht(Math.abs(combined.withdraw))} ฿</p></div>
+        <div className="min-w-0 border-t border-border pt-5 sm:col-span-2">
+          <h3 className="font-display text-2xl font-bold">ผลกำไร</h3>
+          <p aria-label="ยอดผลกำไร" className={`mt-2 break-words font-mono text-4xl font-bold sm:text-5xl ${amtTone(combined.profit)}`}>{combined.profit > 0 ? "+" : ""}{fmtBaht(combined.profit)} <span className="text-xl">฿</span></p>
+          <p className="mt-2 text-sm text-muted-foreground">ฝากรวม {fmtBaht(combined.deposit)} − ถอนรวม {fmtBaht(Math.abs(combined.withdraw))} = {fmtBaht(combined.profit)} ฿</p>
+        </div>
       </section>
       <DailyRangeComparison tabs={tabs} current={tab} loadDay={(day) => qc.ensureQueryData(dailyQuery(day))} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
