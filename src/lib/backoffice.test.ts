@@ -49,13 +49,22 @@ describe("deposit import boundaries", () => {
     ["2026-10-15 23:59:00", "2026-10-16 00:00:00", "เติมเงินแล้ว", "", "to:kbank 2211233640/สุกัญญา", "100"],
     ["2026-10-16 12:00:00", "2026-10-16 23:59:59", "เติมเงินแล้ว", "", "to:kbank 2211233640/สุกัญญา", "50"],
   ] };
-  it("uses fill date instead of transfer date, including the entire selected calendar day", () => {
-    expect(aggregate(filterDeposits(payload, "2026-10-16"), accounts).totals[0]?.amount).toBe(150);
+  it("uses transfer date first, so a transfer on the 17th filled on the 18th counts on the 17th only", () => {
+    const late = { ...payload, rows: [["2026-10-17 13:18:00", "2026-10-18 00:13:10", "เติมเงินแล้ว", "direct", "to:kbank 2211233640/สุกัญญา", "600.11"]] };
+    expect(aggregate(filterDeposits(late, "2026-10-17"), accounts).totals[0]?.amount).toBe(600.11);
+    expect(filterDeposits(late, "2026-10-18").rows).toEqual([]);
+  });
+  it("falls back to fill date when transfer time is zero", () => {
+    const zero = { ...payload, rows: [["0000-00-00 00:00:00", "2026-10-18 00:13:10", "เติมเงินแล้ว", "", "to:kbank 2211233640/สุกัญญา", "80"]] };
+    expect(filterDeposits(zero, "2026-10-18").rows.length).toBe(1);
+  });
+  it("groups by transfer date across the selected calendar day", () => {
+    expect(aggregate(filterDeposits(payload, "2026-10-16"), accounts).totals[0]?.amount).toBe(250);
     expect(filterDeposits(payload, "2026-10-16").depositFilter).toEqual({ version: 1, day: "2026-10-16", included: 2, excluded: 1 });
   });
   it("counts only completed top-ups when status exists", () => {
     const rows = payload.rows.slice(1).map((r, i) => r.map((v, c) => c === 2 && i === 1 ? "รอดำเนินการ" : v));
-    expect(aggregate(filterDeposits({ ...payload, rows }, "2026-10-16"), accounts).totals[0]?.amount).toBe(100);
+    expect(aggregate(filterDeposits({ ...payload, rows }, "2026-10-15"), accounts).totals[0]?.amount).toBe(100);
   });
   it("excludes bonus-com and Thai bonus rows", () => {
     const rows = payload.rows.slice(1).map((r, i) => r.map((v, c) => c === 3 ? (i ? "โบนัส" : "bonus-com") : v));
@@ -82,8 +91,8 @@ describe("deposit import boundaries", () => {
     const run = new Function("document", "window", "navigator", "prompt", "alert", DEPOSIT_BOOKMARKLET.replace(/^javascript:/, ""));
     run(document, { isSecureContext: true }, { clipboard: { writeText: (text: string) => { copied = text; return Promise.resolve(); } } }, () => "2026-10-16", () => {});
     const result = JSON.parse(copied);
-    expect(result.rows).toEqual([["to:kbank 2211233640/สุกัญญา", "150", "2"]]);
-    expect(aggregate(filterDeposits(result, "2026-10-16"), accounts).totals[0]?.amount).toBe(150);
+    expect(result.rows).toEqual([["to:kbank 2211233640/สุกัญญา", "250", "2"]]);
+    expect(aggregate(filterDeposits(result, "2026-10-16"), accounts).totals[0]?.amount).toBe(250);
   });
 });
 
