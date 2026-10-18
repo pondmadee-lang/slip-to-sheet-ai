@@ -127,3 +127,15 @@ describe("withdraw bookmark credit cut", () => {
     expect(aggregate(r, accounts).totals).toEqual([expect.objectContaining({ amount: 200 })]);
   });
 });
+
+import { filterDeposits as fd2 } from "./backoffice";
+import { it as it2, expect as ex2 } from "vitest";
+it2("marks transfers made on the day but filled the next day as late, still included", () => {
+  const p = { title: "", headers: ["เวลาโอน", "เวลาเติม", "สถานะ", "ยอดเงิน"], rows: [
+    ["2026-10-17 13:18:00", "2026-10-18 00:13:10", "เติมเงินแล้ว", "600.11"],
+    ["2026-10-17 10:00:00", "2026-10-17 10:01:00", "เติมเงินแล้ว", "100"],
+  ] };
+  const r = fd2(p, "2026-10-17");
+  ex2(r.rows.length).toBe(2);
+  ex2(r.depositFilter.late).toEqual({ total: 600.11, count: 1 });
+});
