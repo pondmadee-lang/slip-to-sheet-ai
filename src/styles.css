@@ -201,6 +201,18 @@
 .bank-field::placeholder { color: color-mix(in oklab, var(--bank) 45%, var(--muted-foreground)); opacity: 1; }
 .bank-field:focus { border-color: var(--bank); }
 .bank-row td:first-child { box-shadow: inset 3px 0 0 var(--bank); }
+/* Dark brand colours (BBL, SCB, KKP) would vanish on black, so text and borders
+   are lifted to a minimum lightness while keeping the bank's hue. */
+@supports (color: oklch(from red max(0.7, l) c h)) {
+  .bank-chip { color: oklch(from var(--bank) max(0.78, l) calc(c * 0.8) h); border-color: oklch(from var(--bank) max(0.7, l) calc(c * 0.8) h / 0.6); }
+  .bank-chip-on { border-color: oklch(from var(--bank) max(0.7, l) calc(c * 0.8) h); }
+  .bank-card { border-left-color: oklch(from var(--bank) max(0.68, l) calc(c * 0.8) h); }
+  .bank-text { color: oklch(from var(--bank) max(0.78, l) calc(c * 0.8) h); }
+  .bank-field { border-color: oklch(from var(--bank) max(0.7, l) calc(c * 0.8) h / 0.7); color: oklch(from var(--bank) max(0.8, l) calc(c * 0.7) h); }
+  .bank-field::placeholder { color: oklch(from var(--bank) max(0.72, l) calc(c * 0.6) h); }
+  .bank-field:focus { border-color: oklch(from var(--bank) max(0.78, l) calc(c * 0.8) h); }
+  .bank-row td:first-child { box-shadow: inset 3px 0 0 oklch(from var(--bank) max(0.68, l) calc(c * 0.8) h); }
+}
 
 @layer base {
   h1, h2, h3 { font-family: var(--font-display); }
