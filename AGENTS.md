@@ -12,6 +12,8 @@
 ## Project rules
 - Typography uses theme text-size tokens multiplied by `--font-scale` (Nav, localStorage `tt-font-scale`), never root-size changes, so text scaling does not enlarge layout spacing.
 - Page decorations use shared PageSticker and LedgerWordmark components in non-interactive, layout-reserved slots so stickers never cover ledger controls or amounts.
+- Bank colours come from `bankClass()` (`src/lib/bankStyle.ts`) and `.bank-*` tokens in `styles.css`; tints are lifted to a readable minimum lightness.
+- Some directories (e.g. `src/lib`) have their own `AGENTS.md`; read it before editing files there.
 - Google Sheet ตารางเทพ is the only datastore (no database); all sheet access goes through `src/lib/sheets.server.ts` via the connector gateway, so credentials stay server-side.
 - Ledger logic (load state, dedupe, save, commands) lives in `src/lib/ledger.server.ts`, shared by web server functions and the Telegram webhook so both behave identically.
 - Pure parsing/matching rules live in `src/lib/ledger.ts` with tests in `ledger.test.ts`.
