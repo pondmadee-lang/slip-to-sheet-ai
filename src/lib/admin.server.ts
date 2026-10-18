@@ -133,7 +133,10 @@ export async function renameAccount(oldName: string, i: { person: string; bank: 
   }
   const [map = []] = await s.batchGet([s.rng(MAP_TAB, "A2:B600")]);
   const mi = map.findIndex((r) => (r[1] ?? "").trim() === oldName);
-  if (mi >= 0) writes.push({ range: a1(MAP_TAB, `B${mi + 2}:D${mi + 2}`), values: [[name, bank, num]] });
+  if (mi >= 0) {
+    const code = num ? slipKeyFor(bank, num) : "";
+    writes.push({ range: a1(MAP_TAB, `A${mi + 2}:D${mi + 2}`), values: [[code, name, bank, num]] });
+  }
   await batchWrite(writes);
   return { name };
 }
