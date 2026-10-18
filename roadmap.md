@@ -37,4 +37,5 @@
 - [x] Add read-only historical report with date range and Excel; verified real-sheet October 1–17 report (8 excluded receipts on the 17th), no historical writes.
 - [x] Remove background from existing red navigation labels; original red banner preserved and verified on the page.
 - [x] Guard writeRow against blank/conflicting incoming transfer I; slip readback verifies H/I; tests verify I214 payload and never writing J.
-- [ ] Apply dropdown-account eligibility and pending status uniformly to app writes and historical daily sheets; verify status-to-credit recalculation.
+- [x] Validate dropdown names for app writes; missing names remain pending. Checked 21 daily/template formulas, filled 8 historical I cells, verified 160000 credited and unlocked audit shows zero omissions through October 17.
+- [ ] Force invalid direct Google Sheet edits to pending — requires an installed Google Apps Script edit trigger; app validation does not run on direct sheet edits.
