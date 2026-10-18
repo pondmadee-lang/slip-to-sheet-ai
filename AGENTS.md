@@ -28,7 +28,7 @@
 - Slip matching takes each account's last 5 digits: KBANK-issued slips show the first 4 of them, other issuers the last 4 (both parties).
 - Every Telegram image is logged as text before processing; Slip Log J/K hold chat/file identifiers, not image bytes, so retries work without image storage. Shared downloads live in telegram.server.ts.
 - Daily account tables use daily-review.ts to project the sheet's formatted U:AF cells, preserving sheet calculations and row order rather than recomputing balances.
-- The home page shows no comparison section; custom range comparison lives on the monthly page only, and daily-comparison.ts stays as the shared tab-range/ISO-date helper used by the received-transfer audit.
+- Home and monthly pages have no old comparison section; daily-comparison.ts remains the shared tab-range/ISO-date helper used by the received-transfer audit.
 - MasterAccounts is shared on the accounts page; daily-review.ts centralizes text-history deduplication by chat/message and status filtering for consistent review.
 - Monthly outgoing signs are applied only by `monthly-display.ts` in the page and Excel export; leave stored magnitudes and net aggregation unchanged to prevent double-negation.
 
