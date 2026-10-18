@@ -9,6 +9,7 @@ import { amtTone, fmtBaht, dg } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
 import { PageSticker } from "@/components/PageSticker";
 import { Button } from "@/components/ui/button";
+import { monthlySignedAmount, formatMonthlyAmount } from "@/lib/monthly-display";
 
 const monthQuery = (month: string) => queryOptions({ queryKey: ["monthly", month], queryFn: () => getMonthly({ data: { month } }), staleTime: Infinity, retry: false });
 const MONTHS = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
@@ -34,7 +35,7 @@ function aggregate(rows: Monthly["accountDays"]): Monthly["accounts"] {
 }
 const displayDay = (day: string) => dg(day).replace(/^(\d\d)(\d\d)(\d\d)$/, "$1/$2/$3");
 /** Deposit merged with floating deposits; withdraw merged with credit cuts. */
-const mergeKey = (k: (typeof columns)[number][0], base: number, float: number, cut: number) => (k === "deposit" ? base + float : k === "withdraw" ? base + cut : base);
+const mergeKey = (k: (typeof columns)[number][0], base: number, float: number, cut: number) => monthlySignedAmount(k, k === "deposit" ? base + float : k === "withdraw" ? base + cut : base);
 const mergedLabel = (k: string, l: string, withExtras: boolean) => (withExtras && k === "deposit" ? "ฝาก (รวมฝากลอย)" : withExtras && k === "withdraw" ? "ถอน (รวมตัดเครดิต)" : l);
 
 export const Route = createFileRoute("/monthly")({
@@ -92,7 +93,7 @@ function MonthlyPage() {
     const [lo, hi] = i0 <= i1 ? [Math.max(0, i0), Math.max(0, i1)] : [Math.max(0, i1), Math.max(0, i0)];
     let net = 0, float = 0, cut = 0, dep = 0, wd = 0;
     for (const k of dayKeys.slice(lo, hi + 1)) { const d = data.days.find((x) => x.day === k); if (d) { net += d.net; dep += d.deposit; wd += d.withdraw; } float += extra.get(k)?.float ?? 0; cut += extra.get(k)?.cut ?? 0; }
-    return { net, dep: dep + float, wd: wd + cut, days: hi - lo + 1 };
+    return { net, dep: dep + float, wd: monthlySignedAmount("withdraw", wd + cut), days: hi - lo + 1 };
   };
   const toggleCmp = () => {
     if (cmp) { setCmp(false); return; }
@@ -137,8 +138,8 @@ function MonthlyPage() {
     </div>
     <section aria-label="ยอดรวมแต่ละหมวดหมู่" className="mb-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-border py-5 lg:grid-cols-4">
       {columns.map(([k, l]) => {
-        const v = !selected && k === "deposit" ? mergedDep : !selected && k === "withdraw" ? mergedWd : totals[k];
-        return <div key={k} className="min-w-0"><p className="text-xs text-muted-foreground">{mergedLabel(k, l, !selected)}</p><p className={`mt-1 break-words font-mono text-xl ${amtTone(v)}`}>{fmtBaht(v)}<span className="ml-1 text-xs text-muted-foreground">฿</span></p>{!selected && k === "withdraw" && cutTotal > 0 && <p className="text-xs text-success">รวมตัดเครดิต +{fmtBaht(cutTotal)} ฿</p>}</div>;
+        const v = monthlySignedAmount(k, !selected && k === "deposit" ? mergedDep : !selected && k === "withdraw" ? mergedWd : totals[k]);
+        return <div key={k} className="min-w-0"><p className="text-xs text-muted-foreground">{mergedLabel(k, l, !selected)}</p><p className={`mt-1 break-words font-mono text-xl ${amtTone(v)}`}>{formatMonthlyAmount(v)}<span className="ml-1 text-xs text-muted-foreground">฿</span></p>{!selected && k === "withdraw" && cutTotal > 0 && <p className="text-xs text-success">รวมตัดเครดิต +{fmtBaht(cutTotal)} ฿</p>}</div>;
       })}
     </section>
     {cmp && (() => {
@@ -155,7 +156,7 @@ function MonthlyPage() {
         ["ถอน (รวมตัดเครดิต)", a.wd, b.wd, false],
         ["สุทธิรายการเงิน", a.net, b.net, false],
       ];
-      const cell = (v: number, neg: boolean) => `${neg ? "−" : ""}${fmtBaht(neg ? Math.abs(v) : v)}`;
+      const cell = (v: number, _neg: boolean) => formatMonthlyAmount(v);
       return (
         <section aria-label="เปรียบเทียบช่วงวันที่" className="mb-6 rounded-2xl border border-border bg-card p-4">
           <div className="mb-3 flex flex-wrap items-center gap-3">{sel(cmpA, setCmpA, "ช่วง A")}{sel(cmpB, setCmpB, "ช่วง B")}</div>
@@ -183,7 +184,7 @@ function MonthlyPage() {
       {tab === "acc" && <input aria-label="ค้นหาบัญชี" placeholder="ค้นหาชื่อ / ธนาคาร / เลขบัญชี" value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-72" />}
     </div>
     <section role="tabpanel" aria-label={tab === "acc" ? "สรุปรายบัญชี" : tab === "day" ? "สรุปรายวัน" : "สรุปหมวดหมู่"}>
-      {tab === "category" ? <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-border text-xs text-muted-foreground"><th className="py-3 text-left">หมวดหมู่</th><th className="text-right">ยอดรวม (บาท)</th><th className="text-right">บัญชีที่มียอด</th></tr></thead><tbody>{columns.map(([k, l]) => { const v = mergeKey(k, totals[k], floatAdd, cutAdd); return <tr key={k} className="border-b border-border"><td className="py-3">{mergedLabel(k, l, !selected)}</td><td className={`text-right font-mono ${amtTone(v)}`}>{fmtBaht(v)}</td><td className="text-right font-mono text-muted-foreground">{accounts.filter((a) => a[k] !== 0).length}</td></tr>; })}</tbody></table></div> : <SummaryTable rows={tab === "acc" ? visibleAccounts.map((a) => ({ ...a, title: a.name })) : days.map((d) => ({ ...d, title: displayDay(d.day) }))} label={tab === "acc" ? "บัญชี" : "วัน"} extra={tab === "day" && !selected ? extra : undefined} />}
+      {tab === "category" ? <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-border text-xs text-muted-foreground"><th className="py-3 text-left">หมวดหมู่</th><th className="text-right">ยอดรวม (บาท)</th><th className="text-right">บัญชีที่มียอด</th></tr></thead><tbody>{columns.map(([k, l]) => { const v = mergeKey(k, totals[k], floatAdd, cutAdd); return <tr key={k} className="border-b border-border"><td className="py-3">{mergedLabel(k, l, !selected)}</td><td className={`text-right font-mono ${amtTone(v)}`}>{formatMonthlyAmount(v)}</td><td className="text-right font-mono text-muted-foreground">{accounts.filter((a) => a[k] !== 0).length}</td></tr>; })}</tbody></table></div> : <SummaryTable rows={tab === "acc" ? visibleAccounts.map((a) => ({ ...a, title: a.name })) : days.map((d) => ({ ...d, title: displayDay(d.day) }))} label={tab === "acc" ? "บัญชี" : "วัน"} extra={tab === "day" && !selected ? extra : undefined} />}
     </section>
   </div>;
 }
@@ -194,14 +195,14 @@ function SummaryTable({ rows, label, extra }: { rows: (Amounts & { title: string
   const merged = (r: Amounts & { day?: string }, k: (typeof columns)[number][0]) => mergeKey(k, r[k], ex(r).float, ex(r).cut);
   const sumF = rows.reduce((n, r) => n + ex(r).float, 0), sumC = rows.reduce((n, r) => n + ex(r).cut, 0);
   const tone = (v: number) => amtTone(v);
-  return <div className="overflow-x-auto"><table className="w-full min-w-[1120px] text-sm"><thead className="text-xs text-muted-foreground"><tr className="border-b border-border"><th className="min-w-52 whitespace-nowrap py-3 pr-5 text-left">{label}</th>{columns.map(([k, l]) => <th key={k} className="whitespace-nowrap px-3 text-right">{mergedLabel(k, l, !!extra)}</th>)}<th className="px-3 text-right">รายการเงิน</th></tr></thead><tbody>{rows.map((r) => <tr key={r.title} className="border-b border-border hover:bg-accent/30"><td className="whitespace-nowrap py-3 pr-5 text-[calc((0.875rem+4pt)*var(--font-scale,1))]">{r.title}</td>{columns.map(([k]) => <td key={k} className={`px-3 text-right font-mono ${tone(merged(r, k))}`}>{fmtBaht(merged(r, k))}</td>)}<td className="px-3 text-right font-mono text-muted-foreground">{r.count}</td></tr>)}{!rows.length && <tr><td colSpan={10} className="py-10 text-center text-muted-foreground">ไม่มีข้อมูลที่ตรงกับการเลือก</td></tr>}</tbody>{rows.length > 0 && <tfoot><tr className="border-t-2 border-border bg-secondary/40 font-semibold"><td className="py-3 pr-5">รวม</td>{columns.map(([k]) => { const v = k === "deposit" ? totals.deposit + sumF : k === "withdraw" ? totals.withdraw + sumC : totals[k]; return <td key={k} className={`px-3 text-right font-mono ${tone(v)}`}>{fmtBaht(v)}</td>; })}<td className="px-3 text-right font-mono">{rows.reduce((n, r) => n + r.count, 0)}</td></tr></tfoot>}</table></div>;
+  return <div className="overflow-x-auto"><table className="w-full min-w-[1120px] text-sm"><thead className="text-xs text-muted-foreground"><tr className="border-b border-border"><th className="min-w-52 whitespace-nowrap py-3 pr-5 text-left">{label}</th>{columns.map(([k, l]) => <th key={k} className="whitespace-nowrap px-3 text-right">{mergedLabel(k, l, !!extra)}</th>)}<th className="px-3 text-right">รายการเงิน</th></tr></thead><tbody>{rows.map((r) => <tr key={r.title} className="border-b border-border hover:bg-accent/30"><td className="whitespace-nowrap py-3 pr-5 text-[calc((0.875rem+4pt)*var(--font-scale,1))]">{r.title}</td>{columns.map(([k]) => <td key={k} className={`px-3 text-right font-mono ${tone(merged(r, k))}`}>{formatMonthlyAmount(merged(r, k))}</td>)}<td className="px-3 text-right font-mono text-muted-foreground">{r.count}</td></tr>)}{!rows.length && <tr><td colSpan={10} className="py-10 text-center text-muted-foreground">ไม่มีข้อมูลที่ตรงกับการเลือก</td></tr>}</tbody>{rows.length > 0 && <tfoot><tr className="border-t-2 border-border bg-secondary/40 font-semibold"><td className="py-3 pr-5">รวม</td>{columns.map(([k]) => { const v = mergeKey(k, totals[k], sumF, sumC); return <td key={k} className={`px-3 text-right font-mono ${tone(v)}`}>{formatMonthlyAmount(v)}</td>; })}<td className="px-3 text-right font-mono">{rows.reduce((n, r) => n + r.count, 0)}</td></tr></tfoot>}</table></div>;
 }
 
 async function exportXlsx(month: string, account: string, accounts: Monthly["accounts"], days: (Amounts & { day: string; count: number })[], totals: Amounts, ext: { extra: Map<string, { float: number; cut: number }>; floatTotal: number; cutTotal: number } | null) {
   const X = await import("xlsx");
   const wb = X.utils.book_new();
   const headers = columns.map(([, l]) => l);
-  const values = (r: Amounts) => columns.map(([k]) => r[k]);
+  const values = (r: Amounts) => columns.map(([k]) => monthlySignedAmount(k, r[k]));
   const acc = X.utils.aoa_to_sheet([["บัญชี", ...headers, "รายการเงิน"], ...accounts.map((a) => [a.name, ...values(a), a.count]), ["รวม", ...values(totals), accounts.reduce((n, a) => n + a.count, 0)]]);
   const e = (day: string) => ext?.extra.get(day) ?? { float: 0, cut: 0 };
   const daily = X.utils.aoa_to_sheet(ext

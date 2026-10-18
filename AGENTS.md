@@ -30,6 +30,7 @@
 - MasterAccounts is shared on the accounts page; daily-review.ts centralizes text-history deduplication by chat/message and status filtering for consistent review.
 - Slip Log column I stores the raw OCR JSON so `repostSlip` can back-fill a missed slip without the photo; `save()` reuses the caller's fresh `loadState` to keep a bot slip at ~2 Sheets calls, and `sheets.server` retries 429/5xx with exponential backoff.
 - Monthly aggregation and account/day projections share pure rules in `monthly.ts`; read pending charges from calculated AC in the existing batch and preserve the existing transaction-net definition to avoid quota growth and balance-semantic changes.
+- Monthly outgoing signs are applied only by `monthly-display.ts` in the page and Excel export; leave stored magnitudes and net aggregation unchanged to prevent double-negation.
 
 - Telegram quick text commands were removed; manual entries are made, edited and deleted only on the web /manual page.
 - Every row-appending write goes through `serialize` + `claimRow` in sheets.server (re-check free row, write, re-read to confirm) so simultaneous slips cannot overwrite each other; edits/deletes verify the row's author/account/amount first so shifted rows are never changed by mistake.
