@@ -73,8 +73,8 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
         }
         const fl = k === "deposit" ? p.p.floating : undefined;
         if (fl) {
-          await saveCut({ data: { tab, total: fl.total, count: fl.count } });
-          cutMsg = ` · ฝากลอย SOS ${fl.count} รายการ ${fmtBaht(fl.total)} ฿`;
+          const fr = await saveCut({ data: { tab, total: fl.total, count: fl.count } });
+          cutMsg = ` · ฝากลอย SOS ${fl.count} รายการ ${fmtBaht(fl.total)} ฿${fr.replaced ? " (แทนที่ยอดเดิมของวันนี้ ไม่บวกซ้ำ)" : ""}`;
         }
         setStatus((s) => ({ ...s, [k]: { s: "done", msg: `คอลัมน์ ${r.col} · ${r.written} บัญชี${cutMsg}` } }));
       } catch (e) { setStatus((s) => ({ ...s, [k]: { s: "error", msg: (e as Error).message } })); }
