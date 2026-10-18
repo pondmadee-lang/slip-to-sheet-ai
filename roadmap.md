@@ -42,3 +42,4 @@
 - [x] Store new floating/credit-cut imports as summary-only totals, remove manual options, preserve historical totals via read fallback, and annotate deposit/withdraw components; 39 tests and unlocked real-sheet October 16 summaries verified. Historical N:S rows were not changed.
 
 - [x] Remove the home page comparison section (range button, other-day picker and result table); monthly page keeps its own comparison; daily-comparison.ts retained for the received-transfer audit
+- [x] Colour account fields, bank pills, tables and the slip-mapping page with each bank brand colour (bankStyle covers all 16 banks)
