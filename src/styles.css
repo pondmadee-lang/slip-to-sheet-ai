@@ -192,10 +192,10 @@
 @font-face { font-family: "ArunSer"; src: url("/__l5e/assets-v1/9797de1d-5f34-4bad-8cf2-e10b2ab30eeb/ArunSer.ttf") format("truetype"); font-display: swap; }
 /* Base type bumped +2pt (16px -> 18.67px) so every rem-based size scales up */
 html { font-size: 18.67px; }
-/* Crop label image to its inner plate (source image has white margins) and grow on hover */
-.nav-plate { background-image: linear-gradient(color-mix(in oklab, var(--background) 35%, transparent), color-mix(in oklab, var(--background) 35%, transparent)), var(--nav-plate-image); background-size: 108% 430%; background-position: center; background-repeat: no-repeat; color: var(--foreground); text-shadow: 0 1px 2px var(--background); transition: transform .18s ease; }
+/* Original red banner with its white background removed; preserve transparent edges. */
+.nav-plate { background-image: var(--nav-plate-image); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; color: var(--foreground); text-shadow: 0 1px 2px var(--background); padding: 0.55rem 1.35rem; transition: transform .18s ease; }
 .nav-plate:hover { transform: scale(1.12); z-index: 1; }
-.nav-plate-on { box-shadow: 0 0 0 2px var(--foreground), var(--glow); }
+.nav-plate-on { filter: drop-shadow(0 0 2px var(--foreground)); }
 
 @layer utilities {
   .bg-destructive { background-color: var(--destructive-surface); }

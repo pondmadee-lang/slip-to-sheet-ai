@@ -10,7 +10,7 @@
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Typography scales only through theme text-size tokens — now each token is multiplied by the user-controlled `--font-scale` var (saved in localStorage `tt-font-scale`, control in Nav) — never root-size changes, so readability adjustments do not enlarge every spacing and layout dimension.
+- Typography uses theme text-size tokens multiplied by `--font-scale` (Nav, localStorage `tt-font-scale`), never root-size changes, so text scaling does not enlarge layout spacing.
 - Page decorations use shared PageSticker and LedgerWordmark components in non-interactive, layout-reserved slots so stickers never cover ledger controls or amounts.
 - Google Sheet ตารางเทพ is the only datastore (no database); all sheet access goes through `src/lib/sheets.server.ts` via the connector gateway, so credentials stay server-side.
 - Ledger logic (load state, dedupe, save, commands) lives in `src/lib/ledger.server.ts`, shared by web server functions and the Telegram webhook so both behave identically.
@@ -37,3 +37,5 @@
 
 - Deposit time/status/bonus filtering is a self-contained pure function in backoffice.ts embedded in the deposit bookmarklet and reused on paste; dated summaries reject a different destination day to prevent cross-day imports.
 - Pending-row dropdown in column P reads the helper list in ต้นฉบับ!AJ (ฝากลอย, ตัดเครดิต + accounts); keep AJ free of other data.
+- Receipt auditing is read-only: received-audit.ts checks SUMIFS eligibility and X totals; explicit batched A:L/U:X reads avoid quota growth.
+- writeRow uses checkedTransactionRow to fill blank incoming transfer types and reject conflicts without touching J; slip readback verifies H/I to prevent lost credits.

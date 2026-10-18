@@ -11,6 +11,7 @@ import { netWithExtras } from "@/lib/pending";
 import { Nav } from "@/components/Nav";
 import { DepWdImport } from "@/components/DepWdImport";
 import { DailyRangeComparison } from "@/components/DailyRangeComparison";
+import { ReceivedAudit } from "@/components/ReceivedAudit";
 import { bankClass } from "@/lib/bankStyle";
 import { Button } from "@/components/ui/button";
 import type { SlipHistory } from "@/lib/daily-review";
@@ -95,6 +96,7 @@ function Page() {
 
       <Suspense fallback={null}><DaySummary tab={data.today} tabs={data.tabs} /></Suspense>
       <Suspense fallback={null}><Checks tab={data.today} accounts={data.accounts} items={data.transactions} /></Suspense>
+      <ReceivedAudit tabs={data.tabs} current={data.today} />
       <Transactions tab={data.today} items={data.transactions} accounts={data.accounts} onDone={refresh} />
       <SlipFailures tab={data.today} />
       <div className="mt-8 flex justify-end py-2 pr-4"><PageSticker name="shark" compact className="sticker-float sticker-float-delayed rotate-6" /></div>

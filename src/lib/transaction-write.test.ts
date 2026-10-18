@@ -1,0 +1,34 @@
+import { describe, expect, it, vi } from "vitest";
+import { checkedTransactionRow } from "./transaction-write";
+import { writeRow } from "./sheets.server";
+const transfer = ["kim", "17:32", "", "อภัสรา", "ย้ายเงิน", "", -20000, "สราวุธ GSB 020492724503", "", "", -35, "สำเร็จ"];
+describe("incoming write guard", () => {
+  it("sends รับเงิน in I214 through the write boundary and never writes J", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}"));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubEnv("LOVABLE_API_KEY", "test-key");
+    vi.stubEnv("GOOGLE_SHEETS_API_KEY", "test-connection");
+    try {
+      await writeRow("17/10/69", 214, transfer);
+      const body = JSON.parse(fetchMock.mock.calls[0]?.[1]?.body ?? "{}");
+      expect(body.data[0].range).toBe("'17/10/69'!A214:I214");
+      expect(body.data[0].values[0][8]).toBe("รับเงิน");
+      expect(body.data[1].range).toBe("'17/10/69'!K214:L214");
+      expect(body.data).toHaveLength(2);
+    } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
+  });
+  it("fills missing I with รับเงิน before writing", () => {
+    const r = checkedTransactionRow(transfer);
+    expect(r[8]).toBe("รับเงิน");
+    expect(r[9]).toBe("");
+    expect(transfer[8]).toBe("");
+  });
+  it("rejects a conflicting incoming type", () => {
+    const r = [...transfer]; r[8] = "กดเงิน";
+    expect(() => checkedTransactionRow(r)).toThrow("รายการโอนเข้าต้องระบุ รับเงิน ในช่อง I");
+  });
+  it("keeps cash withdrawals without an incoming leg", () => {
+    const r = [...transfer]; r[4] = "กดเงิน"; r[7] = "";
+    expect(checkedTransactionRow(r)[8]).toBe("");
+  });
+});

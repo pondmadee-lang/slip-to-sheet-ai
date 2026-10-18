@@ -124,7 +124,7 @@ export async function save(input: z.infer<typeof SaveInput>, state?: State, tab?
   const row = await s.serialize(() => s.claimRow({
     tab: st.today, start: last + 1, cols: "A#:L#", used,
     write: (r) => s.writeRow(st.today, r, values),
-    mine: (r) => String(r[0] ?? "") === String(input.author) && String(r[2] ?? "") === note && String(r[3] ?? "") === from,
+    mine: (r) => String(r[0] ?? "") === String(input.author) && String(r[2] ?? "") === note && String(r[3] ?? "") === from && String(r[7] ?? "") === String(values[7] ?? "") && String(r[8] ?? "") === String(values[8] ?? ""),
   }));
   return { tab: st.today, row, created, status, missing: bad };
 }
