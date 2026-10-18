@@ -5,9 +5,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Bookmark, CheckCircle2, Circle, Download, Loader2, Save, XCircle } from "lucide-react";
-import { writeDepWd, writeFloatingImport } from "@/lib/admin.functions";
+import { addCrossDayPending, writeDepWd, writeFloatingImport } from "@/lib/admin.functions";
 import { amtTone, fmtBaht, type MasterAccount } from "@/lib/ledger";
-import { aggregate, BOOKMARKLET, DEPOSIT_BOOKMARKLET, filterCrossDay, filterDeposits, importDay, guessKind, type BoKind, type BoPayload } from "@/lib/backoffice";
+import { aggregate, BOOKMARKLET, crossDayEntries, DEPOSIT_BOOKMARKLET, filterCrossDay, filterDeposits, importDay, guessKind, type BoKind, type BoPayload } from "@/lib/backoffice";
 import { Button } from "@/components/ui/button";
 
 type Status = "idle" | "saving" | "done" | "error" | "skip";
@@ -32,6 +32,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
   const qc = useQueryClient();
   const save = useServerFn(writeDepWd);
   const saveCut = useServerFn(writeFloatingImport);
+  const saveXd = useServerFn(addCrossDayPending);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState<Record<BoKind, string>>({ deposit: "", withdraw: "" });
   const [tab, setTab] = useState(today);
@@ -75,6 +76,11 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
         if (fl) {
           const fr = await saveCut({ data: { tab, total: fl.total, count: fl.count } });
           cutMsg = ` · ฝากลอย SOS ${fl.count} รายการ ${fmtBaht(fl.total)} ฿${fr.replaced ? " (แทนที่ยอดเดิมของวันนี้ ไม่บวกซ้ำ)" : ""}`;
+        }
+        const xd = k === "deposit" ? p.p.crossDay?.items : undefined;
+        if (xd?.length) {
+          const xr = await saveXd({ data: { tab, author: "นำเข้าฝาก", items: crossDayEntries(xd, accounts).map(({ xferDay, amount, name, ref }) => ({ xferDay, amount, name, ref })) } });
+          cutMsg += ` · คงค้างข้ามวัน ลงใหม่ ${xr.added} แถว${xr.skipped ? ` (มีแล้ว ${xr.skipped})` : ""}${xr.missing.length ? ` · ไม่พบแท็บ ${xr.missing.join(", ")}` : ""}`;
         }
         setStatus((s) => ({ ...s, [k]: { s: "done", msg: `คอลัมน์ ${r.col} · ${r.written} บัญชี${cutMsg}` } }));
       } catch (e) { setStatus((s) => ({ ...s, [k]: { s: "error", msg: (e as Error).message } })); }
@@ -172,7 +178,7 @@ function Box({ kind, text, parsed, onChange, onClear }: { kind: BoKind; text: st
         <p className="mt-2 text-sm text-destructive">หาคอลัมน์บัญชีหรือยอดเงินไม่เจอ (หัวตาราง: {parsed.p.headers.join(", ")})</p>
       ) : (<>
         {parsed.p.depositFilter && <p className="mt-2 text-xs text-muted-foreground">เวลาเติม {parsed.p.depositFilter.day} · ตัดออก {parsed.p.depositFilter.excluded} รายการ</p>}
-        {parsed.p.crossDay && parsed.p.crossDay.count > 0 && <p className="mt-2 rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-sm font-medium text-destructive">⚠ มียอดโอนข้ามวัน {fmtBaht(parsed.p.crossDay.total)} บาท ({parsed.p.crossDay.count} รายการ) ให้ลงในรายการคงค้าง</p>}
+        {parsed.p.crossDay && parsed.p.crossDay.count > 0 && <p className="mt-2 rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-sm font-medium text-destructive">⚠ มียอดโอนข้ามวัน {fmtBaht(parsed.p.crossDay.total)} บาท ({parsed.p.crossDay.count} รายการ) — เมื่อบันทึก ระบบจะลง +ยอดในรายการคงค้างวันที่โอน และ −ยอดในวันนี้ให้อัตโนมัติ</p>}
         {parsed.p.floating && <p className="mt-2 text-xs text-muted-foreground">ฝากลอย SOS {parsed.p.floating.count} รายการ · รวม <span className={`font-mono ${amtTone(parsed.p.floating.total)}`}>+{fmtBaht(parsed.p.floating.total)}</span> ฿ — บันทึกพร้อมยอดฝาก ไม่เข้าบัญชีใด</p>}
         {parsed.p.creditCut && <p className="mt-2 text-xs text-destructive">ตัดเครดิต (ไม่มีเลขบัญชี) {parsed.p.creditCut.count} รายการ · รวม <span className={`font-mono ${amtTone(-Math.abs(parsed.p.creditCut.total))}`}>{fmtBaht(parsed.p.creditCut.total)}</span> ฿ — บันทึกแยก ไม่เข้าบัญชีใด</p>}
         <p className="my-2 text-sm text-muted-foreground">{parsed.p.summed ? `${parsed.totals.reduce((s, t) => s + t.count, 0)} รายการ` : `${parsed.p.rows.length} แถว`} · รวม <span className={`font-mono text-foreground ${amtTone(total)}`}>{fmtBaht(total)}</span> ฿</p>
