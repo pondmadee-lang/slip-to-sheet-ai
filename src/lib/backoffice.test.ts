@@ -137,5 +137,5 @@ it2("marks transfers made on the day but filled the next day as late, still incl
   ] };
   const r = fd2(p, "2026-10-17");
   ex2(r.rows.length).toBe(2);
-  ex2(r.depositFilter.late).toEqual({ total: 600.11, count: 1 });
+  ex2(r.depositFilter?.late).toEqual({ total: 600.11, count: 1 });
 });
