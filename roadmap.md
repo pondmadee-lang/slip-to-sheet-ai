@@ -33,3 +33,4 @@
 - [x] Account form: offer every Thai bank in the bank picker
 - [x] Sheet: P/Q dropdowns include ฝากลอย and ตัดเครดิต on template and daily tabs
 - [x] Add สราวุธ GSB 020492724503 to current-month daily tabs through today and dropdowns; automatic account-add synchronization implemented, 12 relevant tests passed, existing U:AH rows unchanged, repeat sync created no duplicates, real-sheet October 1 table verified unlocked
+- [ ] Monthly summary: show outgoing categories as negative, incoming as positive, preserve signed pending across summaries, comparisons and Excel without changing calculations
