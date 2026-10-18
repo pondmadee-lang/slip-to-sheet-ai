@@ -6,7 +6,7 @@ export async function readSummaryExtras() {
   if (!(await s.listTabs()).some((t) => t.title === SUMMARY_EXTRAS_TAB)) return [];
   return (await s.batchGet([s.rng(SUMMARY_EXTRAS_TAB, "A2:E10000")]))[0] ?? [];
 }
-export async function writeSummaryExtra(i: { tab: string; total: number; count: number; kind?: ExtraKind }) {
+export async function writeSummaryExtra(i: { tab: string; total: number; count: number; kind?: ExtraKind | undefined }) {
   if (!isDailyTab(i.tab) || !Number.isFinite(i.total) || i.total < 0 || !Number.isInteger(i.count) || i.count < 0) throw new Error("ยอดสรุปไม่ถูกต้อง");
   return s.serialize(async () => {
     const tabs = await s.listTabs();
