@@ -43,4 +43,4 @@
 
 - [x] Remove the home page comparison section (range button, other-day picker and result table); monthly page keeps its own comparison; daily-comparison.ts retained for the received-transfer audit
 - [x] Colour account fields, bank pills, tables and the slip-mapping page with each bank brand colour (bankStyle covers all 16 banks)
-- [ ] Replace monthly page with daily/monthly merged deposit-withdraw-profit, combined fees and signed pending, and cash withdrawal totals; align Excel and verify.
+- [x] Replace monthly page with daily/monthly merged deposit-withdraw-profit, combined fees and signed pending, and cash withdrawal totals; 34 tests passed, real-sheet daily sums/profit/date selection/Excel download and mobile width verified, no page errors.
