@@ -20,4 +20,11 @@ describe("summary storage isolation", () => {
     expect(mocks.claimRow).not.toHaveBeenCalled();
     expect(JSON.parse(mocks.sheetsFetch.mock.calls[0]?.[1].body).data[0].range).toBe("'ยอดเสริมสรุป'!A2:E2");
   });
+  it("re-importing the same SOS floating total overwrites instead of adding a second row", async () => {
+    mocks.listTabs.mockResolvedValue([{ title: "16/10/69" }, { title: "ยอดเสริมสรุป" }]);
+    mocks.batchGet.mockResolvedValueOnce([[["16/10/69", "floating", "680.03", "5"]]]).mockResolvedValueOnce([[["16/10/69", "floating", "680.03", "5"]]]);
+    const r = await writeSummaryExtra({ tab: "16/10/69", total: 680.03, count: 5 });
+    expect(r).toEqual({ tab: "16/10/69", row: 2, replaced: true });
+    expect(mocks.claimRow).not.toHaveBeenCalled();
+  });
 });
