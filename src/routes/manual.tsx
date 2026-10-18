@@ -19,9 +19,9 @@ const pendingQuery = (tab = "") => queryOptions({ queryKey: ["pending", tab], qu
 export const Route = createFileRoute("/manual")({
   head: () => ({
     meta: [
-      { title: "บันทึกด้วยมือ — ตารางเทพ" },
+      { title: "ลงรายการทั้งหมด — ตารางเทพ" },
       { name: "description", content: "ลงฝากลอย ค่าคงค้าง กดเงิน และย้ายเงินแบบไม่มีสลิปลงตารางเทพจากหน้าเว็บ" },
-      { property: "og:title", content: "บันทึกด้วยมือ — ตารางเทพ" },
+      { property: "og:title", content: "ลงรายการทั้งหมด — ตารางเทพ" },
       { property: "og:description", content: "บันทึกฝากลอย ค่าคงค้าง กดเงิน และย้ายเงินในตารางเทพ" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -68,7 +68,7 @@ function ManualPage() {
   return (
     <div className="mx-auto max-w-4xl px-4 pb-16 pt-6 sm:px-6">
       <Nav />
-      <div className="flex items-center justify-between gap-3"><h1 className="font-display text-3xl font-bold">บันทึกด้วยมือ</h1><PageSticker name="cat" className="rotate-6" /></div>
+      <div className="flex items-center justify-between gap-3"><h1 className="font-display text-3xl font-bold">ลงรายการทั้งหมด</h1><PageSticker name="cat" className="rotate-6" /></div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         ลงในแท็บ
         <select aria-label="เลือกวัน" value={shown} onChange={(e) => setDay(e.target.value === data.realToday ? "" : e.target.value)} className="h-9 rounded-lg border border-input bg-card px-2 font-mono text-foreground">
