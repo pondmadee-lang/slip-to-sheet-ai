@@ -37,3 +37,4 @@
 - [x] Add read-only historical report with date range and Excel; verified real-sheet October 1–17 report (8 excluded receipts on the 17th), no historical writes.
 - [x] Remove background from existing red navigation labels; original red banner preserved and verified on the page.
 - [x] Guard writeRow against blank/conflicting incoming transfer I; slip readback verifies H/I; tests verify I214 payload and never writing J.
+- [ ] Apply dropdown-account eligibility and pending status uniformly to app writes and historical daily sheets; verify status-to-credit recalculation.
