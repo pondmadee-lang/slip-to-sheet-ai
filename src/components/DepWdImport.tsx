@@ -172,6 +172,7 @@ function Box({ kind, text, parsed, onChange, onClear }: { kind: BoKind; text: st
         <p className="mt-2 text-sm text-destructive">หาคอลัมน์บัญชีหรือยอดเงินไม่เจอ (หัวตาราง: {parsed.p.headers.join(", ")})</p>
       ) : (<>
         {parsed.p.depositFilter && <p className="mt-2 text-xs text-muted-foreground">เวลาเติม {parsed.p.depositFilter.day} · ตัดออก {parsed.p.depositFilter.excluded} รายการ</p>}
+        {parsed.p.crossDay && parsed.p.crossDay.count > 0 && <p className="mt-2 rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-sm font-medium text-destructive">⚠ มียอดโอนข้ามวัน {fmtBaht(parsed.p.crossDay.total)} บาท ({parsed.p.crossDay.count} รายการ) ให้ลงในรายการคงค้าง</p>}
         {parsed.p.floating && <p className="mt-2 text-xs text-muted-foreground">ฝากลอย SOS {parsed.p.floating.count} รายการ · รวม <span className={`font-mono ${amtTone(parsed.p.floating.total)}`}>+{fmtBaht(parsed.p.floating.total)}</span> ฿ — บันทึกพร้อมยอดฝาก ไม่เข้าบัญชีใด</p>}
         {parsed.p.creditCut && <p className="mt-2 text-xs text-destructive">ตัดเครดิต (ไม่มีเลขบัญชี) {parsed.p.creditCut.count} รายการ · รวม <span className={`font-mono ${amtTone(-Math.abs(parsed.p.creditCut.total))}`}>{fmtBaht(parsed.p.creditCut.total)}</span> ฿ — บันทึกแยก ไม่เข้าบัญชีใด</p>}
         <p className="my-2 text-sm text-muted-foreground">{parsed.p.summed ? `${parsed.totals.reduce((s, t) => s + t.count, 0)} รายการ` : `${parsed.p.rows.length} แถว`} · รวม <span className={`font-mono text-foreground ${amtTone(total)}`}>{fmtBaht(total)}</span> ฿</p>

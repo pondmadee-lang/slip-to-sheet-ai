@@ -123,4 +123,36 @@ export function filterFloating(p: { headers: string[]; rows: string[][] }, day: 
 }
 export type FloatingPayload = ReturnType<typeof filterFloating>;
 
+/** Cross-day transfers: completed non-bonus top-ups filled on `day` whose transfer date is a different day.
+ * Notice only — the user enters them as pending manually. Self-contained (embedded in bookmarklet). */
+export function filterCrossDay(p: { headers: string[]; rows: string[][] }, day: string) {
+  const h = p.headers.map((x) => x.replace(/\s+/g, "").toLowerCase());
+  const timeCol = h.findIndex((x) => x.includes("เวลาเติม"));
+  const xferCol = h.findIndex((x) => x.includes("เวลาโอน"));
+  const statusCol = h.findIndex((x) => x.includes("สถานะ"));
+  const amtCol = h.findIndex((x) => x.includes("ยอดโอนได้") || x.includes("ยอดเงิน") || x.includes("ยอดเติม") || x.includes("จำนวนเงิน"));
+  const toDay = (s: string) => {
+    const v = (s || "").trim();
+    const a = v.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const b = v.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    const q = a ? [a[1], a[2], a[3]] : b ? [b[3], b[2], b[1]] : null;
+    if (!q) return "";
+    const y = Number(q[0]);
+    return `${y > 2400 ? y - 543 : y}-${q[1]}-${q[2]}`;
+  };
+  let total = 0, count = 0;
+  if (timeCol < 0 || xferCol < 0 || amtCol < 0) return { total, count };
+  for (const r of p.rows) {
+    if (r.some((c) => /bonus|โบนัส/i.test(c || ""))) continue;
+    if (statusCol >= 0 && (r[statusCol] || "").trim() !== "เติมเงินแล้ว") continue;
+    if (!/[1-9]/.test(r[xferCol] || "")) continue;
+    const xd = toDay(r[xferCol] || "");
+    if (!xd || toDay(r[timeCol] || "") !== day || xd === day) continue;
+    const v = Math.abs(parseFloat((r[amtCol] || "").replace(/[^\d.-]/g, "")) || 0);
+    if (!v) continue;
+    total = Math.round((total + v) * 100) / 100; count++;
+  }
+  return { total, count };
+}
+
 export const FLOATING_BOOKMARKLET = `javascript:(()=>{try{const t=[...document.querySelectorAll('table')].sort((a,b)=>b.rows.length-a.rows.length)[0];if(!t){alert('ไม่พบตาราง');return}const tx=e=>(e.innerText||e.textContent||'').trim();const h=[...t.querySelectorAll('thead th')].map(tx);let rows;const $=window.jQuery;if($&&$.fn.dataTable&&$.fn.dataTable.isDataTable(t)){rows=$(t).DataTable().rows({search:'applied'}).nodes().toArray().map(r=>[...r.cells].map(tx))}else{rows=[...t.querySelectorAll('tbody tr')].map(r=>[...r.cells].map(tx))}const dates=[...document.querySelectorAll('input')].map(e=>e.value||'').find(v=>/^\\d{4}-\\d{2}-\\d{2}/.test(v));const day=prompt('วันที่ฝากลอยตามเวลาเติม (YYYY-MM-DD)',dates?dates.slice(0,10):'');if(day===null)return;const f=(${filterFloating.toString()})({headers:h,rows},day.trim());const d=JSON.stringify(f);const msg='ฝากลอย '+f.day+' · '+f.count+' รายการ · รวม '+f.total.toFixed(2)+' บาท';const ok=()=>alert(msg+'\\nคัดลอกแล้ว ไปวางในแอปตารางเทพ');navigator.clipboard&&window.isSecureContext?navigator.clipboard.writeText(d).then(ok,()=>prompt(msg+' — คัดลอกข้อความนี้',d)):prompt(msg+' — คัดลอกข้อความนี้',d)}catch(e){alert('ผิดพลาด: '+e.message)}})()`;
