@@ -38,4 +38,4 @@
 - Deposit time/status/bonus filtering is a self-contained pure function in backoffice.ts embedded in the deposit bookmarklet and reused on paste; dated summaries reject a different destination day to prevent cross-day imports.
 - Pending-row dropdown in column P reads the helper list in ต้นฉบับ!AJ (ฝากลอย, ตัดเครดิต + accounts); keep AJ free of other data.
 - Receipt auditing is read-only: received-audit.ts checks SUMIFS eligibility and X totals; explicit batched A:L/U:X reads avoid quota growth.
-- writeRow uses checkedTransactionRow to fill blank incoming transfer types and reject conflicts without touching J; slip readback verifies H/I to prevent lost credits.
+- writeRow validates required names against daily U (save passes its loaded set), forces missing names pending, fills I and never writes J; slip readback checks H/I.

@@ -86,8 +86,9 @@ export async function ensureTab(title: string) {
 }
 
 /** Write a daily-tab row A..L, skipping column J (filled by the row-2 ARRAYFORMULA; typing into it breaks the spill). */
-export async function writeRow(tab: string, row: number, values: (string | number)[]) {
-  const checked = checkedTransactionRow(values);
+export async function writeRow(tab: string, row: number, values: (string | number)[], allowed?: ReadonlySet<string>) {
+  const names = allowed ?? new Set((await batchGet([rng(tab, "U2:U534")], true))[0]?.map((r) => String(r[0] ?? "").trim()).filter(Boolean));
+  const checked = checkedTransactionRow(values, names);
   const t = `'${tab.replace(/'/g, "''")}'`;
   await sheetsFetch(`/values:batchUpdate`, {
     method: "POST",
