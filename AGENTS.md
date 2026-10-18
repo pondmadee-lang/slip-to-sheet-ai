@@ -26,7 +26,7 @@
 - Slip matching takes each account's last 5 digits: KBANK-issued slips show the first 4 of them, other issuers the last 4 (both parties).
 - Every Telegram image is logged as text before processing; Slip Log J/K hold chat/file identifiers, not image bytes, so retries work without image storage. Shared downloads live in telegram.server.ts.
 - Daily account tables use daily-review.ts to project the sheet's formatted U:AF cells, preserving sheet calculations and row order rather than recomputing balances.
-- Home custom range comparisons use daily-comparison.ts to sum AF-based daily projections and load existing daySummary queries only on explicit comparison, reusing cached days to avoid extra Sheets reads and preserve home net semantics.
+- The home page shows no comparison section; custom range comparison lives on the monthly page only, and daily-comparison.ts stays as the shared tab-range/ISO-date helper used by the received-transfer audit.
 - MasterAccounts is shared on the accounts page; daily-review.ts centralizes text-history deduplication by chat/message and status filtering for consistent review.
 - Slip Log column I stores the raw OCR JSON so `repostSlip` can back-fill a missed slip without the photo; `save()` reuses the caller's fresh `loadState` to keep a bot slip at ~2 Sheets calls, and `sheets.server` retries 429/5xx with exponential backoff.
 - Monthly aggregation and account/day projections share pure rules in `monthly.ts`; read pending charges from calculated AC in the existing batch and preserve the existing transaction-net definition to avoid quota growth and balance-semantic changes.
