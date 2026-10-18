@@ -45,18 +45,24 @@ export function filterDeposits(p: BoPayload, day: string) {
   }
   const headers = p.headers.map((h) => h.replace(/\s+/g, "").toLowerCase());
   const timeCol = headers.findIndex((h) => h.includes("เวลาเติม"));
+  const xferCol = headers.findIndex((h) => h.includes("เวลาโอน"));
   const statusCol = headers.findIndex((h) => h.includes("สถานะ"));
-  if (timeCol < 0) throw new Error("ไม่พบคอลัมน์เวลาเติม — เปิดหน้ารายการเติมเงิน ไม่ใช้เวลาโอนแทน");
-  const rows = p.rows.filter((r) => {
-    if (r.some((c) => /bonus|โบนัส/i.test(c))) return false;
-    if (statusCol >= 0 && (r[statusCol] ?? "").trim() !== "เติมเงินแล้ว") return false;
-    const value = (r[timeCol] ?? "").trim();
+  if (timeCol < 0) throw new Error("ไม่พบคอลัมน์เวลาเติม — เปิดหน้ารายการเติมเงิน");
+  const toDate = (v: string) => {
+    const value = (v ?? "").trim();
     const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T]|$)/);
     const local = value.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:[ T]|$)/);
     const parts = iso ? [iso[1], iso[2], iso[3]] : local ? [local[3], local[2], local[1]] : null;
-    if (!parts) return false;
+    if (!parts) return "";
     const year = Number(parts[0]);
-    const date = `${year > 2400 ? year - 543 : year}-${parts[1]}-${parts[2]}`;
+    if (!year) return "";
+    return `${year > 2400 ? year - 543 : year}-${parts[1]}-${parts[2]}`;
+  };
+  const rows = p.rows.filter((r) => {
+    if (r.some((c) => /bonus|โบนัส/i.test(c))) return false;
+    if (statusCol >= 0 && (r[statusCol] ?? "").trim() !== "เติมเงินแล้ว") return false;
+    // Transfer date wins (late-confirmed transfers belong to the day the money arrived); fall back to fill date.
+    const date = (xferCol >= 0 ? toDate(r[xferCol] ?? "") : "") || toDate(r[timeCol] ?? "");
     return date === day;
   });
   return { ...p, rows, depositFilter: { version: 1 as const, day, included: rows.length, excluded: p.rows.length - rows.length } };
