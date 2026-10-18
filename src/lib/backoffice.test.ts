@@ -64,7 +64,7 @@ describe("deposit import boundaries", () => {
   });
   it("counts only completed top-ups when status exists", () => {
     const rows = payload.rows.slice(1).map((r, i) => r.map((v, c) => c === 2 && i === 1 ? "รอดำเนินการ" : v));
-    expect(aggregate(filterDeposits({ ...payload, rows }, "2026-10-16"), accounts).totals[0]?.amount).toBe(100);
+    expect(aggregate(filterDeposits({ ...payload, rows }, "2026-10-15"), accounts).totals[0]?.amount).toBe(100);
   });
   it("excludes bonus-com and Thai bonus rows", () => {
     const rows = payload.rows.slice(1).map((r, i) => r.map((v, c) => c === 3 ? (i ? "โบนัส" : "bonus-com") : v));
