@@ -101,8 +101,9 @@ export async function save(input: z.infer<typeof SaveInput>, state?: State, tab?
     : [[[], ...st.txRows], st.accounts.map((a) => [a.name])];
   // Columns D/H have strict dropdowns sourced from U2:U534; a name outside that list is rejected by the sheet.
   const allowed = new Set(uList.map((r) => (r[0] ?? "").trim()).filter(Boolean));
-  const ok = (n?: string) => !n || allowed.has(n.trim());
-  const bad = [input.from, input.kind === "withdraw" ? undefined : input.to].filter((n) => n && !ok(n)) as string[];
+  const ok = (n?: string) => !!n?.trim() && allowed.has(n.trim());
+  const required = input.kind === "withdraw" ? [input.from] : [input.from, input.to];
+  const bad = required.filter((n) => !ok(n)).map((n) => n || "ไม่ได้เลือกบัญชี");
   let last = 1;
   rows.forEach((r, i) => {
     if ([0, 1, 3, 6, 7, 9].some((c) => (r[c] ?? "").toString().trim())) last = i + 1;
@@ -123,7 +124,7 @@ export async function save(input: z.infer<typeof SaveInput>, state?: State, tab?
   const used = (r: string[]) => [0, 1, 3, 6, 7].some((c) => String(r[c] ?? "").trim() !== "");
   const row = await s.serialize(() => s.claimRow({
     tab: st.today, start: last + 1, cols: "A#:L#", used,
-    write: (r) => s.writeRow(st.today, r, values),
+    write: (r) => s.writeRow(st.today, r, values, allowed),
     mine: (r) => String(r[0] ?? "") === String(input.author) && String(r[2] ?? "") === note && String(r[3] ?? "") === from && String(r[7] ?? "") === String(values[7] ?? "") && String(r[8] ?? "") === String(values[8] ?? ""),
   }));
   return { tab: st.today, row, created, status, missing: bad };
