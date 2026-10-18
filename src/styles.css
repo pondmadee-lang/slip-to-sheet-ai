@@ -165,6 +165,15 @@
   --bank-gsb: oklch(0.62 0.2 350);
   --bank-ttb: oklch(0.55 0.15 255);
   --bank-bay: oklch(0.83 0.16 90);
+  --bank-baac: oklch(0.5 0.12 175);
+  --bank-kkp: oklch(0.45 0.13 285);
+  --bank-cimbt: oklch(0.52 0.19 8);
+  --bank-tisco: oklch(0.5 0.15 38);
+  --bank-uob: oklch(0.5 0.18 22);
+  --bank-lhb: oklch(0.52 0.16 325);
+  --bank-ghb: oklch(0.55 0.13 200);
+  --bank-promptpay: oklch(0.6 0.15 60);
+  --bank-true: oklch(0.55 0.21 340);
   --bank-other: oklch(0.55 0.02 170);
 }
 .bank-kbank { --bank: var(--bank-kbank); }
@@ -174,10 +183,24 @@
 .bank-gsb { --bank: var(--bank-gsb); }
 .bank-ttb { --bank: var(--bank-ttb); }
 .bank-bay { --bank: var(--bank-bay); }
+.bank-baac { --bank: var(--bank-baac); }
+.bank-kkp { --bank: var(--bank-kkp); }
+.bank-cimbt { --bank: var(--bank-cimbt); }
+.bank-tisco { --bank: var(--bank-tisco); }
+.bank-uob { --bank: var(--bank-uob); }
+.bank-lhb { --bank: var(--bank-lhb); }
+.bank-ghb { --bank: var(--bank-ghb); }
+.bank-promptpay { --bank: var(--bank-promptpay); }
+.bank-true { --bank: var(--bank-true); }
 .bank-other { --bank: var(--bank-other); }
 .bank-chip { background: color-mix(in oklab, var(--bank) 22%, transparent); color: color-mix(in oklab, var(--bank) 55%, var(--foreground)); border: 1px solid color-mix(in oklab, var(--bank) 55%, transparent); }
 .bank-chip-on { background: color-mix(in oklab, var(--bank) 30%, var(--background)); color: var(--foreground); border-color: var(--bank); }
 .bank-card { border-left: 4px solid var(--bank); background-image: linear-gradient(135deg, color-mix(in oklab, var(--bank) 14%, transparent), transparent 55%); }
+.bank-text { color: color-mix(in oklab, var(--bank) 55%, var(--foreground)); }
+.bank-field { border-color: color-mix(in oklab, var(--bank) 60%, transparent); background-color: color-mix(in oklab, var(--bank) 12%, var(--background)); color: color-mix(in oklab, var(--bank) 40%, var(--foreground)); }
+.bank-field::placeholder { color: color-mix(in oklab, var(--bank) 45%, var(--muted-foreground)); opacity: 1; }
+.bank-field:focus { border-color: var(--bank); }
+.bank-row td:first-child { box-shadow: inset 3px 0 0 var(--bank); }
 
 @layer base {
   h1, h2, h3 { font-family: var(--font-display); }

@@ -7,6 +7,7 @@ import { Loader2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { getDashboard } from "@/lib/slip.functions";
 import { addAccount, deleteAccount, updateAccount } from "@/lib/admin.functions";
 import { amtTone, fmtBaht, type MasterAccount } from "@/lib/ledger";
+import { bankClass } from "@/lib/bankStyle";
 import { MasterAccounts } from "@/components/MasterAccounts";
 import { Nav } from "@/components/Nav";
 import { PageSticker } from "@/components/PageSticker";
@@ -60,7 +61,7 @@ function AccountsPage() {
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="flex flex-1 items-center gap-2 rounded-lg border border-input px-3"><Search size={14} className="text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อหรือเลขบัญชี" className="h-9 flex-1 bg-transparent text-sm outline-none" /></div>
           {["ทั้งหมด", ...BANKS].map((b) => (
-            <button key={b} onClick={() => setBank(b)} className={`rounded-full border px-3 py-1 text-xs ${bank === b ? "border-primary bg-primary text-primary-foreground" : "border-border"}`}>{b}</button>
+            <button key={b} onClick={() => setBank(b)} className={`rounded-full border px-3 py-1 text-xs ${b === "ทั้ งหมด" ? (bank === b ? "border-primary bg-primary text-primary-foreground" : "border-border") : `${bankClass(b)} ${bank === b ? "bank-chip-on" : "bank-chip"}`}`}>{b}</button>
           ))}
         </div>
         <div className="overflow-x-auto">
@@ -70,10 +71,10 @@ function AccountsPage() {
               {list.map((a) => {
                 const used = a.moved + a.withdrawn;
                 return (
-                <tr key={a.row} className="border-t border-border">
+                <tr key={a.row} className={`border-t border-border ${bankClass(a.bank)} bank-row`}>
                   <td className="py-2 font-mono text-muted-foreground">U{a.row}</td>
-                  <td>{personOf(a)}</td>
-                  <td>{a.bank}</td>
+                  <td className="bank-text">{personOf(a)}</td>
+                  <td><span className="bank-chip rounded px-1.5 py-px text-xs font-semibold">{a.bank}</span></td>
                   <td className="font-mono">{a.number || "—"}</td>
                   <td className="text-right font-mono text-muted-foreground">—</td>
                   <td className={`text-right font-mono ${amtTone(used)}`}>{fmtBaht(used)}</td>

@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { FlaskConical, Search } from "lucide-react";
 import { getDashboard } from "@/lib/slip.functions";
 import { matchAccount, slipKeyFor, type MasterAccount } from "@/lib/ledger";
+import { bankClass } from "@/lib/bankStyle";
 
 const dashQuery = queryOptions({ queryKey: ["dashboard"], queryFn: () => getDashboard(), staleTime: 60_000, retry: false });
 
@@ -64,10 +65,10 @@ function MappingPage() {
                 const dupO = (keyCount.get(`O:${oKey(a)}`) ?? 0) > 1;
                 const tag = <span className="ml-2 rounded bg-destructive/20 px-1.5 text-xs text-destructive">ซ้ำ — รอตรวจ</span>;
                 return (
-                  <tr key={a.row} className="border-t border-border">
+                  <tr key={a.row} className={`border-t border-border ${bankClass(a.bank)} bank-row`}>
                     <td className="py-2 font-mono text-muted-foreground">U{a.row}</td>
-                    <td>{a.name}</td>
-                    <td>{a.bank}</td>
+                    <td className="bank-text">{a.name}</td>
+                    <td><span className="bank-chip rounded px-1.5 py-px text-xs font-semibold">{a.bank}</span></td>
                     <td className="font-mono text-muted-foreground">{a.number.slice(-5) || "—"}</td>
                     <td className="font-mono">{kKey(a) ? `xxx-x-x${kKey(a)}-x` : "—"}{dupK && tag}</td>
                     <td className="font-mono">{oKey(a) ? `xxx-xxx-${oKey(a)}` : "—"}{dupO && tag}</td>
@@ -93,14 +94,14 @@ function Simulator({ accounts }: { accounts: MasterAccount[] }) {
     <section className="mt-6 rounded-2xl border border-border bg-card p-4 sm:p-5">
       <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-semibold"><FlaskConical size={18} className="text-primary" />ทดสอบจับคู่</h2>
       <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-4 [&>input]:min-w-0 [&>select]:min-w-0">
-        <select value={issuer} onChange={(e) => setIssuer(e.target.value)} aria-label="สลิปออกโดยธนาคาร" className="h-10 rounded-lg border border-input bg-background px-2 text-sm">
+        <select value={issuer} onChange={(e) => setIssuer(e.target.value)} aria-label="สลิปออกโดยธนาคาร" className={`h-10 rounded-lg border border-input bg-background px-2 text-sm ${bankClass(issuer)} bank-field`}>
           {["KBANK", "SCB", "KTB", "BBL", "GSB", "TTB", "BAY"].map((b) => <option key={b} value={b}>สลิปจาก {b}</option>)}
         </select>
-        <select value={bank} aria-label="ธนาคารของบัญชี" onChange={(e) => setBank(e.target.value)} className="h-10 rounded-lg border border-input bg-background px-2 text-sm">
+        <select value={bank} aria-label="ธนาคารของบัญชี" onChange={(e) => setBank(e.target.value)} className={`h-10 rounded-lg border border-input bg-background px-2 text-sm ${bankClass(bank)} bank-field`}>
           {["KBANK", "SCB", "KTB", "BBL", "GSB", "TTB", "BAY", "PROMPTPAY"].map((b) => <option key={b}>{b}</option>)}
         </select>
-        <input value={num} onChange={(e) => setNum(e.target.value)} placeholder="เลขบนสลิป เช่น xxx-x-x3364-x" className="h-10 rounded-lg border border-input bg-background px-3 font-mono text-sm outline-none focus:ring-2 focus:ring-ring" />
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ชื่อบนสลิป (ไม่บังคับ)" className="h-10 rounded-lg border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
+        <input value={num} onChange={(e) => setNum(e.target.value)} placeholder="เลขบนสลิป เช่น xxx-x-x3364-x" className={`h-10 rounded-lg border border-input bg-background px-3 font-mono text-sm outline-none focus:ring-2 focus:ring-ring ${bankClass(bank)} bank-field`} />
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ชื่อบนสลิป (ไม่บังคับ)" className={`h-10 rounded-lg border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring ${bankClass(bank)} bank-field`} />
       </div>
       {hit !== undefined && (
         <p className={`mt-3 rounded-lg px-3 py-2 text-sm ${hit ? "bg-primary/15 text-primary" : "bg-destructive/15 text-destructive"}`}>
