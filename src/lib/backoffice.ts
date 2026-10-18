@@ -1,7 +1,7 @@
 // Pure parsing of rows copied from the back-office site (bookmarklet) into per-account deposit/withdraw totals.
 import { normalizeBank, toNum, type MasterAccount } from "./ledger";
 
-export type BoPayload = { title: string; headers: string[]; rows: string[][]; summed?: boolean; creditCut?: { total: number; count: number }; floating?: { total: number; count: number }; depositFilter?: { version: 1; day: string; included: number; excluded: number } };
+export type BoPayload = { title: string; headers: string[]; rows: string[][]; summed?: boolean; creditCut?: { total: number; count: number }; floating?: { total: number; count: number }; depositFilter?: { version: 1; day: string; included: number; excluded: number; late?: { total: number; count: number } } };
 export type BoKind = "deposit" | "withdraw";
 
 // Withdraw page: "BANK/ชื่อ/เลข"; deposit page: "to:bank เลข/ชื่อ"
@@ -58,14 +58,24 @@ export function filterDeposits(p: BoPayload, day: string) {
     if (!year) return "";
     return `${year > 2400 ? year - 543 : year}-${parts[1]}-${parts[2]}`;
   };
+  const amtCol = headers.findIndex((h) => h.includes("ยอดโอนได้") || h.includes("ยอดเติม") || h.includes("ยอดฝาก") || h.includes("จำนวนเงิน") || h.includes("ยอดเงิน"));
+  const late = { total: 0, count: 0 };
   const rows = p.rows.filter((r) => {
     if (r.some((c) => /bonus|โบนัส/i.test(c))) return false;
     if (statusCol >= 0 && (r[statusCol] ?? "").trim() !== "เติมเงินแล้ว") return false;
     // Transfer date wins (late-confirmed transfers belong to the day the money arrived); fall back to fill date.
-    const date = (xferCol >= 0 ? toDate(r[xferCol] ?? "") : "") || toDate(r[timeCol] ?? "");
-    return date === day;
+    const xfer = xferCol >= 0 ? toDate(r[xferCol] ?? "") : "";
+    const fill = toDate(r[timeCol] ?? "");
+    const date = xfer || fill;
+    if (date !== day) return false;
+    // Marked separately: transferred on this day but confirmed (filled) on a later day.
+    if (xfer && fill && fill !== xfer) {
+      const v = Math.abs(parseFloat(String(r[amtCol] ?? "").replace(/[^\d.-]/g, "")) || 0);
+      late.total = Math.round((late.total + v) * 100) / 100; late.count++;
+    }
+    return true;
   });
-  return { ...p, rows, depositFilter: { version: 1 as const, day, included: rows.length, excluded: p.rows.length - rows.length } };
+  return { ...p, rows, depositFilter: { version: 1 as const, day, included: rows.length, excluded: p.rows.length - rows.length, late } };
 }
 
 export function importDay(tab: string) {

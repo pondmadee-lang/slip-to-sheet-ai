@@ -284,7 +284,7 @@ export async function daySummary(tab: string) {
   const { sheetDaily } = await import("./daily-review");
   const tabs = (await s.listTabs()).map((t) => t.title).filter(isDateTab).sort((a, b) => { const k = (x: string) => dg(x).slice(4) + dg(x).slice(2, 4) + dg(x).slice(0, 2); return k(b).localeCompare(k(a)); });
   const pick = tab || tabs[0] || "";
-  if (!tabs.includes(pick)) return { tab: pick, tabs, floating: { total: 0, count: 0 }, creditCut: { total: 0, count: 0 }, ...sheetDaily([]) };
+  if (!tabs.includes(pick)) return { tab: pick, tabs, floating: { total: 0, count: 0 }, creditCut: { total: 0, count: 0 }, lateDeposit: { total: 0, count: 0 }, ...sheetDaily([]) };
   const [grid = [], ns = []] = await s.batchGet([s.rng(pick, `U1:AF${LAST}`), s.rng(pick, `Q2:S${LAST}`)]);
   const { summaryExtras } = await import("./summary-extras");
   const stored = await (await import("./summary-extras.server")).readSummaryExtras();
