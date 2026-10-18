@@ -8,16 +8,14 @@ import { addNextDay, clearCarry, clearDepWd, getDaySummary, carryForward, delete
 import { LedgerWordmark, PageSticker } from "@/components/PageSticker";
 import { checkToday } from "@/lib/checks";
 import { combinedSummary } from "@/lib/summary-extras";
-import { netWithExtras } from "@/lib/pending";
 import { Nav } from "@/components/Nav";
 import { DepWdImport } from "@/components/DepWdImport";
-import { DailyRangeComparison } from "@/components/DailyRangeComparison";
 import { ReceivedAudit } from "@/components/ReceivedAudit";
 import { bankClass } from "@/lib/bankStyle";
 import { Button } from "@/components/ui/button";
 import type { SlipHistory } from "@/lib/daily-review";
 import { getDashboard, getSlipReview } from "@/lib/slip.functions";
-import { amtOf, amtTone, fmtBaht, isDailyTab, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
+import { amtOf, amtTone, fmtBaht, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
 
 const dashQuery = (tab = "") => queryOptions({ queryKey: ["dashboard", tab], queryFn: () => getDashboard({ data: { tab } }), staleTime: Infinity, retry: false });
 
@@ -95,7 +93,7 @@ function Page() {
         </div>
       </header>
 
-      <Suspense fallback={null}><DaySummary tab={data.today} tabs={data.tabs} /></Suspense>
+      <Suspense fallback={null}><DaySummary tab={data.today} /></Suspense>
       <Suspense fallback={null}><Checks tab={data.today} accounts={data.accounts} items={data.transactions} /></Suspense>
       <ReceivedAudit tabs={data.tabs} current={data.today} />
       <Transactions tab={data.today} items={data.transactions} accounts={data.accounts} onDone={refresh} />
