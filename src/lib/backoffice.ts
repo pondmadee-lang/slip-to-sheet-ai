@@ -1,7 +1,7 @@
 // Pure parsing of rows copied from the back-office site (bookmarklet) into per-account deposit/withdraw totals.
 import { normalizeBank, toNum, type MasterAccount } from "./ledger";
 
-export type BoPayload = { title: string; headers: string[]; rows: string[][]; crossDay?: { total: number; count: number }; summed?: boolean; creditCut?: { total: number; count: number }; floating?: { total: number; count: number }; depositFilter?: { version: 1; day: string; included: number; excluded: number } };
+export type BoPayload = { title: string; headers: string[]; rows: string[][]; crossDay?: { total: number; count: number; items?: { xferDay: string; amount: number; acc: string; ref: string }[] }; summed?: boolean; creditCut?: { total: number; count: number }; floating?: { total: number; count: number }; depositFilter?: { version: 1; day: string; included: number; excluded: number } };
 export type BoKind = "deposit" | "withdraw";
 
 // Withdraw page: "BANK/ชื่อ/เลข"; deposit page: "to:bank เลข/ชื่อ"
@@ -140,8 +140,14 @@ export function filterCrossDay(p: { headers: string[]; rows: string[][] }, day: 
     const y = Number(q[0]);
     return `${y > 2400 ? y - 543 : y}-${q[1]}-${q[2]}`;
   };
+  const accRe = /\/\s*(\d[\d-]{5,})\s*$|(\d[\d-]{5,})\s*\//;
+  const sample = p.rows.slice(0, 50);
+  const hits = p.headers.map((_, i) => sample.filter((r) => accRe.test(r[i] || "")).length);
+  const accCol = Math.max(...hits, 0) > 0 ? hits.indexOf(Math.max(...hits)) : -1;
+  const refCol = h.findIndex((x) => x.includes("refer") || x.includes("อ้างอิง") || x === "ref");
   let total = 0, count = 0;
-  if (timeCol < 0 || xferCol < 0 || amtCol < 0) return { total, count };
+  const items: { xferDay: string; amount: number; acc: string; ref: string }[] = [];
+  if (timeCol < 0 || xferCol < 0 || amtCol < 0) return { total, count, items };
   for (const r of p.rows) {
     if (r.some((c) => /bonus|โบนัส/i.test(c || ""))) continue;
     if (statusCol >= 0 && (r[statusCol] || "").trim() !== "เติมเงินแล้ว") continue;
@@ -151,8 +157,14 @@ export function filterCrossDay(p: { headers: string[]; rows: string[][] }, day: 
     const v = Math.abs(parseFloat((r[amtCol] || "").replace(/[^\d.-]/g, "")) || 0);
     if (!v) continue;
     total = Math.round((total + v) * 100) / 100; count++;
+    items.push({ xferDay: xd, amount: v, acc: accCol >= 0 ? (r[accCol] || "").trim() : "", ref: refCol >= 0 ? (r[refCol] || "").trim() : "" });
   }
-  return { total, count };
+  return { total, count, items };
+}
+
+/** Resolve cross-day items to master account names (unmatched → ""). */
+export function crossDayEntries(items: { xferDay: string; amount: number; acc: string; ref: string }[], accounts: MasterAccount[]) {
+  return items.map((it) => ({ ...it, name: findAccount(accounts, it.acc)?.name ?? "" }));
 }
 
 export const FLOATING_BOOKMARKLET = `javascript:(()=>{try{const t=[...document.querySelectorAll('table')].sort((a,b)=>b.rows.length-a.rows.length)[0];if(!t){alert('ไม่พบตาราง');return}const tx=e=>(e.innerText||e.textContent||'').trim();const h=[...t.querySelectorAll('thead th')].map(tx);let rows;const $=window.jQuery;if($&&$.fn.dataTable&&$.fn.dataTable.isDataTable(t)){rows=$(t).DataTable().rows({search:'applied'}).nodes().toArray().map(r=>[...r.cells].map(tx))}else{rows=[...t.querySelectorAll('tbody tr')].map(r=>[...r.cells].map(tx))}const dates=[...document.querySelectorAll('input')].map(e=>e.value||'').find(v=>/^\\d{4}-\\d{2}-\\d{2}/.test(v));const day=prompt('วันที่ฝากลอยตามเวลาเติม (YYYY-MM-DD)',dates?dates.slice(0,10):'');if(day===null)return;const f=(${filterFloating.toString()})({headers:h,rows},day.trim());const d=JSON.stringify(f);const msg='ฝากลอย '+f.day+' · '+f.count+' รายการ · รวม '+f.total.toFixed(2)+' บาท';const ok=()=>alert(msg+'\\nคัดลอกแล้ว ไปวางในแอปตารางเทพ');navigator.clipboard&&window.isSecureContext?navigator.clipboard.writeText(d).then(ok,()=>prompt(msg+' — คัดลอกข้อความนี้',d)):prompt(msg+' — คัดลอกข้อความนี้',d)}catch(e){alert('ผิดพลาด: '+e.message)}})()`;
