@@ -1,4 +1,5 @@
 // Server-only Google Sheets access through the Lovable connector gateway.
+import { checkedTransactionRow } from "./transaction-write";
 export const SPREADSHEET_ID = "1ZmPRwVJA_G_XgIYHXZkO86mWIrjcsTNc0v2nX60qAKI";
 const GATEWAY = "https://connector-gateway.lovable.dev/google_sheets/v4";
 
@@ -86,14 +87,15 @@ export async function ensureTab(title: string) {
 
 /** Write a daily-tab row A..L, skipping column J (filled by the row-2 ARRAYFORMULA; typing into it breaks the spill). */
 export async function writeRow(tab: string, row: number, values: (string | number)[]) {
+  const checked = checkedTransactionRow(values);
   const t = `'${tab.replace(/'/g, "''")}'`;
   await sheetsFetch(`/values:batchUpdate`, {
     method: "POST",
     body: JSON.stringify({
       valueInputOption: "USER_ENTERED",
       data: [
-        { range: `${t}!A${row}:I${row}`, values: [values.slice(0, 9)] },
-        { range: `${t}!K${row}:L${row}`, values: [values.slice(10, 12)] },
+        { range: `${t}!A${row}:I${row}`, values: [checked.slice(0, 9)] },
+        { range: `${t}!K${row}:L${row}`, values: [checked.slice(10, 12)] },
       ],
     }),
   });
