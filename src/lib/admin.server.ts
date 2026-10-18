@@ -3,6 +3,7 @@ import * as s from "./sheets.server";
 import { normalizeBank, slipKeyFor, tabNameFor } from "./ledger";
 import { fullMonth, type MonthTx, type DepWdRow } from "./monthly";
 import { findFormulaErrors, type FormulaIssue } from "./formulas";
+import { accountAppendRow, accountDailyTabs } from "./account-sync";
 
 const MASTER = "ต้นฉบับ";
 const MAP_TAB = "Slip Account Mapping";
@@ -31,28 +32,70 @@ async function readU(tab: string) {
 }
 
 export async function addAccount(i: { person: string; bank: string; number: string; code?: string | undefined }) {
+  return s.serialize(async () => {
   const bank = normalizeBank(i.bank);
   const num = i.number.replace(/\D/g, "");
   const name = [i.person.trim(), bank, num].filter(Boolean).join(" ");
-  const tabs = await targetTabs();
-  const writes: { range: string; values: string[][] }[] = [];
-  let masterRow = 0;
-  for (const tab of tabs) {
-    const u = await readU(tab);
-    if (u.includes(name)) throw new Error(`มีบัญชี "${name}" อยู่แล้วในแท็บ ${tab}`);
-    let idx = u.length;
-    while (idx > 0 && !u[idx - 1]) idx--;
-    const row = idx + 2;
-    if (tab === MASTER) masterRow = row;
-    writes.push({ range: a1(tab, `U${row}`), values: [[name]] });
-  }
-  const [map = []] = await s.batchGet([s.rng(MAP_TAB, "A2:B600")]);
-  let m = map.length;
-  while (m > 0 && !(map[m - 1]?.[1] ?? "").trim()) m--;
+  const result = await syncAccountToDailyTabs(name);
+  const [map = []] = await s.batchGet([s.rng(MAP_TAB, "A2:G500")], true);
   const code = i.code || (num ? slipKeyFor(bank, num) : "");
-  writes.push({ range: a1(MAP_TAB, `A${m + 2}:G${m + 2}`), values: [[code, name, bank, num, "", "", String(masterRow)]] });
-  await batchWrite(writes);
-  return { name, row: masterRow };
+  if (!map.some((r) => (r[1] ?? "").trim() === name)) {
+    await s.claimRow({
+      tab: MAP_TAB, start: accountAppendRow(map), cols: "A#:G#",
+      used: (r) => r.some((v) => String(v).trim() !== ""),
+      mine: (r) => r[1] === name && r[0] === code,
+      write: async (row) => {
+        if (row > 500) throw new Error("รายการจับคู่บัญชีเต็มแล้ว");
+        await batchWrite([{ range: a1(MAP_TAB, `A${row}:G${row}`), values: [[code, name, bank, num, "", "", String(result.row)]] }]);
+      },
+    });
+  }
+  return { name, ...result };
+  });
+}
+
+/** Idempotent repair also used by account creation; only writes missing U cells. */
+export async function syncAccountToDailyTabs(name: string) {
+  const all = await s.listTabs();
+  const titles = [MASTER, ...accountDailyTabs(all.map((t) => t.title))];
+  const grids = await s.batchGet(titles.map((t) => s.rng(t, `U2:AH${LAST}`)), true);
+  let masterRow = 0;
+  const added: string[] = [];
+  for (const [i, tab] of titles.entries()) {
+    const grid = grids[i] ?? [];
+    const existing = grid.findIndex((r) => (r[0] ?? "").trim() === name);
+    let row = existing + 2;
+    if (existing < 0) {
+      row = await s.claimRow({
+        tab, start: accountAppendRow(grid), cols: "U#:U#",
+        used: (r) => Boolean((r[0] ?? "").trim()), mine: (r) => r[0] === name,
+        write: async (r) => {
+          if (r > LAST) throw new Error(`รายการบัญชีเต็มแล้วในแท็บ ${tab}`);
+          await batchWrite([{ range: a1(tab, `U${r}`), values: [[name]] }]);
+        },
+      });
+      added.push(tab);
+    }
+    if (tab === MASTER) masterRow = row;
+  }
+  // AJ is reserved for this spill. D/H use each tab's U list; P includes special entries.
+  await batchWrite([{ range: a1(MASTER, "AJ2"), values: [[`={"ฝากลอย";"ตัดเครดิต";FILTER(U2:U${LAST},U2:U${LAST}<>"")}`]] }]);
+  const requests = titles.flatMap((tab) => {
+    const sheet = all.find((t) => t.title === tab);
+    if (!sheet) throw new Error(`ไม่พบแท็บ ${tab}`);
+    return [3, 7, 15, 16].map((col) => ({ setDataValidation: {
+      range: { sheetId: sheet.sheetId, startRowIndex: 1, endRowIndex: LAST, startColumnIndex: col, endColumnIndex: col + 1 },
+      rule: { strict: true, showCustomUi: true, condition: col === 16
+        ? { type: "ONE_OF_LIST", values: ["อื่นๆ", "ฝากลอย", "ตัดเครดิต"].map((userEnteredValue) => ({ userEnteredValue })) }
+        : { type: "ONE_OF_RANGE", values: [{ userEnteredValue: col === 15 ? `='ต้นฉบับ'!$AJ$2:$AJ$${LAST}` : `=${a1(tab, `$U$2:$U$${LAST}`)}` }] } },
+    } }));
+  });
+  await s.sheetsFetch(":batchUpdate", { method: "POST", body: JSON.stringify({ requests }) });
+  const checks = await s.batchGet(titles.map((t) => s.rng(t, `U2:U${LAST}`)), true);
+  for (const [i, tab] of titles.entries()) {
+    if ((checks[i] ?? []).filter((r) => r[0] === name).length !== 1) throw new Error(`ตรวจสอบบัญชีหลังบันทึกไม่สำเร็จในแท็บ ${tab}`);
+  }
+  return { row: masterRow, tabs: titles, added };
 }
 
 /** Shift hand-typed U-row cells so formulas in row 2 stay intact. */
