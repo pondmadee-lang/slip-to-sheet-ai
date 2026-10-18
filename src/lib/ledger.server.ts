@@ -331,6 +331,6 @@ export async function deletePending(tab: string, row: number, expect: Expect) {
 }
 
 /** Summary-only imports never write account or pending cells. */
-export async function writeFloatingImport(i: { tab: string; total: number; count: number; kind?: "floating" | "creditCut" | undefined }) {
+export async function writeFloatingImport(i: { tab: string; total: number; count: number; kind?: "floating" | "creditCut" | "lateDeposit" | undefined }) {
   return (await import("./summary-extras.server")).writeSummaryExtra(i);
 }

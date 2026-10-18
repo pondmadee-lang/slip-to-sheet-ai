@@ -60,7 +60,7 @@ describe("deposit import boundaries", () => {
   });
   it("groups by transfer date across the selected calendar day", () => {
     expect(aggregate(filterDeposits(payload, "2026-10-16"), accounts).totals[0]?.amount).toBe(250);
-    expect(filterDeposits(payload, "2026-10-16").depositFilter).toEqual({ version: 1, day: "2026-10-16", included: 2, excluded: 1 });
+    expect(filterDeposits(payload, "2026-10-16").depositFilter).toMatchObject({ version: 1, day: "2026-10-16", included: 2, excluded: 1 });
   });
   it("counts only completed top-ups when status exists", () => {
     const rows = payload.rows.slice(1).map((r, i) => r.map((v, c) => c === 2 && i === 1 ? "รอดำเนินการ" : v));
@@ -126,4 +126,16 @@ describe("withdraw bookmark credit cut", () => {
     expect(r.creditCut).toEqual({ total: 450.5, count: 2 });
     expect(aggregate(r, accounts).totals).toEqual([expect.objectContaining({ amount: 200 })]);
   });
+});
+
+import { filterDeposits as fd2 } from "./backoffice";
+import { it as it2, expect as ex2 } from "vitest";
+it2("marks transfers made on the day but filled the next day as late, still included", () => {
+  const p = { title: "", headers: ["เวลาโอน", "เวลาเติม", "สถานะ", "ยอดเงิน"], rows: [
+    ["2026-10-17 13:18:00", "2026-10-18 00:13:10", "เติมเงินแล้ว", "600.11"],
+    ["2026-10-17 10:00:00", "2026-10-17 10:01:00", "เติมเงินแล้ว", "100"],
+  ] };
+  const r = fd2(p, "2026-10-17");
+  ex2(r.rows.length).toBe(2);
+  ex2(r.depositFilter?.late).toEqual({ total: 600.11, count: 1 });
 });
