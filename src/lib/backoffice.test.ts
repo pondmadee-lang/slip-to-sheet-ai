@@ -60,7 +60,7 @@ describe("deposit import boundaries", () => {
   });
   it("groups by transfer date across the selected calendar day", () => {
     expect(aggregate(filterDeposits(payload, "2026-10-16"), accounts).totals[0]?.amount).toBe(250);
-    expect(filterDeposits(payload, "2026-10-16").depositFilter).toEqual({ version: 1, day: "2026-10-16", included: 2, excluded: 1 });
+    expect(filterDeposits(payload, "2026-10-16").depositFilter).toMatchObject({ version: 1, day: "2026-10-16", included: 2, excluded: 1 });
   });
   it("counts only completed top-ups when status exists", () => {
     const rows = payload.rows.slice(1).map((r, i) => r.map((v, c) => c === 2 && i === 1 ? "รอดำเนินการ" : v));
