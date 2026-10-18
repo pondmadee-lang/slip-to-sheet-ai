@@ -18,7 +18,7 @@ function parseBox(text: string, accounts: MasterAccount[], kind: BoKind, tab: st
   try {
     let p = JSON.parse(text) as BoPayload;
     if (!Array.isArray(p.rows) || !Array.isArray(p.headers)) throw new Error();
-    if (kind === "deposit") { const day = importDay(tab); const xd = p.summed ? p.crossDay : filterCrossDay(p, day); p = { ...filterDeposits(p, day), crossDay: xd }; }
+    if (kind === "deposit") { const day = importDay(tab); const xd = p.summed ? p.crossDay : filterCrossDay(p, day); p = { ...filterDeposits(p, day), ...(xd ? { crossDay: xd } : {}) }; }
     return { p, ...aggregate(p, accounts) };
   } catch (e) {
     return { error: e instanceof Error && e.message ? e.message : "ข้อความไม่ถูกต้อง — กดบุ๊กมาร์กบนเว็บหลังบ้านใหม่แล้ววางอีกครั้ง" } as const;
