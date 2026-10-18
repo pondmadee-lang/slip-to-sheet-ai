@@ -9,6 +9,7 @@ import { amtTone, fmtBaht, dg } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
 import { PageSticker } from "@/components/PageSticker";
 import { Button } from "@/components/ui/button";
+import { combinedSummary } from "@/lib/summary-extras";
 import { monthlySignedAmount, formatMonthlyAmount } from "@/lib/monthly-display";
 
 const monthQuery = (month: string) => queryOptions({ queryKey: ["monthly", month], queryFn: () => getMonthly({ data: { month } }), staleTime: Infinity, retry: false });
@@ -35,7 +36,7 @@ function aggregate(rows: Monthly["accountDays"]): Monthly["accounts"] {
 }
 const displayDay = (day: string) => dg(day).replace(/^(\d\d)(\d\d)(\d\d)$/, "$1/$2/$3");
 /** Deposit merged with floating deposits; withdraw merged with credit cuts. */
-const mergeKey = (k: (typeof columns)[number][0], base: number, float: number, cut: number) => monthlySignedAmount(k, k === "deposit" ? base + float : k === "withdraw" ? base + cut : base);
+const mergeKey = (k: (typeof columns)[number][0], base: number, float: number, cut: number) => k === "deposit" ? combinedSummary(base, 0, float, 0).deposit : k === "withdraw" ? combinedSummary(0, base, 0, cut).withdraw : monthlySignedAmount(k, base);
 const mergedLabel = (k: string, l: string, withExtras: boolean) => (withExtras && k === "deposit" ? "ฝาก (รวมฝากลอย)" : withExtras && k === "withdraw" ? "ถอน (รวมตัดเครดิต)" : l);
 
 export const Route = createFileRoute("/monthly")({
@@ -139,7 +140,7 @@ function MonthlyPage() {
     <section aria-label="ยอดรวมแต่ละหมวดหมู่" className="mb-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-border py-5 lg:grid-cols-4">
       {columns.map(([k, l]) => {
         const v = monthlySignedAmount(k, !selected && k === "deposit" ? mergedDep : !selected && k === "withdraw" ? mergedWd : totals[k]);
-        return <div key={k} className="min-w-0"><p className="text-xs text-muted-foreground">{mergedLabel(k, l, !selected)}</p><p className={`mt-1 break-words font-mono text-xl ${amtTone(v)}`}>{formatMonthlyAmount(v)}<span className="ml-1 text-xs text-muted-foreground">฿</span></p>{!selected && k === "withdraw" && cutTotal > 0 && <p className={`text-xs ${amtTone(monthlySignedAmount("creditCut", cutTotal))}`}>รวมตัดเครดิต {formatMonthlyAmount(monthlySignedAmount("creditCut", cutTotal))} ฿</p>}</div>;
+        return <div key={k} className="min-w-0"><p className="text-xs text-muted-foreground">{mergedLabel(k, l, !selected)}</p><p className={`mt-1 break-words font-mono text-xl ${amtTone(v)}`}>{formatMonthlyAmount(v)}<span className="ml-1 text-xs text-muted-foreground">฿</span></p>{!selected && k === "deposit" && <p className="text-xs text-muted-foreground">รายการฝาก {fmtBaht(totals.deposit)} + ฝากลอย {fmtBaht(floatTotal)} = {fmtBaht(mergedDep)} ฿</p>}{!selected && k === "withdraw" && <p className="text-xs text-muted-foreground">รายการถอน {fmtBaht(totals.withdraw)} + ตัดเครดิต {fmtBaht(cutTotal)} = {fmtBaht(mergedWd)} ฿</p>}</div>;
       })}
     </section>
     {cmp && (() => {

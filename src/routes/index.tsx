@@ -7,6 +7,7 @@ import { Check, ChevronsLeft, ChevronsRight, Loader2, Pencil, RefreshCw, Trash2,
 import { addNextDay, clearCarry, clearDepWd, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
 import { LedgerWordmark, PageSticker } from "@/components/PageSticker";
 import { checkToday } from "@/lib/checks";
+import { combinedSummary } from "@/lib/summary-extras";
 import { netWithExtras } from "@/lib/pending";
 import { Nav } from "@/components/Nav";
 import { DepWdImport } from "@/components/DepWdImport";
@@ -292,6 +293,9 @@ function DaySummary({ tab, tabs }: { tab: string; tabs: string[] }) {
   const [other, setOther] = useState("");
   const otherQ = useQuery({ ...dailyQuery(other), enabled: !!other });
   const dayTabs = tabs.filter(isDailyTab);
+  const sumColumn = (column: string) => { const idx = data.headers.findIndex((h) => h.column === column); return idx < 0 ? 0 : data.rows.reduce((n, r) => n + toNum(r.values[idx]), 0); };
+  const baseDeposit = sumColumn("AD"), baseWithdraw = sumColumn("AE");
+  const combined = combinedSummary(baseDeposit, baseWithdraw, data.floating.total, data.creditCut.total);
   const figures = (d: DaySum) => {
     const ci = d.headers.findIndex((h) => h.column === "AF");
     const net = ci < 0 ? 0 : d.rows.reduce((n, r) => n + toNum(r.values[ci] ?? ""), 0);
@@ -303,6 +307,10 @@ function DaySummary({ tab, tabs }: { tab: string; tabs: string[] }) {
       <div className="mb-3 inline-block rounded-2xl border border-success/40 bg-success/10 px-4 py-2"><span className="text-sm text-muted-foreground">ฝากลอย ({data.floating.count} รายการ, ไม่รวมในบัญชี) </span><span className={`font-mono font-semibold ${amtTone(data.floating.total)}`}>+{data.floating.total.toLocaleString("th-TH", { minimumFractionDigits: 2 })}</span></div>
       <div className="mb-3 ml-2 inline-block rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-2"><span className="text-sm text-muted-foreground">ตัดเครดิต ({data.creditCut.count} รายการ, รวมในยอดถอน ไม่รวมในบัญชี) </span><span className={`font-mono font-semibold ${amtTone(-Math.abs(data.creditCut.total))}`}>{fmtBaht(data.creditCut.total === 0 ? 0 : -Math.abs(data.creditCut.total))}</span></div>
       {(() => { const ci = data.headers.findIndex((h) => h.column === "AF"); const net = ci < 0 ? 0 : data.rows.reduce((n, r) => n + toNum(r.values[ci] ?? ""), 0); const total = netWithExtras(net, data.floating.total, data.creditCut.total); return <div className="mb-3 ml-2 inline-block rounded-2xl border border-primary/40 bg-primary/10 px-4 py-2"><span className="text-sm text-muted-foreground">ยอดสุทธิรวมวันนี้ (สุทธิบัญชี {fmtBaht(net)} + ฝากลอย − ตัดเครดิต) </span><span className={`font-mono font-semibold ${amtTone(total)}`}>{fmtBaht(total)}</span></div>; })()}
+      <section aria-label="สรุปเงินฝากถอน" className="mb-4 grid gap-4 border-y border-border py-4 sm:grid-cols-2">
+        <div><h3 className="text-sm text-muted-foreground">ฝากรวมฝากลอย</h3><p className={`font-mono text-xl ${amtTone(combined.deposit)}`}>+{fmtBaht(combined.deposit)} ฿</p><p className="text-xs text-muted-foreground">รายการฝาก {fmtBaht(baseDeposit)} + ฝากลอย {fmtBaht(data.floating.total)} = {fmtBaht(combined.deposit)} ฿</p></div>
+        <div><h3 className="text-sm text-muted-foreground">ถอนรวมตัดเครดิต</h3><p className={`font-mono text-xl ${amtTone(combined.withdraw)}`}>{fmtBaht(combined.withdraw)} ฿</p><p className="text-xs text-muted-foreground">รายการถอน {fmtBaht(baseWithdraw)} + ตัดเครดิต {fmtBaht(Math.abs(data.creditCut.total))} = {fmtBaht(Math.abs(combined.withdraw))} ฿</p></div>
+      </section>
       <DailyRangeComparison tabs={tabs} current={tab} loadDay={(day) => qc.ensureQueryData(dailyQuery(day))} />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" className="rounded-lg border-border bg-card" onClick={() => setOther(other ? "" : (dayTabs[dayTabs.indexOf(tab) - 1] ?? dayTabs[dayTabs.length - 1] ?? ""))}>{other ? "ปิดการเปรียบเทียบ" : "เปรียบเทียบกับวันอื่น"}</Button>
