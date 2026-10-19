@@ -139,7 +139,7 @@
     font-family: var(--font-sans);
     font-size: var(--text-base);
     line-height: 1.5;
-    background-image: linear-gradient(color-mix(in oklab, var(--background) 30%, transparent), color-mix(in oklab, var(--background) 30%, transparent)), url("/__l5e/assets-v1/b135d6bf-e75a-4fc3-a96e-0ebe2c799250/bg-diamond.png");
+    background-image: linear-gradient(color-mix(in oklab, var(--background) 22%, transparent), color-mix(in oklab, var(--background) 22%, transparent)), url("/__l5e/assets-v1/27f13ecd-6de7-46ae-bb2f-2fcb0991118f/bg-diamond.png");
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
