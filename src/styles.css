@@ -87,42 +87,42 @@
 
 :root {
   --radius: 0.9rem;
-  /* Solid-black neutral scale, warmed slightly for the orange brand. Bank colors kept. */
+  /* Solid-black neutral scale (no navy tint). Brand mint, red and bank colors kept. */
   --background: oklch(0 0 0);
   --foreground: oklch(0.98 0 0);
-  --card: oklch(0.13 0.012 70);
+  --card: oklch(0.13 0 0);
   --card-foreground: oklch(0.98 0 0);
-  --popover: oklch(0.15 0.012 70);
+  --popover: oklch(0.15 0 0);
   --popover-foreground: oklch(0.98 0 0);
-  --primary: oklch(0.78 0.16 62);
-  --primary-foreground: oklch(0.16 0.03 70);
-  --secondary: oklch(0.18 0.015 70);
+  --primary: oklch(0.82 0.14 170);
+  --primary-foreground: oklch(0.12 0 0);
+  --secondary: oklch(0.18 0 0);
   --secondary-foreground: oklch(0.95 0 0);
-  --muted: oklch(0.16 0.012 70);
-  --muted-foreground: oklch(0.82 0.012 70);
-  --accent: oklch(0.21 0.018 70);
+  --muted: oklch(0.16 0 0);
+  --muted-foreground: oklch(0.82 0 0);
+  --accent: oklch(0.21 0 0);
   --accent-foreground: oklch(0.98 0 0);
   --destructive: oklch(0.66 0.2 22);
   --destructive-foreground: oklch(0.98 0 0);
   --destructive-surface: oklch(0.48 0.17 22);
   --success: oklch(0.78 0.15 160);
-  --border: oklch(0.27 0.02 70);
-  --input: oklch(0.25 0.02 70);
-  --ring: oklch(0.78 0.16 62);
-  --chart-1: oklch(0.78 0.16 62);
-  --chart-2: oklch(0.82 0.13 85);
+  --border: oklch(0.27 0 0);
+  --input: oklch(0.25 0 0);
+  --ring: oklch(0.82 0.14 170);
+  --chart-1: oklch(0.82 0.14 170);
+  --chart-2: oklch(0.72 0.14 230);
   --chart-3: oklch(0.66 0.2 22);
-  --chart-4: oklch(0.66 0.17 40);
-  --chart-5: oklch(0.75 0.12 110);
-  --sidebar: oklch(0.11 0.01 70);
+  --chart-4: oklch(0.82 0.13 85);
+  --chart-5: oklch(0.7 0.14 300);
+  --sidebar: oklch(0.11 0 0);
   --sidebar-foreground: oklch(0.98 0 0);
-  --sidebar-primary: oklch(0.78 0.16 62);
-  --sidebar-primary-foreground: oklch(0.16 0.03 70);
-  --sidebar-accent: oklch(0.18 0.015 70);
+  --sidebar-primary: oklch(0.82 0.14 170);
+  --sidebar-primary-foreground: oklch(0.12 0 0);
+  --sidebar-accent: oklch(0.18 0 0);
   --sidebar-accent-foreground: oklch(0.98 0 0);
-  --sidebar-border: oklch(0.27 0.02 70);
-  --sidebar-ring: oklch(0.78 0.16 62);
-  --gradient-gold: linear-gradient(135deg, oklch(0.86 0.14 85), oklch(0.68 0.19 40));
+  --sidebar-border: oklch(0.27 0 0);
+  --sidebar-ring: oklch(0.82 0.14 170);
+  --gradient-gold: linear-gradient(135deg, oklch(0.86 0.13 175), oklch(0.72 0.14 220));
   --glow: 0 20px 60px -25px color-mix(in oklab, var(--primary) 45%, transparent);
 }
 
@@ -137,7 +137,7 @@
     font-family: var(--font-sans);
     font-size: var(--text-base);
     line-height: 1.5;
-    background-image: linear-gradient(color-mix(in oklab, var(--background) 62%, transparent), color-mix(in oklab, var(--background) 62%, transparent)), url("/__l5e/assets-v1/6a378474-41fe-4e5f-82f7-6b6b69e7b38f/bg-portrait.png");
+    background-image: linear-gradient(color-mix(in oklab, var(--background) 50%, transparent), color-mix(in oklab, var(--background) 50%, transparent)), url("/__l5e/assets-v1/91ba4d6b-fdbc-46a3-a498-ecd7d275088b/bg-silhouette.png");
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
@@ -255,8 +255,8 @@ html { font-size: 18.67px; }
 
 /* ===== Cyber Neon theme (site-wide, decorative only) ===== */
 :root {
-  --neon-1: oklch(0.86 0.15 75);
-  --neon-2: oklch(0.62 0.2 35);
+  --neon-1: oklch(0.88 0.15 205);
+  --neon-2: oklch(0.63 0.25 300);
   --neon-glow: 0 0 35px -5px color-mix(in oklab, var(--neon-1) 25%, transparent), 0 0 20px -5px color-mix(in oklab, var(--neon-2) 25%, transparent);
 }
 @property --angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
@@ -295,4 +295,15 @@ button:not(:disabled):hover::after { animation: btn-shimmer .8s ease-out; will-c
 
 @media (prefers-reduced-motion: reduce) {
   .rounded-2xl.bg-card::before, .rounded-2xl.glass::before, .rounded-3xl.bg-card::before, button::after { animation: none !important; }
+}
+
+/* Login page only: warm orange accent over the mint theme. */
+.login-theme {
+  --primary: oklch(0.78 0.16 62);
+  --primary-foreground: oklch(0.16 0.03 70);
+  --ring: oklch(0.78 0.16 62);
+  --neon-1: oklch(0.86 0.15 75);
+  --neon-2: oklch(0.62 0.2 35);
+  --neon-glow: 0 0 35px -5px color-mix(in oklab, var(--neon-1) 25%, transparent), 0 0 20px -5px color-mix(in oklab, var(--neon-2) 25%, transparent);
+  --glow: 0 20px 60px -25px color-mix(in oklab, var(--primary) 45%, transparent);
 }

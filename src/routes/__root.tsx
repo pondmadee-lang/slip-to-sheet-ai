@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useLocation,
   HeadContent,
   Scripts,
   redirect,
@@ -122,6 +123,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const onLogin = useLocation().pathname === "/unlock";
   // Restore the saved text-size choice on every page, before Nav mounts.
   useEffect(() => {
     const s = parseFloat(localStorage.getItem("tt-font-scale") ?? "1");
@@ -138,7 +140,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <div className="cyber-bg" aria-hidden="true" />
+      <div className={`cyber-bg${onLogin ? " login-theme" : ""}`} aria-hidden="true" />
       <Outlet />
       <Toaster richColors position="top-center" />
     </QueryClientProvider>
