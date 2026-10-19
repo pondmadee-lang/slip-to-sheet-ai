@@ -42,6 +42,6 @@ import { monthlyReport as mr } from "./monthly-report";
 import { test as t2, expect as e2 } from "vitest";
 t2("net = profit + charges + cash per day and month", () => {
   const r = mr([{ day: "171069", deposit: 1000, withdraw: 300, fee: 10, pending: -50, withdrawn: 100 }]);
-  e2(r.rows[0].net).toBe(Math.round((r.rows[0].profit + r.rows[0].charges + r.rows[0].cash) * 100) / 100);
-  e2(r.total.net).toBe(r.rows[0].net);
+  e2(r.rows[0]!.net).toBe(Math.round((r.rows[0]!.profit + r.rows[0]!.charges + r.rows[0]!.cash) * 100) / 100);
+  e2(r.total.net).toBe(r.rows[0]!.net);
 });
