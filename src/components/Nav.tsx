@@ -35,7 +35,7 @@ export function Nav() {
         <FontSizeControl />
         <Button variant="outline" onClick={out} aria-label="ล็อกเว็บ" className="flex shrink-0 items-center gap-1 rounded-lg px-3 py-1.5 text-sm"><Lock size={14} />ล็อก</Button>
       </div>
-      <nav className="mt-2 flex min-w-0 gap-1.5 overflow-x-auto px-3 pb-3 text-sm">
+      <nav className="mt-2 flex min-w-0 gap-1.5 overflow-x-auto pl-3 pr-6 pb-3 text-sm">
         {items.map((i) => <NavLink key={i.to} {...i} />)}
       </nav>
     </header>
