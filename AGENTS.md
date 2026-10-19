@@ -12,11 +12,12 @@
 ## Project rules
 - Typography uses theme text-size tokens adjusted only by `--font-scale` and `--font-shift` (the Nav Aa control), never root-size changes, so text sizing does not enlarge layout spacing.
 - Page decorations use shared PageSticker and LedgerWordmark components in non-interactive, layout-reserved slots so stickers never cover ledger controls or amounts.
-- The app renders the desktop layout at every window width (breakpoints collapsed in `src/styles.css`); never reintroduce a mobile-only arrangement or a second nav. Logo, title, tabs and controls share one row, the tabs flex to fill the row's remaining width instead of shrinking to their labels, and `.nav-plate` labels scale with a container-query clamp so that row never clips.
+- Desktop layout at every width (collapsed breakpoints in `styles.css`); no mobile nav. Logo, tabs and controls share one row; tabs fill remaining width and `.nav-plate` labels use a container clamp to avoid clipping.
 - Bank colours come from `bankClass()` (`src/lib/bankStyle.ts`) and `.bank-*` tokens in `styles.css`; tints are lifted to a readable minimum lightness.
 - Accent text and icons on dark surfaces use the `text-primary-soft` token; the deep `--primary` is reserved for fills, so small accent text never drops below readable contrast. Disabled controls swap to `bg-secondary` + `text-muted-foreground` instead of fading to 50% opacity.
 - Some directories (e.g. `src/lib`) have their own `AGENTS.md`; read it before editing files there.
 - Google Sheet ตารางเทพ is the only datastore (no database); all sheet access goes through `src/lib/sheets.server.ts` via the connector gateway, so credentials stay server-side.
+- Sheet summary tabs use live formulas, hidden daily helpers and one month selector matching report/extras rules; never write summary totals into account cells, preserving balances.
 - Ledger logic (load state, dedupe, save, commands) lives in `src/lib/ledger.server.ts`, shared by web server functions and the Telegram webhook so both behave identically.
 - Pure parsing/matching rules live in `src/lib/ledger.ts` with tests in `ledger.test.ts`.
 - Pending N–S construction in `pending.ts` rejects summary-only kinds; summary extras use `summary-extras.server.ts` in a dedicated tab, with per-day/kind replacement and legacy fallback so reimports never double count or write account/pending cells.
