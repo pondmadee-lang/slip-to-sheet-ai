@@ -26,10 +26,6 @@ export function Nav() {
         <a href="https://docs.google.com/spreadsheets/d/1ZmPRwVJA_G_XgIYHXZkO86mWIrjcsTNc0v2nX60qAKI/edit" target="_blank" rel="noreferrer" aria-label="เปิด Google Sheet ตารางเทพ" className="shrink-0">
           <img src={winkLogo} alt="Wink Club" className="brand-logo h-[88px] w-auto transition hover:scale-105" loading="eager" />
         </a>
-        <div className="min-w-0 shrink-0 leading-tight">
-          <div className="font-display text-[calc((19.5px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] font-semibold">ตารางเทพ</div>
-          <div className="text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] text-muted-foreground">ระบบบัญชีและสลิป</div>
-        </div>
         <nav className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden px-1">
           {items.map((i) => <NavLink key={i.to} {...i} />)}
         </nav>
