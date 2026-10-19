@@ -19,6 +19,7 @@ const displayDay = (day: string) => dg(day).replace(/^(\d\d)(\d\d)(\d\d)$/, "$1/
 const moneyColumns = [["deposit", "ฝากรวมฝากลอย SOS"], ["withdraw", "ถอนรวมตัดเครดิต"], ["profit", "ผลกำไร"]] as const;
 const chargeColumns = [["charges", "ค่าธรรมเนียม + ค่าคงค้าง"]] as const;
 const cashColumns = [["cash", "กดเงินสด"]] as const;
+const netColumns = [["net", "ยอดสุทธิ"]] as const;
 type ReportColumn = readonly [keyof ReportAmounts, string];
 
 export const Route = createFileRoute("/monthly")({
@@ -101,6 +102,12 @@ function MonthlyPage() {
       <SectionTitle number="03" title="กดเงินสด" />
       <div className="border-y border-border py-5"><Metric label="กดเงินสด" value={report.total.cash} /></div>
       <ReportTable rows={rows} total={selectedTotal} columns={cashColumns} ranged={ranged} label="กดเงินสดรายวัน" />
+    </section>
+
+    <section aria-label="ยอดสุทธิ">
+      <SectionTitle number="04" title="ยอดสุทธิ" />
+      <div className="border-y border-border py-5"><Metric label="ยอดสุทธิ" value={report.total.net} prominent note="ผลกำไร + ค่าธรรมเนียมรวมค่าคงค้าง + กดเงินสด" /></div>
+      <ReportTable rows={rows} total={selectedTotal} columns={netColumns} ranged={ranged} label="ยอดสุทธิรายวัน" />
     </section>
   </div>;
 }
