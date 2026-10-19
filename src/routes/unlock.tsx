@@ -39,7 +39,8 @@ function Unlock() {
     <div className="grid min-h-screen place-items-center px-4">
       <div className="w-full max-w-sm py-8">
       <div className="mb-2 flex justify-start pl-3"><PageSticker name="shark" className="-rotate-12" /></div>
-      <form onSubmit={submit} className="w-full rounded-2xl border border-border bg-card p-6 text-center">
+      <form onSubmit={submit} className="relative w-full rounded-2xl border border-border bg-card p-6 text-center">
+        <div className="cyber-scan pointer-events-none absolute inset-0 overflow-hidden rounded-2xl" aria-hidden="true"><span /></div>
         <Lock className="mx-auto mb-3 text-primary" />
         <div className="flex justify-center"><LedgerWordmark /></div>
         <p className="mb-4 mt-1 text-sm text-muted-foreground">รหัสอะไร ไปถามคนหล่อ ๆเอานะ</p>
