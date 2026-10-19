@@ -14,6 +14,7 @@ import { Route as AccountsRouteImport } from './routes/accounts'
 import { Route as ManualRouteImport } from './routes/manual'
 import { Route as MappingRouteImport } from './routes/mapping'
 import { Route as MonthlyRouteImport } from './routes/monthly'
+import { Route as NavPreviewRouteImport } from './routes/nav-preview'
 import { Route as UnlockRouteImport } from './routes/unlock'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram/webhook'
 
@@ -42,6 +43,11 @@ const MonthlyRoute = MonthlyRouteImport.update({
   path: '/monthly',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NavPreviewRoute = NavPreviewRouteImport.update({
+  id: '/nav-preview',
+  path: '/nav-preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UnlockRoute = UnlockRouteImport.update({
   id: '/unlock',
   path: '/unlock',
@@ -60,6 +66,7 @@ export interface FileRoutesByFullPath {
   '/manual': typeof ManualRoute
   '/mapping': typeof MappingRoute
   '/monthly': typeof MonthlyRoute
+  '/nav-preview': typeof NavPreviewRoute
   '/unlock': typeof UnlockRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
@@ -69,6 +76,7 @@ export interface FileRoutesByTo {
   '/manual': typeof ManualRoute
   '/mapping': typeof MappingRoute
   '/monthly': typeof MonthlyRoute
+  '/nav-preview': typeof NavPreviewRoute
   '/unlock': typeof UnlockRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
@@ -79,6 +87,7 @@ export interface FileRoutesById {
   '/manual': typeof ManualRoute
   '/mapping': typeof MappingRoute
   '/monthly': typeof MonthlyRoute
+  '/nav-preview': typeof NavPreviewRoute
   '/unlock': typeof UnlockRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
 }
@@ -90,6 +99,7 @@ export interface FileRouteTypes {
     | '/manual'
     | '/mapping'
     | '/monthly'
+    | '/nav-preview'
     | '/unlock'
     | '/api/public/telegram/webhook'
   fileRoutesByTo: FileRoutesByTo
@@ -99,6 +109,7 @@ export interface FileRouteTypes {
     | '/manual'
     | '/mapping'
     | '/monthly'
+    | '/nav-preview'
     | '/unlock'
     | '/api/public/telegram/webhook'
   id:
@@ -108,6 +119,7 @@ export interface FileRouteTypes {
     | '/manual'
     | '/mapping'
     | '/monthly'
+    | '/nav-preview'
     | '/unlock'
     | '/api/public/telegram/webhook'
   fileRoutesById: FileRoutesById
@@ -118,6 +130,7 @@ export interface RootRouteChildren {
   ManualRoute: typeof ManualRoute
   MappingRoute: typeof MappingRoute
   MonthlyRoute: typeof MonthlyRoute
+  NavPreviewRoute: typeof NavPreviewRoute
   UnlockRoute: typeof UnlockRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
 }
@@ -159,6 +172,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MonthlyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/nav-preview': {
+      id: '/nav-preview'
+      path: '/nav-preview'
+      fullPath: '/nav-preview'
+      preLoaderRoute: typeof NavPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/unlock': {
       id: '/unlock'
       path: '/unlock'
@@ -182,6 +202,7 @@ const rootRouteChildren: RootRouteChildren = {
   ManualRoute: ManualRoute,
   MappingRoute: MappingRoute,
   MonthlyRoute: MonthlyRoute,
+  NavPreviewRoute: NavPreviewRoute,
   UnlockRoute: UnlockRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
 }
