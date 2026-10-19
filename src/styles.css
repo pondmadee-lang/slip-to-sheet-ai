@@ -114,10 +114,10 @@
   --card-foreground: oklch(0.98 0 0);
   --popover: oklch(0.15 0 0);
   --popover-foreground: oklch(0.98 0 0);
-  --primary: oklch(0.59 0.24 18);
+  --primary: oklch(0.55 0.25 24);
   --primary-foreground: oklch(0.98 0.01 18);
   /* Lighter red for accent text and icons on the black background (deep --primary is for fills). */
-  --primary-soft: oklch(0.75 0.15 18);
+  --primary-soft: oklch(0.76 0.16 24);
   --secondary: oklch(0.18 0 0);
   --secondary-foreground: oklch(0.95 0 0);
   --muted: oklch(0.16 0 0);
@@ -130,20 +130,20 @@
   --success: oklch(0.78 0.15 160);
   --border: oklch(0.27 0 0);
   --input: oklch(0.25 0 0);
-  --ring: oklch(0.62 0.22 18);
-  --chart-1: oklch(0.66 0.2 18);
+  --ring: oklch(0.60 0.24 24);
+  --chart-1: oklch(0.63 0.24 24);
   --chart-2: oklch(0.72 0.14 230);
   --chart-3: oklch(0.66 0.2 22);
   --chart-4: oklch(0.82 0.13 85);
   --chart-5: oklch(0.7 0.14 300);
   --sidebar: oklch(0.11 0 0);
   --sidebar-foreground: oklch(0.98 0 0);
-  --sidebar-primary: oklch(0.66 0.2 18);
+  --sidebar-primary: oklch(0.63 0.23 24);
   --sidebar-primary-foreground: oklch(0.12 0 0);
   --sidebar-accent: oklch(0.18 0 0);
   --sidebar-accent-foreground: oklch(0.98 0 0);
   --sidebar-border: oklch(0.27 0 0);
-  --sidebar-ring: oklch(0.62 0.22 18);
+  --sidebar-ring: oklch(0.60 0.24 24);
   --gradient-gold: linear-gradient(135deg, oklch(0.86 0.13 175), oklch(0.72 0.14 220));
   --glow: 0 20px 60px -25px color-mix(in oklab, var(--primary) 45%, transparent);
 }
@@ -246,7 +246,7 @@
 /* Base type bumped +2pt (16px -> 18.67px) so every rem-based size scales up */
 html { font-size: 18.67px; }
 /* Original red banner with its white background removed; preserve transparent edges. */
-.nav-plate { position: relative; background-image: var(--nav-plate-image); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; color: var(--foreground); text-shadow: 0 1px 2px var(--background); padding: 0.55rem 1.05rem; opacity: .74; transition: transform .18s ease, opacity .18s ease, filter .18s ease; }
+.nav-plate { position: relative; background-image: var(--nav-plate-image); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; color: var(--foreground); text-shadow: 0 1px 2px var(--background); padding: 0.55rem 0.8rem; opacity: .74; transition: transform .18s ease, opacity .18s ease, filter .18s ease; }
 .nav-plate:hover { transform: scale(1.12); z-index: 1; opacity: 1; }
 .nav-plate-on { opacity: 1; filter: drop-shadow(0 0 7px color-mix(in oklab, var(--neon-1) 85%, transparent)) brightness(1.12); }
 .nav-plate-on::after { content: ""; position: absolute; left: 16%; right: 16%; bottom: 2px; height: 3px; border-radius: 999px; background: var(--neon-1); box-shadow: 0 0 10px var(--neon-1); }
@@ -274,24 +274,25 @@ html { font-size: 18.67px; }
 
 /* ===== Cyber Neon theme (site-wide, decorative only) ===== */
 :root {
-  --neon-1: oklch(0.68 0.2 18);
-  --neon-2: oklch(0.5 0.22 8);
+  --neon-1: oklch(0.63 0.25 24);
+  --neon-2: oklch(0.48 0.23 18);
   --neon-glow: 0 0 35px -5px color-mix(in oklab, var(--neon-1) 25%, transparent), 0 0 20px -5px color-mix(in oklab, var(--neon-2) 25%, transparent);
 }
 @property --angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
 @keyframes beam-spin { to { --angle: 360deg; } }
 @keyframes btn-shimmer { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
 
-/* Site-wide backdrop: the deep/sharp eyes photo, a light scrim for text
-   readability, and a faint red grid. Pure-black areas stay true black. */
+/* Site-wide backdrop: the neon red frame, a very light scrim for text
+   readability, and a faint red grid. The frame stretches to the window so all
+   four rails stay visible at any window shape. */
 .cyber-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; contain: strict;
   --bg-grid: oklch(0.5 0.22 25);
-  background-image: linear-gradient(color-mix(in oklab, var(--background) 12%, transparent), color-mix(in oklab, var(--background) 12%, transparent)),
+  background-image: linear-gradient(color-mix(in oklab, var(--background) 6%, transparent), color-mix(in oklab, var(--background) 6%, transparent)),
     linear-gradient(to right, color-mix(in oklab, var(--bg-grid) 4%, transparent) 1px, transparent 1px),
     linear-gradient(to bottom, color-mix(in oklab, var(--bg-grid) 4%, transparent) 1px, transparent 1px),
-    url("/__l5e/assets-v1/6f5816b7-675e-4152-bb0b-a414f00fc219/bg-eyes-deep.png");
-  background-size: auto, 28px 28px, 28px 28px, cover;
-  background-position: center, center, center, center 42%;
+    url("./assets/bg-frame.png");
+  background-size: auto, 28px 28px, 28px 28px, 100% 100%;
+  background-position: center, center, center, center;
   background-repeat: repeat, repeat, repeat, no-repeat; }
 .cyber-bg + * { position: relative; z-index: 1; }
 

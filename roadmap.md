@@ -55,3 +55,6 @@
 - [x] Move the sultan-cat sticker to the top of the login card (/unlock)
 
 - [x] Apply the deep vivid red accent site-wide (buttons, nav, glows, rings) while keeping green positive / warm-red negative / white zero amounts distinct and readable; delete fills use the darker danger surface for readable labels
+
+- [x] สแดงสดเขมทั่่งเว็บ: จก/สดขึ้่นทัวแอป (คงสีเขียว-แดงของยอดเงิน)
+- [x] พื้่นหลังใหม: กรอบ neon แดง (src/assets/bg-frame.png) หนัวขอบจอทุกหน้า + nav ทังแถวพอดีกับจอ 928
