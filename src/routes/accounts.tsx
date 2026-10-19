@@ -123,7 +123,7 @@ function AccountForm({ account, onClose, onDone }: { account: MasterAccount | nu
       </div>
       <div className="mt-3 flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">จะบันทึกเป็น: <span className={`font-mono bank-text ${bankClass(bank)}`}>{preview || "—"}</span></p>
-        <button disabled={busy || !person.trim()} className="flex h-10 items-center gap-1 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={14} className="animate-spin" />}บันทึก</button>
+        <button disabled={busy || !person.trim()} className="flex h-10 items-center gap-1 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">{busy && <Loader2 size={14} className="animate-spin" />}บันทึก</button>
       </div>
     </form>
   );
