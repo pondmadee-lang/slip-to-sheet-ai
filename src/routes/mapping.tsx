@@ -42,7 +42,7 @@ function MappingPage() {
   }, [data.accounts]);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
+    <div className="w-full px-4 pb-16 pt-6 sm:px-6">
       <Nav />
       <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="min-w-0 font-display text-3xl font-bold">Slip Mapping</h1><PageSticker name="shark" compact className="-rotate-6" /></div>
       <p className="mt-1 text-sm text-muted-foreground">ใช้ 5 ตัวท้ายของทุกบัญชี: สลิปจากกสิกร ใช้ 4 ตัวหน้า (xxx-x-x####-x) · สลิปจาก SCB / KTB / อื่นๆ ใช้ 4 ตัวท้าย · รหัสซ้ำแต่คนละธนาคาร ระบบแยกให้เอง</p>
