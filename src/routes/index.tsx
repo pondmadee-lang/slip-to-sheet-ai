@@ -164,7 +164,7 @@ function Transactions({ tab, items, accounts, onDone }: { tab: string; items: Le
                   </dl>
                   <div className="mt-2 flex gap-2">
                     <Button variant="outline" onClick={() => setEdit(t.row)} className="flex items-center gap-1 rounded-lg border border-border px-3 py-1 text-xs hover:bg-accent"><Pencil size={12} />แก้ไข</Button>
-                    <Button variant="outline" onClick={() => remove(t)} className="inline-flex items-center gap-1.5 rounded-lg border border-destructive bg-destructive font-medium text-destructive-foreground shadow-sm hover:opacity-90 disabled:opacity-50 px-3 py-1 text-xs"><Trash2 size={14} />ลบ</Button>
+                    <Button variant="outline" onClick={() => remove(t)} className="inline-flex items-center gap-1.5 rounded-lg border border-destructive bg-destructive-surface font-medium text-destructive-foreground shadow-sm hover:opacity-90 disabled:opacity-50 px-3 py-1 text-xs"><Trash2 size={14} />ลบ</Button>
                   </div>
                 </>)}
               </>)}
@@ -237,7 +237,7 @@ function CarryButton({ tab, onDone }: { tab: string; onDone: () => void }) {
       <Button variant="outline" onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
         {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}ดึงยอดยก
       </Button>
-      <Button variant="outline" onClick={wipe} disabled={busy} className="h-9 rounded-lg bg-destructive px-3 text-sm text-destructive-foreground hover:opacity-90 disabled:opacity-50">ลบยอดยก</Button>
+      <Button variant="outline" onClick={wipe} disabled={busy} className="h-9 rounded-lg bg-destructive-surface px-3 text-sm text-destructive-foreground hover:opacity-90 disabled:opacity-50">ลบยอดยก</Button>
     </>
   );
 }

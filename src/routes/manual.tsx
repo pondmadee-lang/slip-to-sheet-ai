@@ -260,7 +260,7 @@ function RowActions({ onEdit, onDelete, disabled }: { onEdit: () => void; onDele
   return (
     <span className="inline-flex gap-1">
       <button type="button" disabled={disabled} onClick={onEdit} aria-label="แก้ไข" className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs hover:bg-secondary disabled:opacity-50"><Pencil size={12} />แก้ไข</button>
-      <button type="button" disabled={disabled} onClick={onDelete} aria-label="ลบ" className="inline-flex items-center gap-1.5 rounded-lg border border-destructive bg-destructive font-medium text-destructive-foreground shadow-sm hover:opacity-90 disabled:opacity-50 px-3 py-1 text-xs"><Trash2 size={14} />ลบ</button>
+      <button type="button" disabled={disabled} onClick={onDelete} aria-label="ลบ" className="inline-flex items-center gap-1.5 rounded-lg border border-destructive bg-destructive-surface font-medium text-destructive-foreground shadow-sm hover:opacity-90 disabled:opacity-50 px-3 py-1 text-xs"><Trash2 size={14} />ลบ</button>
     </span>
   );
 }
