@@ -131,6 +131,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+      <div className="cyber-bg" aria-hidden="true"><span className="cyber-orb cyber-orb-cyan" /><span className="cyber-orb cyber-orb-purple" /></div>
       <Outlet />
       <Toaster richColors position="top-center" />
     </QueryClientProvider>
