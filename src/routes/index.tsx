@@ -309,6 +309,11 @@ function DaySummary({ tab, items }: { tab: string; items: LedgerTx[] }) {
           <p aria-label="ยอดสุทธิรายวัน" className={`mt-2 break-words font-mono text-3xl font-bold sm:text-4xl ${amtTone(net)}`}>{net > 0 ? "+" : ""}{fmtBaht(net)} <span className="text-lg">฿</span></p>
           <p className="mt-2 text-sm text-muted-foreground">ผลกำไร + ค่าธรรมเนียมรวมค่าคงค้าง + กดเงินสด</p>
         </div>
+        <div className="min-w-0 border-t border-border pt-5 sm:col-span-2">
+          <h3 className="font-display text-xl font-bold">ยอดสุทธิรวม (AF ทุกบัญชี)</h3>
+          <p aria-label="ยอดสุทธิรวม AF" className={`mt-2 break-words font-mono text-3xl font-bold sm:text-4xl ${amtTone(sumColumn("AF"))}`}>{sumColumn("AF") > 0 ? "+" : ""}{fmtBaht(sumColumn("AF"))} <span className="text-lg">฿</span></p>
+          <p className="mt-2 text-sm text-muted-foreground">รวมช่อง AF ของ {data.rows.length} บัญชี</p>
+        </div>
       </section>
 
       <div className="max-h-[42rem] overflow-auto border border-border">
