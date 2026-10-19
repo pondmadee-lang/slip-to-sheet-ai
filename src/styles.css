@@ -53,17 +53,17 @@
      --font-scale is the user-controlled text size multiplier (font-size control in Nav).
      --font-shift is the user-controlled point offset from the same control (e.g. -2pt);
      it is set inline on <html> and defaults to 0pt through the var() fallback. */
-  --text-xs: calc((0.75rem + 5pt) * var(--font-scale, 1));
-  --text-sm: calc((0.875rem + 5pt) * var(--font-scale, 1));
-  --text-base: calc((1rem + 5pt) * var(--font-scale, 1));
-  --text-lg: calc((1.125rem + 5pt) * var(--font-scale, 1));
-  --text-xl: calc((1.25rem + 5pt) * var(--font-scale, 1));
-  --text-2xl: calc((1.5rem + 5pt) * var(--font-scale, 1));
-  --text-3xl: calc((1.875rem + 5pt) * var(--font-scale, 1));
-  --text-4xl: calc((2.25rem + 5pt) * var(--font-scale, 1));
-  --text-5xl: calc((3rem + 5pt) * var(--font-scale, 1));
-  --text-6xl: calc((3.75rem + 5pt) * var(--font-scale, 1));
-  --text-7xl: calc((4.5rem + 5pt) * var(--font-scale, 1));
+  --text-xs: calc((0.75rem + 5pt + var(--font-shift, 0pt)) * var(--font-scale, 1));
+  --text-sm: calc((0.875rem + 5pt + var(--font-shift, 0pt)) * var(--font-scale, 1));
+  --text-base: calc((1rem + 5pt + var(--font-shift, 0pt)) * var(--font-scale, 1));
+  --text-lg: calc((1.125rem + 5pt + var(--font-shift, 0pt)) * var(--font-scale, 1));
+  --text-xl: calc((1.25rem + 5pt + var(--font-shift, 0pt)) * var(--font-scale, 1));
+  --text-2xl: calc((1.5rem + 5pt + var(--font-shift, 0pt)) * var(--font-scale, 1));
+  --text-3xl: calc((1.875rem + 5pt + var(--font-shift, 0pt)) * var(--font-scale, 1));
+  --text-4xl: calc((2.25rem + 5pt + var(--font-shift, 0pt)) * var(--font-scale, 1));
+  --text-5xl: calc((3rem + 5pt + var(--font-shift, 0pt)) * var(--font-scale, 1));
+  --text-6xl: calc((3.75rem + 5pt + var(--font-shift, 0pt)) * var(--font-scale, 1));
+  --text-7xl: calc((4.5rem + 5pt + var(--font-shift, 0pt)) * var(--font-scale, 1));
   --text-xs--line-height: 1.5;
   --text-sm--line-height: 1.5;
   --text-base--line-height: 1.5;
