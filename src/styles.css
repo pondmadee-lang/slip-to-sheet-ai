@@ -139,9 +139,9 @@
     font-family: var(--font-sans);
     font-size: var(--text-base);
     line-height: 1.5;
-    background-image: linear-gradient(color-mix(in oklab, var(--background) 22%, transparent), color-mix(in oklab, var(--background) 22%, transparent)), url("/__l5e/assets-v1/27f13ecd-6de7-46ae-bb2f-2fcb0991118f/bg-diamond.png");
+    background-image: linear-gradient(color-mix(in oklab, var(--background) 18%, transparent), color-mix(in oklab, var(--background) 18%, transparent)), url("/__l5e/assets-v1/f5bb3838-c1b4-42b8-8dd7-a4334d53bf24/bg-eyes.png");
     background-size: cover;
-    background-position: center;
+    background-position: center 42%;
     background-attachment: fixed;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;

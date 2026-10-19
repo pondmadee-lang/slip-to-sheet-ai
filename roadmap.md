@@ -47,3 +47,6 @@
 
 - [x] Add a "-2 pt / +2 pt" text-size option to the Aa control (--font-shift, localStorage tt-font-shift); measured exactly -2pt on body/.text-sm/.text-xs/nav title and kept after reload
 - [x] Raise the background pattern (3x brighter diamond asset, 22% overlay); verified visible with all text readable
+
+- [ ] Replace the site background with the uploaded red-eyes image (bg-eyes.png) on login and every page
+- [ ] Make the whole web app render at desktop size everywhere (no mobile-narrow layout)
