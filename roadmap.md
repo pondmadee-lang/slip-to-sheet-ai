@@ -51,5 +51,5 @@
 - [x] Replace the site background with the uploaded red-eyes image (bg-eyes.png) on login and every page
 - [x] Make the whole web app render at desktop size everywhere (no mobile-narrow layout)
 - [x] Change the login (/unlock) theme accent from orange to red, including everything inside the login card
-- [ ] Keep the header nav as one horizontal row at every width (no wrapping, no overlap on the title)
-- [ ] Move the sultan-cat sticker to the top of the login card (/unlock)
+- [x] Keep the header nav as one horizontal row at every width (no wrapping, no overlap on the title)
+- [x] Move the sultan-cat sticker to the top of the login card (/unlock)
