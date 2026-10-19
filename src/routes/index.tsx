@@ -276,7 +276,7 @@ function ClearDepWd({ tab }: { tab: string }) {
   return (
     <div className="flex flex-wrap items-center gap-1">
       {([["deposit", "ลบฝาก"], ["withdraw", "ลบถอน"]] as const).map(([k, l]) => (
-        <Button variant="outline" key={k} disabled={busy} onClick={() => go(k)} className="flex h-9 items-center gap-1 rounded-lg border border-destructive/50 bg-background px-3 text-sm text-destructive hover:bg-destructive/10 disabled:opacity-50">
+        <Button variant="outline" key={k} disabled={busy} onClick={() => go(k)} className="flex h-9 items-center gap-1 rounded-lg border border-destructive/50 bg-background px-3 text-sm text-destructive hover:bg-destructive/10 disabled:bg-secondary disabled:text-muted-foreground">
           {busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}{l}
         </Button>
       ))}
