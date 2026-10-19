@@ -255,16 +255,16 @@ html { font-size: 18.67px; }
 
 /* ===== Cyber Neon theme (site-wide, decorative only) ===== */
 :root {
-  --neon-amber: oklch(0.86 0.15 75);
-  --neon-ember: oklch(0.62 0.2 35);
-  --neon-glow: 0 0 35px -5px color-mix(in oklab, var(--neon-amber) 25%, transparent), 0 0 20px -5px color-mix(in oklab, var(--neon-ember) 25%, transparent);
+  --neon-1: oklch(0.86 0.15 75);
+  --neon-2: oklch(0.62 0.2 35);
+  --neon-glow: 0 0 35px -5px color-mix(in oklab, var(--neon-1) 25%, transparent), 0 0 20px -5px color-mix(in oklab, var(--neon-2) 25%, transparent);
 }
 @property --angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
 @keyframes beam-spin { to { --angle: 360deg; } }
 @keyframes btn-shimmer { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
 
 .cyber-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; contain: strict;
-  background-image: linear-gradient(to right, color-mix(in oklab, var(--neon-amber) 7%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in oklab, var(--neon-ember) 7%, transparent) 1px, transparent 1px);
+  background-image: linear-gradient(to right, color-mix(in oklab, var(--neon-1) 7%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in oklab, var(--neon-2) 7%, transparent) 1px, transparent 1px);
   background-size: 28px 28px; }
 .cyber-bg + * { position: relative; z-index: 1; }
 
@@ -272,19 +272,19 @@ html { font-size: 18.67px; }
 .rounded-2xl.bg-card, .rounded-2xl.glass, .rounded-3xl.bg-card { position: relative; isolation: isolate; box-shadow: var(--neon-glow); }
 .rounded-2xl.bg-card::before, .rounded-2xl.glass::before, .rounded-3xl.bg-card::before {
   content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 2;
-  background: conic-gradient(from var(--angle), transparent 70%, var(--neon-amber), var(--neon-ember), var(--neon-amber));
+  background: conic-gradient(from var(--angle), transparent 70%, var(--neon-1), var(--neon-2), var(--neon-1));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
   animation: beam-spin 4s linear infinite; will-change: transform; transform: translateZ(0); contain: strict; }
 
 
 /* Sticker aura */
-.sticker-aura { filter: drop-shadow(0 10px 20px color-mix(in oklab, var(--neon-amber) 45%, transparent)); transition: filter .5s, scale .5s; }
-.sticker-aura:hover { filter: drop-shadow(0 15px 30px color-mix(in oklab, var(--neon-ember) 60%, transparent)); }
+.sticker-aura { filter: drop-shadow(0 10px 20px color-mix(in oklab, var(--neon-1) 45%, transparent)); transition: filter .5s, scale .5s; }
+.sticker-aura:hover { filter: drop-shadow(0 15px 30px color-mix(in oklab, var(--neon-2) 60%, transparent)); }
 .sticker-float { will-change: transform; backface-visibility: hidden; }
 
 /* Neon buttons */
 button:not(:disabled) { position: relative; overflow: hidden; transition: box-shadow .3s, transform .15s, background-color .2s; }
-button:not(:disabled):hover { box-shadow: 0 0 20px color-mix(in oklab, var(--neon-amber) 50%, transparent); }
+button:not(:disabled):hover { box-shadow: 0 0 20px color-mix(in oklab, var(--neon-1) 50%, transparent); }
 button:not(:disabled):active { transform: scale(.95); }
 button:not(:disabled)::after { content: ""; position: absolute; inset: 0; width: 40%; pointer-events: none;
   background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--foreground) 22%, transparent), transparent); transform: translateX(-120%) skewX(-20deg); }
