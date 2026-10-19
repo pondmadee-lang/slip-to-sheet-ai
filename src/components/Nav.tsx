@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { LayoutDashboard, Wallet, BarChart3, PenLine, Link2, Check } from "lucide-react";
 import winkLogo from "@/assets/wink-club-logo-pink.png";
 import { lockSite } from "@/lib/gate.functions";
-import navPlate from "@/assets/nav-plate.png";
+import navPlate from "@/assets/nav-plate-flat.png";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState, type CSSProperties } from "react";
 
@@ -30,7 +30,7 @@ export function Nav() {
           <div className="font-display text-[calc((19.5px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] font-semibold">ตารางเทพ</div>
           <div className="text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] text-muted-foreground">ระบบบัญชีและสลิป</div>
         </div>
-        <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1">
+        <nav className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-1">
           {items.map((i) => <NavLink key={i.to} {...i} />)}
         </nav>
         <FontSizeControl />
@@ -42,7 +42,7 @@ export function Nav() {
 
 function NavLink({ to, label }: (typeof items)[number]) {
   return (
-    <Link to={to} activeOptions={{ exact: true }} style={{ "--nav-plate-image": `url(${navPlate})` } as CSSProperties} className="nav-plate flex flex-1 items-center justify-center whitespace-nowrap rounded-xl font-medium" activeProps={{ className: "nav-plate-on" }}>
+    <Link to={to} activeOptions={{ exact: true }} style={{ "--nav-plate-image": `url(${navPlate})` } as CSSProperties} className="nav-plate flex flex-1 items-center justify-center whitespace-nowrap font-medium" activeProps={{ className: "nav-plate-on" }}>
       {label}
     </Link>
   );
