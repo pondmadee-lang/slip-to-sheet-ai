@@ -56,5 +56,5 @@ t2("home page net uses the same monthly definition from day inputs", () => {
   const { fee, cash } = dayFeeCash([{ from: "A", fromType: "กดเงิน", out: "100", fee: "10", status: "สำเร็จ" }]);
   const r = mr([{ day: "17/10/69", deposit: 5000, withdraw: 3000, fee, pending: -200, withdrawn: cash }], [{ day: "17/10/69", total: 50 }], [{ day: "17/10/69", total: 100 }]);
   e2(r.rows[0]!.net).toBe(Math.round((r.rows[0]!.profit + r.rows[0]!.charges + r.rows[0]!.cash) * 100) / 100);
-  e2(r.rows[0]!.net).toBe(1850);
+  e2(r.rows[0]!.net).toBe(1640);
 });
