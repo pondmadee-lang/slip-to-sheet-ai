@@ -88,9 +88,9 @@ function MonthlyPage() {
         <select aria-label="ถึงวันที่" value={to} onChange={(e) => setTo(e.target.value)} className="min-w-0 max-w-full rounded-md border border-input bg-card px-3 py-2 text-sm"><option value="">ถึงวันสุดท้าย</option>{dayKeys.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}</select>
         {(from || to) && <Button variant="ghost" onClick={() => { setFrom(""); setTo(""); }}>ทั้งเดือน</Button>}
       </> : <>
-        <Button variant="outline" size="icon" aria-label="วันก่อนหน้า" disabled={di <= 0} onClick={() => setDay(dayKeys[di - 1])}>‹</Button>
+        <Button variant="outline" size="icon" aria-label="วันก่อนหน้า" disabled={di <= 0} onClick={() => setDay(dayKeys[di - 1] ?? "")}>‹</Button>
         <select aria-label="เลือกวัน" value={dayKeys[di] ?? ""} onChange={(e) => setDay(e.target.value)} className="min-w-0 max-w-full rounded-md border border-input bg-card px-3 py-2 text-sm">{dayKeys.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}</select>
-        <Button variant="outline" size="icon" aria-label="วันถัดไป" disabled={di >= dayKeys.length - 1} onClick={() => setDay(dayKeys[di + 1])}>›</Button>
+        <Button variant="outline" size="icon" aria-label="วันถัดไป" disabled={di >= dayKeys.length - 1} onClick={() => setDay(dayKeys[di + 1] ?? "")}>›</Button>
       </>}
     </div>
 
