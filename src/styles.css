@@ -5,6 +5,22 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
+ * Desktop layout everywhere.
+ *
+ * Every responsive variant resolves at any window width, so no page ever
+ * falls back to the narrow/mobile arrangement (stacked cards, the extra
+ * scrolling nav strip, single-column forms). Widening or narrowing the
+ * window only scales the same desktop layout.
+ */
+@theme {
+  --breakpoint-sm: 1px;
+  --breakpoint-md: 1px;
+  --breakpoint-lg: 1px;
+  --breakpoint-xl: 1px;
+  --breakpoint-2xl: 1px;
+}
+
+/*
  * Design system definition.
  *
  * The @theme inline block maps CSS custom properties to Tailwind utility
