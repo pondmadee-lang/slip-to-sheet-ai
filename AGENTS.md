@@ -10,7 +10,7 @@
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Typography uses theme text-size tokens adjusted only by `--font-scale` and `--font-shift` (Nav control, localStorage `tt-font-scale` / `tt-font-shift`), never root-size changes, so text sizing does not enlarge layout spacing.
+- Typography uses theme text-size tokens adjusted only by `--font-scale` and `--font-shift` (Nav control, localStorage `tt-font-scale` / `tt-font-shift`), never root-size changes, so text sizing does not enlarge layout spacing; only the header tab labels may also scale with the window clamp described in the layout rule.
 - Page decorations use shared PageSticker and LedgerWordmark components in non-interactive, layout-reserved slots so stickers never cover ledger controls or amounts.
 - The app renders the desktop layout at every window width (responsive breakpoints are collapsed in `src/styles.css`); never reintroduce a mobile-only arrangement or a second narrow-screen nav, and keep the header nav one horizontal scrollable row.
 - Bank colours come from `bankClass()` (`src/lib/bankStyle.ts`) and `.bank-*` tokens in `styles.css`; tints are lifted to a readable minimum lightness.
