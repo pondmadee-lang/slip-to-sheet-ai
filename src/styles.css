@@ -222,8 +222,8 @@
 /* Dark brand colours (BBL, SCB, KKP) would vanish on black, so text and borders
    are lifted to a minimum lightness while keeping the bank's hue. */
 @supports (color: oklch(from red max(0.7, l) c h)) {
-  .bank-chip { color: oklch(from var(--bank) max(0.78, l) calc(c * 0.8) h); border-color: oklch(from var(--bank) max(0.7, l) calc(c * 0.8) h / 0.6); }
-  .bank-chip-on { border-color: oklch(from var(--bank) max(0.7, l) calc(c * 0.8) h); }
+  .bank-chip { color: oklch(from var(--bank) max(0.78, l) calc(c * 0.8) h); border-color: oklch(from var(--bank) max(0.72, l) calc(c * 0.8) h / 0.85); background: color-mix(in oklab, oklch(from var(--bank) max(0.6, l) c h) 30%, transparent); }
+  .bank-chip-on { border-color: oklch(from var(--bank) max(0.72, l) calc(c * 0.8) h); background: color-mix(in oklab, oklch(from var(--bank) max(0.6, l) c h) 40%, var(--background)); }
   .bank-card { border-left-color: oklch(from var(--bank) max(0.68, l) calc(c * 0.8) h); }
   .bank-text { color: oklch(from var(--bank) max(0.78, l) calc(c * 0.8) h); }
   .bank-field { border-color: oklch(from var(--bank) max(0.7, l) calc(c * 0.8) h / 0.7); color: oklch(from var(--bank) max(0.8, l) calc(c * 0.7) h); }
