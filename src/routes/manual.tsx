@@ -71,7 +71,7 @@ function ManualPage() {
         <select aria-label="เลือกวัน" value={shown} onChange={(e) => setDay(e.target.value === data.realToday ? "" : e.target.value)} className="h-9 rounded-lg border border-input bg-card px-2 font-mono text-foreground">
           {days.map((t) => <option key={t} value={t}>{t}{t === data.realToday ? " (วันนี้)" : ""}</option>)}
         </select>
-        {day && <button type="button" onClick={() => setDay("")} className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">กลับวันนี้</button>}
+        {day && <button type="button" onClick={() => setDay("")} className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary-soft">กลับวันนี้</button>}
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-3">
         {TABS.map(({ k, label, sub, icon: I }) => (

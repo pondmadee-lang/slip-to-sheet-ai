@@ -113,7 +113,7 @@ function MonthlyPage() {
 }
 
 function SectionTitle({ number, title }: { number: string; title: string }) {
-  return <h2 className="mb-4 flex items-start gap-3 font-display text-xl font-bold"><span className="font-mono text-sm text-primary">{number}</span><span className="min-w-0">{title}</span></h2>;
+  return <h2 className="mb-4 flex items-start gap-3 font-display text-xl font-bold"><span className="font-mono text-sm text-primary-soft">{number}</span><span className="min-w-0">{title}</span></h2>;
 }
 function Metric({ label, value, note, prominent = false }: { label: string; value: number; note?: string; prominent?: boolean }) {
   return <div className="min-w-0"><p className="text-sm text-muted-foreground">{label} · รวมทั้งเดือน</p><p className={`mt-2 break-all font-mono font-semibold ${prominent ? "text-3xl" : "text-2xl"} ${amtTone(value)}`}>{formatMonthlyAmount(value)}<span className="ml-2 text-sm text-muted-foreground">฿</span></p>{note && <p className="mt-2 break-words text-xs text-muted-foreground">{note}</p>}</div>;

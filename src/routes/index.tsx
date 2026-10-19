@@ -77,7 +77,7 @@ function Page() {
                 {data.tabs.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
               <Button variant="outline" aria-label="วันถัดไป" disabled={data.tabs.indexOf(data.today) < 0 || data.tabs.indexOf(data.today) >= data.tabs.length - 1} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) + 1] ?? "")} className="grid h-7 w-7 p-0 place-items-center rounded-md border border-border bg-card hover:bg-accent disabled:opacity-40"><ChevronsRight size={16} /></Button>
-              {data.today !== data.realToday && <Button variant="outline" onClick={() => setView("")} className="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">กลับวันนี้</Button>}
+              {data.today !== data.realToday && <Button variant="outline" onClick={() => setView("")} className="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary-soft">กลับวันนี้</Button>}
             </span>
             {!data.hasToday && <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-xs">ยังไม่มี — จะสร้างจาก ต้นฉบับ เมื่อบันทึกครั้งแรก</span>}
           </p>
@@ -108,7 +108,7 @@ function Panel({ title, icon, children, right }: { title: string; icon: React.Re
   return (
     <section className="py-4">
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><span className="text-primary">{icon}</span>{title}</h2>
+        <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><span className="text-primary-soft">{icon}</span>{title}</h2>
         {right}
       </div>
       {children}
@@ -151,7 +151,7 @@ function Transactions({ tab, items, accounts, onDone }: { tab: string; items: Le
                     <span className="font-mono text-xs text-muted-foreground">{t.time} · แถว {t.row}</span>
                     <span className={`rounded-full px-2 py-0.5 text-xs ${t.status === "สำเร็จ" ? "bg-success/15 text-success" : "bg-secondary"}`}>{t.status || "—"}</span>
                   </div>
-                  <p className="mt-1 truncate text-sm"><span className="text-primary">{t.fromType}</span> {t.from}{t.to && <> → {t.to}</>}</p>
+                  <p className="mt-1 truncate text-sm"><span className="text-primary-soft">{t.fromType}</span> {t.from}{t.to && <> → {t.to}</>}</p>
                   <p className={`font-mono text-sm ${amtTone(amtOf(t.out || t.in) ?? 0)}`}>{t.out || t.in}</p>
                 </Button>
                 {open === t.row && (<>

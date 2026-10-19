@@ -104,7 +104,7 @@ function FontSizeControl() {
           <div className="absolute right-0 top-full z-40 mt-2 w-52 rounded-xl border border-border bg-card p-1.5 shadow-xl">
             <p className="px-2 py-1 text-xs text-muted-foreground">ขนาดตัวอักษร</p>
             {FONT_SIZES.map((f) => (
-              <button key={f.v} onClick={() => apply(f.v)} className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-sm hover:bg-accent ${scale === f.v ? "text-primary" : ""}`}>
+              <button key={f.v} onClick={() => apply(f.v)} className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-sm hover:bg-accent ${scale === f.v ? "text-primary-soft" : ""}`}>
                 <span className="font-semibold" style={{ fontSize: `calc((0.875rem + 5pt + ${shift}pt) * ${f.v})` }}>Aa</span>
                 <span className="flex items-center gap-1">{f.label}{scale === f.v && <Check size={13} />}</span>
               </button>

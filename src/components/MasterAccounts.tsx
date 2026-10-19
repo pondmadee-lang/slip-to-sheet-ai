@@ -39,7 +39,7 @@ export function MasterAccounts({ accounts }: { accounts: MasterAccount[] }) {
               <div className="mt-1 flex flex-wrap gap-3 text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] text-muted-foreground">
                 <span className={amtTone(a.received)}>รับ {fmtBaht(a.received)}</span><span className={amtTone(a.moved)}>ย้าย {fmtBaht(a.moved)}</span><span className={amtTone(a.withdrawn)}>กด {fmtBaht(a.withdrawn)}</span>
               </div>
-              {a.status && <p className="mt-1 break-words text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] text-primary">{a.status}</p>}
+              {a.status && <p className="mt-1 break-words text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] text-primary-soft">{a.status}</p>}
             </div>
           ))}
         </div>
