@@ -7,7 +7,6 @@ import { Check, ChevronsLeft, ChevronsRight, Loader2, Pencil, RefreshCw, Trash2,
 import { addNextDay, clearCarry, clearDepWd, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
 import { LedgerWordmark, PageSticker } from "@/components/PageSticker";
 import { checkToday } from "@/lib/checks";
-import { dayFeeCash, monthlyReport } from "@/lib/monthly-report";
 import { combinedSummary } from "@/lib/summary-extras";
 import { Nav } from "@/components/Nav";
 import { DepWdImport } from "@/components/DepWdImport";
@@ -94,7 +93,7 @@ function Page() {
         </div>
       </header>
 
-      <Suspense fallback={null}><DaySummary tab={data.today} items={data.transactions} /></Suspense>
+      <Suspense fallback={null}><DaySummary tab={data.today} /></Suspense>
       <Suspense fallback={null}><Checks tab={data.today} accounts={data.accounts} items={data.transactions} /></Suspense>
       <ReceivedAudit tabs={data.tabs} current={data.today} />
       <Transactions tab={data.today} items={data.transactions} accounts={data.accounts} onDone={refresh} />
@@ -285,14 +284,11 @@ function ClearDepWd({ tab }: { tab: string }) {
 }
 
 const dailyQuery = (tab: string) => queryOptions({ queryKey: ["daySummary", tab], queryFn: () => getDaySummary({ data: { tab } }), staleTime: Infinity, retry: false });
-function DaySummary({ tab, items }: { tab: string; items: LedgerTx[] }) {
+function DaySummary({ tab }: { tab: string }) {
   const { data } = useSuspenseQuery(dailyQuery(tab));
   const sumColumn = (column: string) => { const idx = data.headers.findIndex((h) => h.column === column); return idx < 0 ? 0 : data.rows.reduce((n, r) => n + toNum(r.values[idx]), 0); };
   const baseDeposit = sumColumn("AD"), baseWithdraw = sumColumn("AE");
   const combined = combinedSummary(baseDeposit, baseWithdraw, data.floating.total, data.creditCut.total);
-  const { fee, cash } = dayFeeCash(items);
-  const day = monthlyReport([{ day: tab, deposit: baseDeposit, withdraw: baseWithdraw, fee, pending: sumColumn("AC"), withdrawn: cash }], [{ day: tab, total: data.floating.total }], [{ day: tab, total: data.creditCut.total }]).rows[0];
-  const net = day?.net ?? 0;
   return (
     <section className="mb-6">
       <h2 className="mb-3 font-display text-lg font-semibold">สรุปรายบัญชีรายวัน · {data.tab}</h2>
@@ -303,11 +299,6 @@ function DaySummary({ tab, items }: { tab: string; items: LedgerTx[] }) {
           <h3 className="font-display text-2xl font-bold">ผลกำไร</h3>
           <p aria-label="ยอดผลกำไร" className={`mt-2 break-words font-mono text-4xl font-bold sm:text-5xl ${amtTone(combined.profit)}`}>{combined.profit > 0 ? "+" : ""}{fmtBaht(combined.profit)} <span className="text-xl">฿</span></p>
           <p className="mt-2 text-sm text-muted-foreground">ฝากรวม {fmtBaht(combined.deposit)} − ถอนรวม {fmtBaht(Math.abs(combined.withdraw))} = {fmtBaht(combined.profit)} ฿</p>
-        </div>
-        <div className="min-w-0 border-t border-border pt-5 sm:col-span-2">
-          <h3 className="font-display text-xl font-bold">ยอดสุทธิ</h3>
-          <p aria-label="ยอดสุทธิรายวัน" className={`mt-2 break-words font-mono text-3xl font-bold sm:text-4xl ${amtTone(net)}`}>{net > 0 ? "+" : ""}{fmtBaht(net)} <span className="text-lg">฿</span></p>
-          <p className="mt-2 text-sm text-muted-foreground">ผลกำไร + ค่าธรรมเนียมรวมค่าคงค้าง + กดเงินสด</p>
         </div>
         <div className="min-w-0 border-t border-border pt-5 sm:col-span-2">
           <h3 className="font-display text-xl font-bold">ยอดสุทธิรวม (AF ทุกบัญชี)</h3>
