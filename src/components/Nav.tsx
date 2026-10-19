@@ -3,12 +3,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { LayoutDashboard, Wallet, BarChart3, PenLine, Link2, Check } from "lucide-react";
 import winkLogo from "@/assets/wink-club-logo-pink.png";
 import { lockSite } from "@/lib/gate.functions";
-import labelRed from "@/assets/label-red.png.asset.json";
+import navPlate from "@/assets/nav-plate.png";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState, type CSSProperties } from "react";
 
-// all 5 nav plates use the same red banner label
-const labels = [labelRed.url, labelRed.url, labelRed.url, labelRed.url, labelRed.url];
 
 const items = [
   { to: "/", label: "หน้าหลัก", icon: LayoutDashboard },
@@ -43,9 +41,8 @@ export function Nav() {
 }
 
 function NavLink({ to, label }: (typeof items)[number]) {
-  const i = items.findIndex((x) => x.to === to);
   return (
-    <Link to={to} activeOptions={{ exact: true }} style={{ "--nav-plate-image": `url(${labels[i]})` } as CSSProperties} className="nav-plate flex flex-1 items-center justify-center whitespace-nowrap rounded-xl font-medium" activeProps={{ className: "nav-plate-on" }}>
+    <Link to={to} activeOptions={{ exact: true }} style={{ "--nav-plate-image": `url(${navPlate})` } as CSSProperties} className="nav-plate flex flex-1 items-center justify-center whitespace-nowrap rounded-xl font-medium" activeProps={{ className: "nav-plate-on" }}>
       {label}
     </Link>
   );
