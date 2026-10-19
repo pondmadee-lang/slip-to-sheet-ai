@@ -137,7 +137,7 @@
     font-family: var(--font-sans);
     font-size: var(--text-base);
     line-height: 1.5;
-    background-image: linear-gradient(color-mix(in oklab, var(--background) 75%, transparent), color-mix(in oklab, var(--background) 75%, transparent)), url("/__l5e/assets-v1/e5fbe3a1-6399-415e-aa92-3b6b67acef14/bg-wall.webp");
+    background-image: linear-gradient(color-mix(in oklab, var(--background) 62%, transparent), color-mix(in oklab, var(--background) 62%, transparent)), url("/__l5e/assets-v1/6a378474-41fe-4e5f-82f7-6b6b69e7b38f/bg-portrait.png");
     background-size: cover;
     background-position: center;
     background-attachment: fixed;
