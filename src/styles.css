@@ -261,35 +261,38 @@ html { font-size: 18.67px; }
 }
 @property --angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
 @keyframes beam-spin { to { --angle: 360deg; } }
-@keyframes cyber-scan { 0% { top: 0%; } 50% { top: 100%; } 100% { top: 0%; } }
-@keyframes orb-drift { 0%,100% { transform: translate(0,0) scale(1); opacity: .28; } 50% { transform: translate(40px,-30px) scale(1.1); opacity: .38; } }
+@keyframes cyber-scan { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, 100%, 0); } }
+@keyframes orb-drift { 0%,100% { transform: translate3d(0,0,0) scale(1); opacity: .28; } 50% { transform: translate3d(40px,-30px,0) scale(1.1); opacity: .38; } }
 @keyframes btn-shimmer { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
 
-.cyber-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+.cyber-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; contain: strict;
   background-image: linear-gradient(to right, color-mix(in oklab, var(--neon-cyan) 7%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in oklab, var(--neon-purple) 7%, transparent) 1px, transparent 1px);
   background-size: 28px 28px; }
 .cyber-bg + * { position: relative; z-index: 1; }
-.cyber-orb { position: absolute; width: 40vmax; height: 40vmax; border-radius: 9999px; filter: blur(120px); animation: orb-drift 14s ease-in-out infinite; }
+.cyber-orb { position: absolute; width: 40vmax; height: 40vmax; border-radius: 9999px; filter: blur(120px); animation: orb-drift 14s ease-in-out infinite; will-change: transform, opacity; backface-visibility: hidden; }
 .cyber-orb-cyan { background: var(--neon-cyan); top: -10vmax; left: -10vmax; }
 .cyber-orb-purple { background: var(--neon-purple); bottom: -12vmax; right: -10vmax; animation-delay: -7s; }
 
-/* Border beam on every main card */
+/* Border beam on every main card (only the thin masked ring repaints) */
 .rounded-2xl.bg-card, .rounded-2xl.glass, .rounded-3xl.bg-card { position: relative; isolation: isolate; box-shadow: var(--neon-glow); }
 .rounded-2xl.bg-card::before, .rounded-2xl.glass::before, .rounded-3xl.bg-card::before {
   content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 2;
   background: conic-gradient(from var(--angle), transparent 70%, var(--neon-cyan), var(--neon-purple), var(--neon-cyan));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
-  animation: beam-spin 4s linear infinite; }
+  animation: beam-spin 4s linear infinite; will-change: transform; transform: translateZ(0); contain: strict; }
 
-/* Laser scanner */
-.cyber-scan > span { position: absolute; left: 0; height: 2px; width: 100%;
+/* Laser scanner: full-height layer moved with transform; line drawn at its top edge */
+.cyber-scan { contain: layout style paint; }
+.cyber-scan > span { position: absolute; left: 0; top: 0; width: 100%; height: 100%; animation: cyber-scan 3.5s ease-in-out infinite; will-change: transform; backface-visibility: hidden; }
+.cyber-scan > span::before { content: ""; position: absolute; left: 0; top: 0; height: 2px; width: 100%;
   background: linear-gradient(to right, transparent, var(--neon-cyan), transparent);
-  box-shadow: 0 0 15px var(--neon-cyan), 0 0 30px var(--neon-purple); animation: cyber-scan 3.5s ease-in-out infinite; }
-.cyber-scan > span::after { content: ""; position: absolute; left: 0; right: 0; bottom: 2px; height: 40px; background: linear-gradient(to top, color-mix(in oklab, var(--neon-cyan) 18%, transparent), transparent); }
+  box-shadow: 0 0 15px var(--neon-cyan), 0 0 30px var(--neon-purple); }
+.cyber-scan > span::after { content: ""; position: absolute; left: 0; right: 0; top: -40px; height: 40px; background: linear-gradient(to top, color-mix(in oklab, var(--neon-cyan) 18%, transparent), transparent); }
 
 /* Sticker aura */
 .sticker-aura { filter: drop-shadow(0 10px 20px color-mix(in oklab, var(--neon-cyan) 45%, transparent)); transition: filter .5s, scale .5s; }
 .sticker-aura:hover { filter: drop-shadow(0 15px 30px color-mix(in oklab, var(--neon-purple) 60%, transparent)); }
+.sticker-float { will-change: transform; backface-visibility: hidden; }
 
 /* Neon buttons */
 button:not(:disabled) { position: relative; overflow: hidden; transition: box-shadow .3s, transform .15s, background-color .2s; }
@@ -297,7 +300,10 @@ button:not(:disabled):hover { box-shadow: 0 0 20px color-mix(in oklab, var(--neo
 button:not(:disabled):active { transform: scale(.95); }
 button:not(:disabled)::after { content: ""; position: absolute; inset: 0; width: 40%; pointer-events: none;
   background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--foreground) 22%, transparent), transparent); transform: translateX(-120%) skewX(-20deg); }
-button:not(:disabled):hover::after { animation: btn-shimmer .8s ease-out; }
+button:not(:disabled):hover::after { animation: btn-shimmer .8s ease-out; will-change: transform; }
+
+/* Pause every animation while the tab is in the background */
+.tab-hidden *, .tab-hidden *::before, .tab-hidden *::after { animation-play-state: paused !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .rounded-2xl.bg-card::before, .rounded-2xl.glass::before, .rounded-3xl.bg-card::before, .cyber-orb, .cyber-scan > span, button::after { animation: none !important; }

@@ -127,6 +127,13 @@ function RootComponent() {
     const s = parseFloat(localStorage.getItem("tt-font-scale") ?? "1");
     if (s >= 0.8 && s <= 2) document.documentElement.style.setProperty("--font-scale", String(s));
   }, []);
+  // Pause decorative animations while the tab is hidden.
+  useEffect(() => {
+    const sync = () => document.body.classList.toggle("tab-hidden", document.hidden);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

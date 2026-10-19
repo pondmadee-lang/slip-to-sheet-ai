@@ -7,9 +7,9 @@ import wordmark from "@/assets/sticker-text.png";
 const stickers = { shark, cat, money, sheikh };
 
 export function PageSticker({ name, className = "", compact = false }: { name: keyof typeof stickers; className?: string; compact?: boolean }) {
-  return <img src={stickers[name]} alt="" aria-hidden="true" width={1024} height={1024} className={`pointer-events-none shrink-0 select-none object-contain sticker-aura ${compact ? "h-16 w-16 sm:h-20 sm:w-20" : "h-20 w-20 sm:h-24 sm:w-24"} ${className}`} />;
+  return <img src={stickers[name]} alt="" decoding="async" fetchPriority="high" aria-hidden="true" width={1024} height={1024} className={`pointer-events-none shrink-0 select-none object-contain sticker-aura ${compact ? "h-16 w-16 sm:h-20 sm:w-20" : "h-20 w-20 sm:h-24 sm:w-24"} ${className}`} />;
 }
 
 export function LedgerWordmark() {
-  return <h1 className="w-48 sm:w-60"><span className="sr-only">ตารางเทพ</span><img src={wordmark} alt="" aria-hidden="true" width={1152} height={576} className="pointer-events-none block w-full select-none" /></h1>;
+  return <h1 className="w-48 sm:w-60"><span className="sr-only">ตารางเทพ</span><img src={wordmark} alt="" decoding="async" fetchPriority="high" aria-hidden="true" width={1152} height={576} className="pointer-events-none block w-full select-none" /></h1>;
 }
