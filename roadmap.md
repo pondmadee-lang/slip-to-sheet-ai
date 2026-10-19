@@ -50,3 +50,4 @@
 
 - [ ] Replace the site background with the uploaded red-eyes image (bg-eyes.png) on login and every page
 - [ ] Make the whole web app render at desktop size everywhere (no mobile-narrow layout)
+- [ ] Change the login (/unlock) theme accent from orange to red, including everything inside the login card
