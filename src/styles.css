@@ -315,13 +315,13 @@ button:not(:disabled):hover::after { animation: btn-shimmer .8s ease-out; will-c
   .rounded-2xl.bg-card::before, .rounded-2xl.glass::before, .rounded-3xl.bg-card::before, button::after { animation: none !important; }
 }
 
-/* Login page only: warm orange accent over the mint theme. */
+/* Login page only: red accent over the mint theme (matches the eyes background). */
 .login-theme {
-  --primary: oklch(0.78 0.16 62);
-  --primary-foreground: oklch(0.16 0.03 70);
-  --ring: oklch(0.78 0.16 62);
-  --neon-1: oklch(0.86 0.15 75);
-  --neon-2: oklch(0.62 0.2 35);
+  --primary: oklch(0.63 0.21 25);
+  --primary-foreground: oklch(0.97 0.01 25);
+  --ring: oklch(0.68 0.19 25);
+  --neon-1: oklch(0.7 0.19 25);
+  --neon-2: oklch(0.55 0.22 18);
   --neon-glow: 0 0 35px -5px color-mix(in oklab, var(--neon-1) 25%, transparent), 0 0 20px -5px color-mix(in oklab, var(--neon-2) 25%, transparent);
   --glow: 0 20px 60px -25px color-mix(in oklab, var(--primary) 45%, transparent);
 }
