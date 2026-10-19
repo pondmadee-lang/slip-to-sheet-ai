@@ -58,3 +58,5 @@
 
 - [x] สแดงสดเขมทั่่งเว็บ: จก/สดขึ้่นทัวแอป (คงสีเขียว-แดงของยอดเงิน)
 - [x] พื้่นหลังใหม: กรอบ neon แดง (src/assets/bg-frame.png) หนัวขอบจอทุกหน้า + nav ทังแถวพอดีกับจอ 928
+
+- [x] Background set to plain solid black on every page (no photo, frame or grid) per the all-black reference the user sent; verified no background image is requested and all text stays readable
