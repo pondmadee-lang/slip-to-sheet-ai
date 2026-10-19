@@ -10,7 +10,7 @@
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Typography uses theme text-size tokens multiplied by `--font-scale` (Nav, localStorage `tt-font-scale`), never root-size changes, so text scaling does not enlarge layout spacing.
+- Typography uses theme text-size tokens adjusted only by `--font-scale` and `--font-shift` (Nav control, localStorage `tt-font-scale` / `tt-font-shift`), never root-size changes, so text sizing does not enlarge layout spacing.
 - Page decorations use shared PageSticker and LedgerWordmark components in non-interactive, layout-reserved slots so stickers never cover ledger controls or amounts.
 - Bank colours come from `bankClass()` (`src/lib/bankStyle.ts`) and `.bank-*` tokens in `styles.css`; tints are lifted to a readable minimum lightness.
 - Some directories (e.g. `src/lib`) have their own `AGENTS.md`; read it before editing files there.
