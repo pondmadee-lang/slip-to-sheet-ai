@@ -36,7 +36,7 @@ function Unlock() {
     } finally { setBusy(false); }
   };
   return (
-    <div className="grid min-h-screen place-items-center px-4">
+    <div className="login-theme grid min-h-screen place-items-center px-4">
       <div className="w-full max-w-sm py-8">
       <div className="mb-2 flex justify-start pl-3"><PageSticker name="shark" className="-rotate-12" /></div>
       <form onSubmit={submit} className="relative w-full rounded-2xl border border-border bg-card p-6 text-center">
