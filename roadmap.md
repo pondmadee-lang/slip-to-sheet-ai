@@ -47,3 +47,9 @@
 
 - [x] Add a "-2 pt / +2 pt" text-size option to the Aa control (--font-shift, localStorage tt-font-shift); measured exactly -2pt on body/.text-sm/.text-xs/nav title and kept after reload
 - [x] Raise the background pattern (3x brighter diamond asset, 22% overlay); verified visible with all text readable
+
+- [x] Replace the site background with the uploaded red-eyes image (bg-eyes.png) on login and every page
+- [x] Make the whole web app render at desktop size everywhere (no mobile-narrow layout)
+- [x] Change the login (/unlock) theme accent from orange to red, including everything inside the login card
+- [x] Keep the header nav as one horizontal row at every width (no wrapping, no overlap on the title)
+- [x] Move the sultan-cat sticker to the top of the login card (/unlock)

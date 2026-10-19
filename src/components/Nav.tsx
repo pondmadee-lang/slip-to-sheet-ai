@@ -32,7 +32,7 @@ export function Nav() {
           <div className="font-display text-[calc((19.5px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] font-semibold">ตารางเทพ</div>
           <div className="text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] text-muted-foreground">ระบบบัญชีและสลิป</div>
         </div>
-        <nav className="ml-4 hidden flex-1 flex-wrap gap-2 text-sm xl:flex">
+        <nav className="ml-4 hidden min-w-0 flex-1 gap-2 overflow-x-auto text-sm xl:flex">
           {items.map((i) => <NavLink key={i.to} {...i} />)}
         </nav>
         <FontSizeControl />

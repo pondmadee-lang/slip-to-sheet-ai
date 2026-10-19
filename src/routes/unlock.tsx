@@ -38,7 +38,7 @@ function Unlock() {
   return (
     <div className="login-theme grid min-h-screen place-items-center px-4">
       <div className="w-full max-w-sm py-8">
-      <div className="mb-2 flex justify-start pl-3"><PageSticker name="shark" className="-rotate-12" /></div>
+      <div className="mb-2 flex items-start justify-between px-3"><PageSticker name="shark" className="-rotate-12" /><PageSticker name="sheikh" className="rotate-12" /></div>
       <form onSubmit={submit} className="relative w-full rounded-2xl border border-border bg-card p-6 text-center">
         <Lock className="mx-auto mb-3 text-primary" />
         <div className="flex justify-center"><LedgerWordmark /></div>
@@ -47,7 +47,6 @@ function Unlock() {
         {error && <p className="mt-2 text-sm text-destructive">รหัสผ่านไม่ถูกต้อง</p>}
         <button disabled={busy} className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary font-medium text-primary-foreground disabled:opacity-60">{busy && <Loader2 size={16} className="animate-spin" />}เข้าใช้งาน</button>
       </form>
-      <div className="mt-2 flex justify-end pr-3"><PageSticker name="sheikh" className="rotate-12" /></div>
       </div>
     </div>
   );

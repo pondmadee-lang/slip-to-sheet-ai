@@ -5,6 +5,22 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
+ * Desktop layout everywhere.
+ *
+ * Every responsive variant resolves at any window width, so no page ever
+ * falls back to the narrow/mobile arrangement (stacked cards, the extra
+ * scrolling nav strip, single-column forms). Widening or narrowing the
+ * window only scales the same desktop layout.
+ */
+@theme {
+  --breakpoint-sm: 1px;
+  --breakpoint-md: 1px;
+  --breakpoint-lg: 1px;
+  --breakpoint-xl: 1px;
+  --breakpoint-2xl: 1px;
+}
+
+/*
  * Design system definition.
  *
  * The @theme inline block maps CSS custom properties to Tailwind utility
@@ -139,9 +155,9 @@
     font-family: var(--font-sans);
     font-size: var(--text-base);
     line-height: 1.5;
-    background-image: linear-gradient(color-mix(in oklab, var(--background) 22%, transparent), color-mix(in oklab, var(--background) 22%, transparent)), url("/__l5e/assets-v1/27f13ecd-6de7-46ae-bb2f-2fcb0991118f/bg-diamond.png");
+    background-image: linear-gradient(color-mix(in oklab, var(--background) 18%, transparent), color-mix(in oklab, var(--background) 18%, transparent)), url("/__l5e/assets-v1/f5bb3838-c1b4-42b8-8dd7-a4334d53bf24/bg-eyes.png");
     background-size: cover;
-    background-position: center;
+    background-position: center 42%;
     background-attachment: fixed;
     min-height: 100vh;
     -webkit-font-smoothing: antialiased;
@@ -299,13 +315,13 @@ button:not(:disabled):hover::after { animation: btn-shimmer .8s ease-out; will-c
   .rounded-2xl.bg-card::before, .rounded-2xl.glass::before, .rounded-3xl.bg-card::before, button::after { animation: none !important; }
 }
 
-/* Login page only: warm orange accent over the mint theme. */
+/* Login page only: red accent over the mint theme (matches the eyes background). */
 .login-theme {
-  --primary: oklch(0.78 0.16 62);
-  --primary-foreground: oklch(0.16 0.03 70);
-  --ring: oklch(0.78 0.16 62);
-  --neon-1: oklch(0.86 0.15 75);
-  --neon-2: oklch(0.62 0.2 35);
+  --primary: oklch(0.63 0.21 25);
+  --primary-foreground: oklch(0.97 0.01 25);
+  --ring: oklch(0.68 0.19 25);
+  --neon-1: oklch(0.7 0.19 25);
+  --neon-2: oklch(0.55 0.22 18);
   --neon-glow: 0 0 35px -5px color-mix(in oklab, var(--neon-1) 25%, transparent), 0 0 20px -5px color-mix(in oklab, var(--neon-2) 25%, transparent);
   --glow: 0 20px 60px -25px color-mix(in oklab, var(--primary) 45%, transparent);
 }
