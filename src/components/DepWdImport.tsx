@@ -151,10 +151,10 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
                   return (
                     <li key={k} className="flex items-center gap-3 rounded-lg border border-border p-3 text-sm">
                       <span className="w-5">
-                        {st.s === "saving" ? <Loader2 size={16} className="animate-spin text-primary" /> : st.s === "done" ? <CheckCircle2 size={16} className="text-primary" /> : st.s === "error" ? <XCircle size={16} className="text-destructive" /> : <Circle size={16} className="text-muted-foreground" />}
+                        {st.s === "saving" ? <Loader2 size={16} className="animate-spin text-primary" /> : st.s === "done" ? <CheckCircle2 size={16} className="text-success" /> : st.s === "error" ? <XCircle size={16} className="text-destructive" /> : <Circle size={16} className="text-muted-foreground" />}
                       </span>
                       <span className="flex-1">{LABEL[k]}<span className="block text-xs text-muted-foreground">{st.msg ?? (ok(p) ? `${n} บัญชี · รอบันทึก` : "ไม่มีข้อมูล — จะข้าม")}</span></span>
-                      <span className={`text-xs font-medium ${st.s === "done" ? "text-primary" : st.s === "error" ? "text-destructive" : "text-muted-foreground"}`}>{({ idle: "รอ", saving: "กำลังดึง…", done: "เสร็จแล้ว", error: "ผิดพลาด", skip: "ข้าม" })[st.s]}</span>
+                      <span className={`text-xs font-medium ${st.s === "done" ? "text-success" : st.s === "error" ? "text-destructive" : "text-muted-foreground"}`}>{({ idle: "รอ", saving: "กำลังดึง…", done: "เสร็จแล้ว", error: "ผิดพลาด", skip: "ข้าม" })[st.s]}</span>
                     </li>
                   );
                 })}

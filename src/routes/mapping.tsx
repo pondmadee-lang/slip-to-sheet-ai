@@ -104,7 +104,7 @@ function Simulator({ accounts }: { accounts: MasterAccount[] }) {
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ชื่อบนสลิป (ไม่บังคับ)" className={`h-10 rounded-lg border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring ${bankClass(bank)} bank-field`} />
       </div>
       {hit !== undefined && (
-        <p className={`mt-3 rounded-lg px-3 py-2 text-sm ${hit ? "bg-primary/15 text-primary" : "bg-destructive/15 text-destructive"}`}>
+        <p className={`mt-3 rounded-lg px-3 py-2 text-sm ${hit ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>
           {hit ? `✓ จับคู่ได้: U${hit.row} — ${hit.name}` : "✗ ไม่พบบัญชี หรือมีหลายบัญชีที่ตรงกัน"}
         </p>
       )}
