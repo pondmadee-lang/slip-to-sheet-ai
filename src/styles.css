@@ -46,9 +46,9 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-success: var(--success);
-  --font-sans: "ArunSer", "Noto Sans Thai", ui-sans-serif, sans-serif;
-  --font-display: "ArunSer", "Noto Sans Thai", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-sans: Arial, "Noto Sans Thai", sans-serif;
+  --font-display: Arial, "Noto Sans Thai", sans-serif;
+  --font-mono: Arial, "Noto Sans Thai", sans-serif;
   /* Add 5 pt to typography only; retain the existing spacing scale.
      --font-scale is the user-controlled text size multiplier (font-size control in Nav). */
   --text-xs: calc((0.75rem + 5pt) * var(--font-scale, 1));
