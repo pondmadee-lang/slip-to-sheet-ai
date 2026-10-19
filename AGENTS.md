@@ -10,9 +10,9 @@
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Typography uses theme text-size tokens adjusted only by `--font-scale` and `--font-shift` (Nav control, localStorage `tt-font-scale` / `tt-font-shift`), never root-size changes, so text sizing does not enlarge layout spacing.
+- Typography uses theme text-size tokens adjusted only by `--font-scale` and `--font-shift` (the Nav Aa control), never root-size changes, so text sizing does not enlarge layout spacing.
 - Page decorations use shared PageSticker and LedgerWordmark components in non-interactive, layout-reserved slots so stickers never cover ledger controls or amounts.
-- The app renders the desktop layout at every window width (responsive breakpoints are collapsed in `src/styles.css`); never reintroduce a mobile-only arrangement or a second narrow-screen nav, and keep the header nav one horizontal scrollable row.
+- The app renders the desktop layout at every window width (breakpoints collapsed in `src/styles.css`); never reintroduce a mobile-only arrangement or a second nav. Logo, title, tabs and controls share one row, and `.nav-plate` labels scale with a container-query clamp so that row never clips.
 - Bank colours come from `bankClass()` (`src/lib/bankStyle.ts`) and `.bank-*` tokens in `styles.css`; tints are lifted to a readable minimum lightness.
 - Accent text and icons on dark surfaces use the `text-primary-soft` token; the deep `--primary` is reserved for fills, so small accent text never drops below readable contrast. Disabled controls swap to `bg-secondary` + `text-muted-foreground` instead of fading to 50% opacity.
 - Some directories (e.g. `src/lib`) have their own `AGENTS.md`; read it before editing files there.

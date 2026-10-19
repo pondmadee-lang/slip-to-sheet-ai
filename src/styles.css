@@ -115,7 +115,7 @@
   --popover: oklch(0.15 0 0);
   --popover-foreground: oklch(0.98 0 0);
   --primary: oklch(0.55 0.25 24);
-  --primary-foreground: oklch(0.98 0.01 18);
+  --primary-foreground: oklch(0.98 0.01 24);
   /* Lighter red for accent text and icons on the black background (deep --primary is for fills). */
   --primary-soft: oklch(0.76 0.16 24);
   --secondary: oklch(0.18 0 0);
@@ -124,17 +124,17 @@
   --muted-foreground: oklch(0.86 0 0);
   --accent: oklch(0.21 0 0);
   --accent-foreground: oklch(0.98 0 0);
-  --destructive: oklch(0.70 0.18 38);
-  --destructive-foreground: oklch(0.98 0.01 30);
-  --destructive-surface: oklch(0.45 0.19 30);
+  --destructive: oklch(0.66 0.22 25);
+  --destructive-foreground: oklch(0.98 0.01 24);
+  --destructive-surface: oklch(0.45 0.21 24);
   --success: oklch(0.78 0.15 160);
   --border: oklch(0.27 0 0);
   --input: oklch(0.25 0 0);
   --ring: oklch(0.60 0.24 24);
   --chart-1: oklch(0.63 0.24 24);
   --chart-2: oklch(0.72 0.14 230);
-  --chart-3: oklch(0.66 0.2 22);
-  --chart-4: oklch(0.82 0.13 85);
+  --chart-3: oklch(0.66 0.22 24);
+  --chart-4: oklch(0.80 0.15 24);
   --chart-5: oklch(0.7 0.14 300);
   --sidebar: oklch(0.11 0 0);
   --sidebar-foreground: oklch(0.98 0 0);
@@ -246,10 +246,13 @@
 /* Base type bumped +2pt (16px -> 18.67px) so every rem-based size scales up */
 html { font-size: 18.67px; }
 /* Original red banner with its white background removed; preserve transparent edges. */
-.nav-plate { position: relative; background-image: var(--nav-plate-image); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; color: var(--foreground); text-shadow: 0 1px 2px var(--background); padding: 0.55rem 0.8rem; opacity: .74; transition: transform .18s ease, opacity .18s ease, filter .18s ease; }
+.nav-plate { position: relative; background-image: var(--nav-plate-image); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; color: var(--foreground); text-shadow: 0 1px 2px var(--background); padding: 0.25rem 0.25rem; font-size: calc((clamp(16px, 1.6cqw, 18px) + var(--font-shift, 0pt)) * var(--font-scale, 1)); opacity: .74; transition: transform .18s ease, opacity .18s ease, filter .18s ease; }
 .nav-plate:hover { transform: scale(1.12); z-index: 1; opacity: 1; }
 .nav-plate-on { opacity: 1; filter: drop-shadow(0 0 7px color-mix(in oklab, var(--neon-1) 85%, transparent)) brightness(1.12); }
 .nav-plate-on::after { content: ""; position: absolute; left: 16%; right: 16%; bottom: 2px; height: 3px; border-radius: 999px; background: var(--neon-1); box-shadow: 0 0 10px var(--neon-1); }
+/* Brand logo: bigger and ringed in the theme red so it reads first on the black header. */
+.brand-row { container-type: inline-size; }
+.brand-logo { filter: drop-shadow(0 0 12px color-mix(in oklab, var(--primary) 55%, transparent)); }
 
 @layer utilities {
   .bg-destructive { background-color: var(--destructive-surface); }
@@ -275,7 +278,7 @@ html { font-size: 18.67px; }
 /* ===== Cyber Neon theme (site-wide, decorative only) ===== */
 :root {
   --neon-1: oklch(0.63 0.25 24);
-  --neon-2: oklch(0.48 0.23 18);
+  --neon-2: oklch(0.48 0.23 24);
   --neon-glow: 0 0 35px -5px color-mix(in oklab, var(--neon-1) 25%, transparent), 0 0 20px -5px color-mix(in oklab, var(--neon-2) 25%, transparent);
 }
 @property --angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
