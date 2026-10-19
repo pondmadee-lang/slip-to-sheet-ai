@@ -45,5 +45,5 @@
 - [x] Colour account fields, bank pills, tables and the slip-mapping page with each bank brand colour (bankStyle covers all 16 banks)
 - [x] Replace monthly page with daily/monthly merged deposit-withdraw-profit, combined fees and signed pending, and cash withdrawal totals; 34 tests passed, real-sheet daily sums/profit/date selection/Excel download and mobile width verified, no page errors.
 
-- [ ] Add a "reduce text 2 pt" option to the on-page text-size control (pt offset alongside the Aa multiplier)
-- [ ] Raise the background pattern so the diamond grid reads more clearly, keeping all text readable
+- [x] Add a "-2 pt / +2 pt" text-size option to the Aa control (--font-shift, localStorage tt-font-shift); measured exactly -2pt on body/.text-sm/.text-xs/nav title and kept after reload
+- [x] Raise the background pattern (3x brighter diamond asset, 22% overlay); verified visible with all text readable
