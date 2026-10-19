@@ -136,7 +136,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
                   {(tabs.length ? tabs : [today]).map((t) => <option key={t} value={t}>{t}{t === today ? " (วันนี้)" : ""}</option>)}
                 </select>
               </label>
-              <button onClick={runAll} disabled={!anyData || running} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-medium text-primary-foreground disabled:opacity-50">
+              <button onClick={runAll} disabled={!anyData || running} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-medium text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">
                 {running ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}บันทึกฝาก+ถอนพร้อมกัน
               </button>
             </div>
