@@ -246,13 +246,13 @@
 /* Base type bumped +2pt (16px -> 18.67px) so every rem-based size scales up */
 html { font-size: 18.67px; }
 /* Original red banner with its white background removed; preserve transparent edges. */
-.nav-plate { position: relative; background-image: var(--nav-plate-image); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; color: var(--foreground); text-shadow: 0 1px 2px var(--background); padding: 0.25rem 0.25rem; font-size: calc((clamp(16px, 1.6cqw, 18px) + var(--font-shift, 0pt)) * var(--font-scale, 1)); opacity: .74; transition: transform .18s ease, opacity .18s ease, filter .18s ease; }
+.nav-plate { position: relative; background-image: var(--nav-plate-image); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; color: var(--foreground); text-shadow: 0 1px 2px var(--background); padding: 0.5rem 0.15rem; font-size: calc((clamp(16px, 1.9cqw, 21px) + var(--font-shift, 0pt)) * var(--font-scale, 1)); opacity: .82; transition: transform .18s ease, opacity .18s ease, filter .18s ease; }
 .nav-plate:hover { transform: scale(1.12); z-index: 1; opacity: 1; }
 .nav-plate-on { opacity: 1; filter: drop-shadow(0 0 7px color-mix(in oklab, var(--neon-1) 85%, transparent)) brightness(1.12); }
 .nav-plate-on::after { content: ""; position: absolute; left: 16%; right: 16%; bottom: 2px; height: 3px; border-radius: 999px; background: var(--neon-1); box-shadow: 0 0 10px var(--neon-1); }
 /* Brand logo: bigger and ringed in the theme red so it reads first on the black header. */
 .brand-row { container-type: inline-size; }
-.brand-logo { filter: drop-shadow(0 0 12px color-mix(in oklab, var(--primary) 55%, transparent)); }
+.brand-logo { filter: drop-shadow(0 0 22px color-mix(in oklab, var(--brand-pink) 75%, transparent)) drop-shadow(0 0 6px color-mix(in oklab, var(--brand-pink) 55%, transparent)); }
 
 @layer utilities {
   .bg-destructive { background-color: var(--destructive-surface); }
@@ -279,6 +279,8 @@ html { font-size: 18.67px; }
 :root {
   --neon-1: oklch(0.63 0.25 24);
   --neon-2: oklch(0.48 0.23 24);
+  /* Pink used only for the brand mark, so the logo reads apart from the red UI. */
+  --brand-pink: oklch(0.70 0.26 350);
   --neon-glow: 0 0 35px -5px color-mix(in oklab, var(--neon-1) 25%, transparent), 0 0 20px -5px color-mix(in oklab, var(--neon-2) 25%, transparent);
 }
 @property --angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
