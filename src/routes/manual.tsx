@@ -219,7 +219,7 @@ function MoveForm({ kind, accounts, day }: { kind: "withdraw" | "transfer"; acco
         <Field label="ค่าธรรมเนียม (ถ้ามี)"><input type="number" min="0" step="0.01" value={fee} onChange={(e) => setFee(e.target.value)} className={`${inp} font-mono`} /></Field>
       </div>
       <div className="mt-4 flex gap-2">
-        <button disabled={busy} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />}{editing ? `บันทึกการแก้ไขแถว ${editing.row}` : kind === "withdraw" ? "บันทึกกดเงิน" : "บันทึกย้ายเงิน"}</button>
+        <button disabled={busy} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">{busy && <Loader2 size={16} className="animate-spin" />}{editing ? `บันทึกการแก้ไขแถว ${editing.row}` : kind === "withdraw" ? "บันทึกกดเงิน" : "บันทึกย้ายเงิน"}</button>
         {editing && <button type="button" onClick={() => { setEditing(null); setAmount(""); setFee(""); setTime(""); }} className="flex h-11 items-center gap-1 rounded-xl border border-border px-4 text-sm"><X size={14} />ยกเลิก</button>}
       </div>
       {editing && <p className="mt-2 text-xs text-muted-foreground">กำลังแก้ไขแถว {editing.row} · เวลาว่างไว้ = เวลาเดิม</p>}

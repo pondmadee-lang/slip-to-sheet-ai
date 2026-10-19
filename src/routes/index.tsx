@@ -207,7 +207,7 @@ function TxEditor({ tab, t, onClose, onDone }: { tab: string; t: LedgerTx; onClo
       </div>
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={onClose} className="rounded-lg border border-border px-3 py-1.5 text-xs">ยกเลิก</Button>
-        <Button variant="outline" onClick={save} disabled={busy || !from || toNum(amount) <= 0 || !/^\d{2}:\d{2}$/.test(time)} className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={12} className="animate-spin" />}บันทึก</Button>
+        <Button variant="outline" onClick={save} disabled={busy || !from || toNum(amount) <= 0 || !/^\d{2}:\d{2}$/.test(time)} className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">{busy && <Loader2 size={12} className="animate-spin" />}บันทึก</Button>
       </div>
     </div>
   );
