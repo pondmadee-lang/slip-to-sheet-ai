@@ -1,3 +1,5 @@
+- [ ] Add three live Google Sheet summary tabs: merged deposit/withdraw/profit, signed pending plus fees, and cash; daily and monthly totals.
+- [ ] Restyle existing main Google Sheet tables without modifying values, formulas, validations or account balances.
 - [x] Rename daily tabs to DD/MM/YY from day 1
 - [x] Replace old ตารางเทพ heading with the new wordmark, use rounded Thai headings, and scatter stickers on every page; verified all six pages unlocked without errors.
 - [x] Add gentle floating animation only to home cats, respecting reduced motion; verified title spacing and no overflow at 320, 390 and 901px.
