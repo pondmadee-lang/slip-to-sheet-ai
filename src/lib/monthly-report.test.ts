@@ -38,10 +38,23 @@ describe("replacement monthly report", () => {
     expect(r.total).toMatchObject({ deposit: 0, withdraw: 0, profit: 0, charges: 0, cash: 0 });
   });
 });
-import { monthlyReport as mr } from "./monthly-report";
+import { monthlyReport as mr, dayFeeCash } from "./monthly-report";
 import { test as t2, expect as e2 } from "vitest";
 t2("net = profit + charges + cash per day and month", () => {
   const r = mr([{ day: "171069", deposit: 1000, withdraw: 300, fee: 10, pending: -50, withdrawn: 100 }]);
   e2(r.rows[0]!.net).toBe(Math.round((r.rows[0]!.profit + r.rows[0]!.charges + r.rows[0]!.cash) * 100) / 100);
   e2(r.total.net).toBe(r.rows[0]!.net);
+});
+t2("dayFeeCash keeps only successful rows with a source account", () => {
+  e2(dayFeeCash([
+    { from: "A", fromType: "กดเงิน", out: "1,000", fee: "20", status: "สำเร็จ" },
+    { from: "A", fromType: "ย้ายเงิน", out: "500", fee: "10", status: "รอตรวจ" },
+    { from: "", out: "900", fee: "5", status: "สำเร็จ" },
+  ])).toEqual({ fee: 20, cash: 1000 });
+});
+t2("home page net uses the same monthly definition from day inputs", () => {
+  const { fee, cash } = dayFeeCash([{ from: "A", fromType: "กดเงิน", out: "100", fee: "10", status: "สำเร็จ" }]);
+  const r = mr([{ day: "17/10/69", deposit: 5000, withdraw: 3000, fee, pending: -200, withdrawn: cash }], [{ day: "17/10/69", total: 50 }], [{ day: "17/10/69", total: 100 }]);
+  e2(r.rows[0]!.net).toBe(Math.round((r.rows[0]!.profit + r.rows[0]!.charges + r.rows[0]!.cash) * 100) / 100);
+  e2(r.rows[0]!.net).toBe(1640);
 });
