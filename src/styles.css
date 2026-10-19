@@ -50,7 +50,9 @@
   --font-display: Arial, "Noto Sans Thai", sans-serif;
   --font-mono: Arial, "Noto Sans Thai", sans-serif;
   /* Add 5 pt to typography only; retain the existing spacing scale.
-     --font-scale is the user-controlled text size multiplier (font-size control in Nav). */
+     --font-scale is the user-controlled text size multiplier (font-size control in Nav).
+     --font-shift is the user-controlled point offset from the same control (e.g. -2pt);
+     it is set inline on <html> and defaults to 0pt through the var() fallback. */
   --text-xs: calc((0.75rem + 5pt) * var(--font-scale, 1));
   --text-sm: calc((0.875rem + 5pt) * var(--font-scale, 1));
   --text-base: calc((1rem + 5pt) * var(--font-scale, 1));

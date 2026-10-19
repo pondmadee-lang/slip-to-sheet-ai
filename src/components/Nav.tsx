@@ -29,8 +29,8 @@ export function Nav() {
           <img src={winkLogo.url} alt="Wink Club" className="h-[46px] w-auto transition hover:scale-110" loading="eager" />
         </a>
         <div className="min-w-0 leading-tight">
-          <div className="font-display text-[calc((19.5px+5pt)*var(--font-scale,1))] font-semibold">ตารางเทพ</div>
-          <div className="text-[calc((11px+5pt)*var(--font-scale,1))] text-muted-foreground">ระบบบัญชีและสลิป</div>
+          <div className="font-display text-[calc((19.5px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] font-semibold">ตารางเทพ</div>
+          <div className="text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] text-muted-foreground">ระบบบัญชีและสลิป</div>
         </div>
         <nav className="ml-4 hidden flex-1 flex-wrap gap-2 text-sm xl:flex">
           {items.map((i) => <NavLink key={i.to} {...i} />)}

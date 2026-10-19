@@ -41,7 +41,7 @@ const TABS = [
 function Field({ label, col, children }: { label: string; col?: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">{col && <span className="rounded bg-secondary px-1.5 font-mono text-[calc((10px+5pt)*var(--font-scale,1))] text-foreground">{col}</span>}{label}</span>
+      <span className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">{col && <span className="rounded bg-secondary px-1.5 font-mono text-[calc((10px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] text-foreground">{col}</span>}{label}</span>
       {children}
     </label>
   );
@@ -78,7 +78,7 @@ function ManualPage() {
           <Button variant="outline" key={k} onClick={() => setTab(k)} className={`h-auto flex-col items-start whitespace-normal rounded-xl border p-3 text-left transition ${tab === k ? "border-primary bg-primary text-primary-foreground shadow-md hover:bg-primary hover:text-primary-foreground" : "border-border bg-card hover:border-primary/50"}`}>
             <I size={18} />
             <p className="mt-2 text-sm font-semibold">{label}</p>
-            <p className={`text-[calc((11px+5pt)*var(--font-scale,1))] ${tab === k ? "text-inherit" : "text-muted-foreground"}`}>{sub}</p>
+            <p className={`text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] ${tab === k ? "text-inherit" : "text-muted-foreground"}`}>{sub}</p>
           </Button>
         ))}
       </div>
