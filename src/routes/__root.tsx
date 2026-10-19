@@ -78,7 +78,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   beforeLoad: async ({ location }) => {
-    if (location.pathname === "/unlock" || location.pathname === "/nav-preview") return;
+    if (location.pathname === "/unlock") return;
     const { unlocked } = await isUnlocked();
     if (!unlocked) throw redirect({ to: "/unlock" });
   },
