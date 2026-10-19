@@ -42,13 +42,16 @@ function MonthlyPage() {
   const navigate = useNavigate({ from: "/monthly" });
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [view, setView] = useState<"month" | "day">("month");
+  const [day, setDay] = useState("");
   const [exporting, setExporting] = useState(false);
   const report = monthlyReport(data.days, data.floating ?? [], data.creditCut ?? []);
   const dayKeys = report.rows.map((r) => r.day);
-  const fi = Math.max(0, dayKeys.indexOf(from));
-  const ti = to && dayKeys.includes(to) ? dayKeys.indexOf(to) : dayKeys.length - 1;
-  const rows = report.rows.slice(Math.min(fi, ti), Math.max(fi, ti) + 1);
-  const ranged = Boolean(from || to);
+  const di = day && dayKeys.includes(day) ? dayKeys.indexOf(day) : dayKeys.length - 1;
+  const fi = view === "day" ? di : Math.max(0, dayKeys.indexOf(from));
+  const ti = view === "day" ? di : to && dayKeys.includes(to) ? dayKeys.indexOf(to) : dayKeys.length - 1;
+  const rows = di < 0 ? [] : report.rows.slice(Math.min(fi, ti), Math.max(fi, ti) + 1);
+  const ranged = view === "day" || Boolean(from || to);
   const selectedTotal = totalReport(rows);
   const exportData = async () => {
     setExporting(true);
@@ -75,11 +78,20 @@ function MonthlyPage() {
     </header>
 
     <div className="mb-7 flex flex-wrap items-center gap-2 border-b border-border pb-5">
-      <span className="text-sm text-muted-foreground">รายวัน</span>
-      <select aria-label="ตั้งแต่วันที่" value={from} onChange={(e) => setFrom(e.target.value)} className="min-w-0 max-w-full rounded-md border border-input bg-card px-3 py-2 text-sm"><option value="">ตั้งแต่วันแรก</option>{dayKeys.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}</select>
-      <span className="text-sm text-muted-foreground">ถึง</span>
-      <select aria-label="ถึงวันที่" value={to} onChange={(e) => setTo(e.target.value)} className="min-w-0 max-w-full rounded-md border border-input bg-card px-3 py-2 text-sm"><option value="">ถึงวันสุดท้าย</option>{dayKeys.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}</select>
-      {ranged && <Button variant="ghost" onClick={() => { setFrom(""); setTo(""); }}>ทั้งเดือน</Button>}
+      <div role="tablist" aria-label="มุมมอง" className="mr-2 flex rounded-lg border border-border bg-card p-1">
+        {(["month", "day"] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`rounded-md px-4 py-1.5 text-sm font-semibold ${view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{v === "month" ? "ทั้งเดือน" : "รายวัน"}</button>)}
+      </div>
+      {view === "month" ? <>
+        <span className="text-sm text-muted-foreground">ช่วงวัน</span>
+        <select aria-label="ตั้งแต่วันที่" value={from} onChange={(e) => setFrom(e.target.value)} className="min-w-0 max-w-full rounded-md border border-input bg-card px-3 py-2 text-sm"><option value="">ตั้งแต่วันแรก</option>{dayKeys.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}</select>
+        <span className="text-sm text-muted-foreground">ถึง</span>
+        <select aria-label="ถึงวันที่" value={to} onChange={(e) => setTo(e.target.value)} className="min-w-0 max-w-full rounded-md border border-input bg-card px-3 py-2 text-sm"><option value="">ถึงวันสุดท้าย</option>{dayKeys.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}</select>
+        {(from || to) && <Button variant="ghost" onClick={() => { setFrom(""); setTo(""); }}>ทั้งเดือน</Button>}
+      </> : <>
+        <Button variant="outline" size="icon" aria-label="วันก่อนหน้า" disabled={di <= 0} onClick={() => setDay(dayKeys[di - 1] ?? "")}>‹</Button>
+        <select aria-label="เลือกวัน" value={dayKeys[di] ?? ""} onChange={(e) => setDay(e.target.value)} className="min-w-0 max-w-full rounded-md border border-input bg-card px-3 py-2 text-sm">{dayKeys.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}</select>
+        <Button variant="outline" size="icon" aria-label="วันถัดไป" disabled={di >= dayKeys.length - 1} onClick={() => setDay(dayKeys[di + 1] ?? "")}>›</Button>
+      </>}
     </div>
 
     <section aria-label="ฝาก ถอน และผลกำไร" className="mb-10">
