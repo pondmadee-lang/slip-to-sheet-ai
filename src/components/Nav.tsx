@@ -26,13 +26,13 @@ export function Nav() {
     <header className="glass sticky top-2 z-30 mb-6 rounded-2xl border border-border shadow-[var(--glow)]">
       <div className="brand-row flex min-w-0 items-center gap-1 px-3 py-1.5">
         <a href="https://docs.google.com/spreadsheets/d/1ZmPRwVJA_G_XgIYHXZkO86mWIrjcsTNc0v2nX60qAKI/edit" target="_blank" rel="noreferrer" aria-label="เปิด Google Sheet ตารางเทพ" className="shrink-0">
-          <img src={winkLogo.url} alt="Wink Club" className="brand-logo h-[64px] w-auto transition hover:scale-110" loading="eager" />
+          <img src={winkLogo} alt="Wink Club" className="brand-logo h-[88px] w-auto transition hover:scale-105" loading="eager" />
         </a>
         <div className="min-w-0 shrink-0 leading-tight">
           <div className="font-display text-[calc((19.5px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] font-semibold">ตารางเทพ</div>
           <div className="text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] text-muted-foreground">ระบบบัญชีและสลิป</div>
         </div>
-        <nav className="flex min-w-0 flex-1 items-center justify-start gap-2 overflow-x-auto px-1">
+        <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1">
           {items.map((i) => <NavLink key={i.to} {...i} />)}
         </nav>
         <FontSizeControl />
@@ -45,7 +45,7 @@ export function Nav() {
 function NavLink({ to, label }: (typeof items)[number]) {
   const i = items.findIndex((x) => x.to === to);
   return (
-    <Link to={to} activeOptions={{ exact: true }} style={{ "--nav-plate-image": `url(${labels[i]})` } as CSSProperties} className="nav-plate flex shrink-0 items-center whitespace-nowrap rounded-xl font-medium" activeProps={{ className: "nav-plate-on" }}>
+    <Link to={to} activeOptions={{ exact: true }} style={{ "--nav-plate-image": `url(${labels[i]})` } as CSSProperties} className="nav-plate flex flex-1 items-center justify-center whitespace-nowrap rounded-xl font-medium" activeProps={{ className: "nav-plate-on" }}>
       {label}
     </Link>
   );
