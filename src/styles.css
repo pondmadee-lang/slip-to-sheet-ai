@@ -59,6 +59,7 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-surface: var(--destructive-surface);
+  --color-primary-soft: var(--primary-soft);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -115,6 +116,8 @@
   --popover-foreground: oklch(0.98 0 0);
   --primary: oklch(0.59 0.24 18);
   --primary-foreground: oklch(0.98 0.01 18);
+  /* Lighter red for accent text and icons on the black background (deep --primary is for fills). */
+  --primary-soft: oklch(0.75 0.15 18);
   --secondary: oklch(0.18 0 0);
   --secondary-foreground: oklch(0.95 0 0);
   --muted: oklch(0.16 0 0);
