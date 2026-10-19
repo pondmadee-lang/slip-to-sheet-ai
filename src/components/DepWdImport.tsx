@@ -79,8 +79,8 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
         }
         const xd = k === "deposit" ? p.p.crossDay?.items : undefined;
         if (xd?.length) {
-          const xr = await saveXd({ data: { tab, author: "นำเข้าฝาก", items: crossDayEntries(xd, accounts).map(({ xferDay, amount, name, ref }) => ({ xferDay, amount, name, ref })) } });
-          cutMsg += ` · คงค้างข้ามวัน ลงใหม่ ${xr.added} แถว${xr.skipped ? ` (มีแล้ว ${xr.skipped})` : ""}${xr.missing.length ? ` · ไม่พบแท็บ ${xr.missing.join(", ")}` : ""}`;
+          const xr = await saveXd({ data: { tab, author: "นำเข้าฝาก", items: crossDayEntries(xd, accounts).map(({ xferDay, doneDay, amount, name, ref }) => ({ xferDay, doneDay, amount, name, ref })) } });
+          cutMsg += ` · คงค้างข้ามวัน ลงใหม่ ${xr.added} แถว${xr.skipped ? ` (มีแล้ว ${xr.skipped})` : ""}${xr.missing.length ? ` · แท็บ ${xr.missing.join(", ")} ยังไม่มี จะลงเมื่อดึงวันนั้น` : ""}`;
         }
         setStatus((s) => ({ ...s, [k]: { s: "done", msg: `คอลัมน์ ${r.col} · ${r.written} บัญชี${cutMsg}` } }));
       } catch (e) { setStatus((s) => ({ ...s, [k]: { s: "error", msg: (e as Error).message } })); }
@@ -178,7 +178,7 @@ function Box({ kind, text, parsed, onChange, onClear }: { kind: BoKind; text: st
         <p className="mt-2 text-sm text-destructive">หาคอลัมน์บัญชีหรือยอดเงินไม่เจอ (หัวตาราง: {parsed.p.headers.join(", ")})</p>
       ) : (<>
         {parsed.p.depositFilter && <p className="mt-2 text-xs text-muted-foreground">เวลาเติม {parsed.p.depositFilter.day} · ตัดออก {parsed.p.depositFilter.excluded} รายการ</p>}
-        {parsed.p.crossDay && parsed.p.crossDay.count > 0 && <p className="mt-2 rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-sm font-medium text-destructive">⚠ มียอดโอนข้ามวัน {fmtBaht(parsed.p.crossDay.total)} บาท ({parsed.p.crossDay.count} รายการ) — เมื่อบันทึก ระบบจะลง +ยอดในรายการคงค้างวันที่โอน และ −ยอดในวันนี้ให้อัตโนมัติ</p>}
+        {parsed.p.crossDay && parsed.p.crossDay.count > 0 && <p className="mt-2 rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-sm font-medium text-destructive">⚠ มียอดโอนข้ามวัน {fmtBaht(parsed.p.crossDay.total)} บาท ({parsed.p.crossDay.count} รายการ) — เมื่อบันทึก ระบบจะลง +ยอดในรายการคงค้างวันที่โอน และ −ยอดในวันที่เติมสำเร็จให้อัตโนมัติ (ไม่ลงซ้ำ)</p>}
         {parsed.p.floating && <p className="mt-2 text-xs text-muted-foreground">ฝากลอย SOS {parsed.p.floating.count} รายการ · รวม <span className={`font-mono ${amtTone(parsed.p.floating.total)}`}>+{fmtBaht(parsed.p.floating.total)}</span> ฿ — บันทึกพร้อมยอดฝาก ไม่เข้าบัญชีใด</p>}
         {parsed.p.creditCut && <p className="mt-2 text-xs text-destructive">ตัดเครดิต (ไม่มีเลขบัญชี) {parsed.p.creditCut.count} รายการ · รวม <span className={`font-mono ${amtTone(-Math.abs(parsed.p.creditCut.total))}`}>{fmtBaht(parsed.p.creditCut.total)}</span> ฿ — บันทึกแยก ไม่เข้าบัญชีใด</p>}
         <p className="my-2 text-sm text-muted-foreground">{parsed.p.summed ? `${parsed.totals.reduce((s, t) => s + t.count, 0)} รายการ` : `${parsed.p.rows.length} แถว`} · รวม <span className={`font-mono text-foreground ${amtTone(total)}`}>{fmtBaht(total)}</span> ฿</p>

@@ -146,24 +146,25 @@ export function filterCrossDay(p: { headers: string[]; rows: string[][] }, day: 
   const accCol = Math.max(...hits, 0) > 0 ? hits.indexOf(Math.max(...hits)) : -1;
   const refCol = h.findIndex((x) => x.includes("refer") || x.includes("อ้างอิง") || x === "ref");
   let total = 0, count = 0;
-  const items: { xferDay: string; amount: number; acc: string; ref: string }[] = [];
+  const items: { xferDay: string; doneDay: string; amount: number; acc: string; ref: string }[] = [];
   if (timeCol < 0 || xferCol < 0 || amtCol < 0) return { total, count, items };
   for (const r of p.rows) {
     if (r.some((c) => /bonus|โบนัส/i.test(c || ""))) continue;
     if (statusCol >= 0 && (r[statusCol] || "").trim() !== "เติมเงินแล้ว") continue;
     if (!/[1-9]/.test(r[xferCol] || "")) continue;
     const xd = toDay(r[xferCol] || "");
-    if (!xd || toDay(r[timeCol] || "") !== day || xd === day) continue;
+    const dd = toDay(r[timeCol] || "");
+    if (!xd || !dd || xd === dd || (dd !== day && xd !== day)) continue;
     const v = Math.abs(parseFloat((r[amtCol] || "").replace(/[^\d.-]/g, "")) || 0);
     if (!v) continue;
     total = Math.round((total + v) * 100) / 100; count++;
-    items.push({ xferDay: xd, amount: v, acc: accCol >= 0 ? (r[accCol] || "").trim() : "", ref: refCol >= 0 ? (r[refCol] || "").trim() : "" });
+    items.push({ xferDay: xd, doneDay: dd, amount: v, acc: accCol >= 0 ? (r[accCol] || "").trim() : "", ref: refCol >= 0 ? (r[refCol] || "").trim() : "" });
   }
   return { total, count, items };
 }
 
 /** Resolve cross-day items to master account names (unmatched → ""). */
-export function crossDayEntries(items: { xferDay: string; amount: number; acc: string; ref: string }[], accounts: MasterAccount[]) {
+export function crossDayEntries(items: { xferDay: string; doneDay?: string; amount: number; acc: string; ref: string }[], accounts: MasterAccount[]) {
   return items.map((it) => ({ ...it, name: findAccount(accounts, it.acc)?.name ?? "" }));
 }
 
