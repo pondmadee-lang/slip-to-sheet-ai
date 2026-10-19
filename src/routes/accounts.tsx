@@ -123,7 +123,7 @@ function AccountForm({ account, onClose, onDone }: { account: MasterAccount | nu
       </div>
       <div className="mt-3 flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">จะบันทึกเป็น: <span className={`font-mono bank-text ${bankClass(bank)}`}>{preview || "—"}</span></p>
-        <button disabled={busy || !person.trim()} className="flex h-10 items-center gap-1 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={14} className="animate-spin" />}บันทึก</button>
+        <button disabled={busy || !person.trim()} className="flex h-10 items-center gap-1 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">{busy && <Loader2 size={14} className="animate-spin" />}บันทึก</button>
       </div>
     </form>
   );
@@ -139,5 +139,5 @@ function DeleteButton({ account, usedToday, onDone }: { account: MasterAccount; 
     try { await del({ data: { name: account.name } }); toast.success("ลบบัญชีแล้ว", { description: account.name }); onDone(); }
     catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
-  return <button onClick={run} disabled={busy} aria-label="ลบ" className="inline-flex items-center gap-1.5 rounded-lg border border-destructive bg-destructive font-medium text-destructive-foreground shadow-sm hover:opacity-90 disabled:opacity-50 p-1.5">{busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}</button>;
+  return <button onClick={run} disabled={busy} aria-label="ลบ" className="inline-flex items-center gap-1.5 rounded-lg border border-destructive bg-destructive-surface font-medium text-destructive-foreground shadow-sm hover:opacity-90 disabled:opacity-50 p-1.5">{busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}</button>;
 }

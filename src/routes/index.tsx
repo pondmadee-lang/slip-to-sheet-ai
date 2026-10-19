@@ -77,7 +77,7 @@ function Page() {
                 {data.tabs.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
               <Button variant="outline" aria-label="วันถัดไป" disabled={data.tabs.indexOf(data.today) < 0 || data.tabs.indexOf(data.today) >= data.tabs.length - 1} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) + 1] ?? "")} className="grid h-7 w-7 p-0 place-items-center rounded-md border border-border bg-card hover:bg-accent disabled:opacity-40"><ChevronsRight size={16} /></Button>
-              {data.today !== data.realToday && <Button variant="outline" onClick={() => setView("")} className="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">กลับวันนี้</Button>}
+              {data.today !== data.realToday && <Button variant="outline" onClick={() => setView("")} className="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary-soft">กลับวันนี้</Button>}
             </span>
             {!data.hasToday && <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-xs">ยังไม่มี — จะสร้างจาก ต้นฉบับ เมื่อบันทึกครั้งแรก</span>}
           </p>
@@ -108,7 +108,7 @@ function Panel({ title, icon, children, right }: { title: string; icon: React.Re
   return (
     <section className="py-4">
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><span className="text-primary">{icon}</span>{title}</h2>
+        <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><span className="text-primary-soft">{icon}</span>{title}</h2>
         {right}
       </div>
       {children}
@@ -151,7 +151,7 @@ function Transactions({ tab, items, accounts, onDone }: { tab: string; items: Le
                     <span className="font-mono text-xs text-muted-foreground">{t.time} · แถว {t.row}</span>
                     <span className={`rounded-full px-2 py-0.5 text-xs ${t.status === "สำเร็จ" ? "bg-success/15 text-success" : "bg-secondary"}`}>{t.status || "—"}</span>
                   </div>
-                  <p className="mt-1 truncate text-sm"><span className="text-primary">{t.fromType}</span> {t.from}{t.to && <> → {t.to}</>}</p>
+                  <p className="mt-1 truncate text-sm"><span className="text-primary-soft">{t.fromType}</span> {t.from}{t.to && <> → {t.to}</>}</p>
                   <p className={`font-mono text-sm ${amtTone(amtOf(t.out || t.in) ?? 0)}`}>{t.out || t.in}</p>
                 </Button>
                 {open === t.row && (<>
@@ -164,7 +164,7 @@ function Transactions({ tab, items, accounts, onDone }: { tab: string; items: Le
                   </dl>
                   <div className="mt-2 flex gap-2">
                     <Button variant="outline" onClick={() => setEdit(t.row)} className="flex items-center gap-1 rounded-lg border border-border px-3 py-1 text-xs hover:bg-accent"><Pencil size={12} />แก้ไข</Button>
-                    <Button variant="outline" onClick={() => remove(t)} className="inline-flex items-center gap-1.5 rounded-lg border border-destructive bg-destructive font-medium text-destructive-foreground shadow-sm hover:opacity-90 disabled:opacity-50 px-3 py-1 text-xs"><Trash2 size={14} />ลบ</Button>
+                    <Button variant="outline" onClick={() => remove(t)} className="inline-flex items-center gap-1.5 rounded-lg border border-destructive bg-destructive-surface font-medium text-destructive-foreground shadow-sm hover:opacity-90 disabled:opacity-50 px-3 py-1 text-xs"><Trash2 size={14} />ลบ</Button>
                   </div>
                 </>)}
               </>)}
@@ -207,7 +207,7 @@ function TxEditor({ tab, t, onClose, onDone }: { tab: string; t: LedgerTx; onClo
       </div>
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={onClose} className="rounded-lg border border-border px-3 py-1.5 text-xs">ยกเลิก</Button>
-        <Button variant="outline" onClick={save} disabled={busy || !from || toNum(amount) <= 0 || !/^\d{2}:\d{2}$/.test(time)} className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={12} className="animate-spin" />}บันทึก</Button>
+        <Button variant="outline" onClick={save} disabled={busy || !from || toNum(amount) <= 0 || !/^\d{2}:\d{2}$/.test(time)} className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">{busy && <Loader2 size={12} className="animate-spin" />}บันทึก</Button>
       </div>
     </div>
   );
@@ -237,7 +237,7 @@ function CarryButton({ tab, onDone }: { tab: string; onDone: () => void }) {
       <Button variant="outline" onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
         {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}ดึงยอดยก
       </Button>
-      <Button variant="outline" onClick={wipe} disabled={busy} className="h-9 rounded-lg bg-destructive px-3 text-sm text-destructive-foreground hover:opacity-90 disabled:opacity-50">ลบยอดยก</Button>
+      <Button variant="outline" onClick={wipe} disabled={busy} className="h-9 rounded-lg bg-destructive-surface px-3 text-sm text-destructive-foreground hover:opacity-90 disabled:opacity-50">ลบยอดยก</Button>
     </>
   );
 }
@@ -276,7 +276,7 @@ function ClearDepWd({ tab }: { tab: string }) {
   return (
     <div className="flex flex-wrap items-center gap-1">
       {([["deposit", "ลบฝาก"], ["withdraw", "ลบถอน"]] as const).map(([k, l]) => (
-        <Button variant="outline" key={k} disabled={busy} onClick={() => go(k)} className="flex h-9 items-center gap-1 rounded-lg border border-destructive/50 bg-background px-3 text-sm text-destructive hover:bg-destructive/10 disabled:opacity-50">
+        <Button variant="outline" key={k} disabled={busy} onClick={() => go(k)} className="flex h-9 items-center gap-1 rounded-lg border border-destructive/50 bg-card px-3 text-sm text-destructive hover:bg-destructive/10 disabled:bg-secondary disabled:text-muted-foreground">
           {busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}{l}
         </Button>
       ))}

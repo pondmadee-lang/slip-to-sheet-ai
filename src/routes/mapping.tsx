@@ -92,7 +92,7 @@ function Simulator({ accounts }: { accounts: MasterAccount[] }) {
   const hit = num || name ? matchAccount(accounts, { number: num, bank, name, issuer }) : undefined;
   return (
     <section className="mt-6 rounded-2xl border border-border bg-card p-4 sm:p-5">
-      <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-semibold"><FlaskConical size={18} className="text-primary" />ทดสอบจับคู่</h2>
+      <h2 className="mb-3 flex items-center gap-2 font-display text-lg font-semibold"><FlaskConical size={18} className="text-primary-soft" />ทดสอบจับคู่</h2>
       <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-4 [&>input]:min-w-0 [&>select]:min-w-0">
         <select value={issuer} onChange={(e) => setIssuer(e.target.value)} aria-label="สลิปออกโดยธนาคาร" className={`h-10 rounded-lg border border-input bg-background px-2 text-sm ${bankClass(issuer)} bank-field`}>
           {["KBANK", "SCB", "KTB", "BBL", "GSB", "TTB", "BAY"].map((b) => <option key={b} value={b}>สลิปจาก {b}</option>)}
@@ -104,7 +104,7 @@ function Simulator({ accounts }: { accounts: MasterAccount[] }) {
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="ชื่อบนสลิป (ไม่บังคับ)" className={`h-10 rounded-lg border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring ${bankClass(bank)} bank-field`} />
       </div>
       {hit !== undefined && (
-        <p className={`mt-3 rounded-lg px-3 py-2 text-sm ${hit ? "bg-primary/15 text-primary" : "bg-destructive/15 text-destructive"}`}>
+        <p className={`mt-3 rounded-lg px-3 py-2 text-sm ${hit ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>
           {hit ? `✓ จับคู่ได้: U${hit.row} — ${hit.name}` : "✗ ไม่พบบัญชี หรือมีหลายบัญชีที่ตรงกัน"}
         </p>
       )}

@@ -71,7 +71,7 @@ function ManualPage() {
         <select aria-label="เลือกวัน" value={shown} onChange={(e) => setDay(e.target.value === data.realToday ? "" : e.target.value)} className="h-9 rounded-lg border border-input bg-card px-2 font-mono text-foreground">
           {days.map((t) => <option key={t} value={t}>{t}{t === data.realToday ? " (วันนี้)" : ""}</option>)}
         </select>
-        {day && <button type="button" onClick={() => setDay("")} className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary">กลับวันนี้</button>}
+        {day && <button type="button" onClick={() => setDay("")} className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary-soft">กลับวันนี้</button>}
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-3">
         {TABS.map(({ k, label, sub, icon: I }) => (
@@ -219,7 +219,7 @@ function MoveForm({ kind, accounts, day }: { kind: "withdraw" | "transfer"; acco
         <Field label="ค่าธรรมเนียม (ถ้ามี)"><input type="number" min="0" step="0.01" value={fee} onChange={(e) => setFee(e.target.value)} className={`${inp} font-mono`} /></Field>
       </div>
       <div className="mt-4 flex gap-2">
-        <button disabled={busy} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />}{editing ? `บันทึกการแก้ไขแถว ${editing.row}` : kind === "withdraw" ? "บันทึกกดเงิน" : "บันทึกย้ายเงิน"}</button>
+        <button disabled={busy} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">{busy && <Loader2 size={16} className="animate-spin" />}{editing ? `บันทึกการแก้ไขแถว ${editing.row}` : kind === "withdraw" ? "บันทึกกดเงิน" : "บันทึกย้ายเงิน"}</button>
         {editing && <button type="button" onClick={() => { setEditing(null); setAmount(""); setFee(""); setTime(""); }} className="flex h-11 items-center gap-1 rounded-xl border border-border px-4 text-sm"><X size={14} />ยกเลิก</button>}
       </div>
       {editing && <p className="mt-2 text-xs text-muted-foreground">กำลังแก้ไขแถว {editing.row} · เวลาว่างไว้ = เวลาเดิม</p>}
@@ -260,7 +260,7 @@ function RowActions({ onEdit, onDelete, disabled }: { onEdit: () => void; onDele
   return (
     <span className="inline-flex gap-1">
       <button type="button" disabled={disabled} onClick={onEdit} aria-label="แก้ไข" className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs hover:bg-secondary disabled:opacity-50"><Pencil size={12} />แก้ไข</button>
-      <button type="button" disabled={disabled} onClick={onDelete} aria-label="ลบ" className="inline-flex items-center gap-1.5 rounded-lg border border-destructive bg-destructive font-medium text-destructive-foreground shadow-sm hover:opacity-90 disabled:opacity-50 px-3 py-1 text-xs"><Trash2 size={14} />ลบ</button>
+      <button type="button" disabled={disabled} onClick={onDelete} aria-label="ลบ" className="inline-flex items-center gap-1.5 rounded-lg border border-destructive bg-destructive-surface font-medium text-destructive-foreground shadow-sm hover:opacity-90 disabled:opacity-50 px-3 py-1 text-xs"><Trash2 size={14} />ลบ</button>
     </span>
   );
 }

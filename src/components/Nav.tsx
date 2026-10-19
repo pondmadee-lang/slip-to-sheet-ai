@@ -24,7 +24,7 @@ export function Nav() {
   const out = async () => { await lock(); await router.invalidate(); await router.navigate({ to: "/unlock" }); };
   return (
     <header className="glass sticky top-2 z-30 mb-6 rounded-2xl border border-border shadow-[var(--glow)]">
-      <div className="flex items-center gap-3 px-3 pt-3 sm:pb-3">
+      <div className="flex items-center gap-3 px-3 pt-3">
         <a href="https://docs.google.com/spreadsheets/d/1ZmPRwVJA_G_XgIYHXZkO86mWIrjcsTNc0v2nX60qAKI/edit" target="_blank" rel="noreferrer" aria-label="เปิด Google Sheet ตารางเทพ" className="shrink-0">
           <img src={winkLogo.url} alt="Wink Club" className="h-[46px] w-auto transition hover:scale-110" loading="eager" />
         </a>
@@ -32,13 +32,10 @@ export function Nav() {
           <div className="font-display text-[calc((19.5px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] font-semibold">ตารางเทพ</div>
           <div className="text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] text-muted-foreground">ระบบบัญชีและสลิป</div>
         </div>
-        <nav className="ml-4 hidden min-w-0 flex-1 gap-2 overflow-x-auto text-sm xl:flex">
-          {items.map((i) => <NavLink key={i.to} {...i} />)}
-        </nav>
         <FontSizeControl />
-        <Button variant="outline" onClick={out} className="flex shrink-0 items-center gap-1 rounded-lg px-3 py-1.5 text-sm"><Lock size={14} />ล็อก</Button>
+        <Button variant="outline" onClick={out} aria-label="ล็อกเว็บ" className="flex shrink-0 items-center gap-1 rounded-lg px-3 py-1.5 text-sm"><Lock size={14} />ล็อก</Button>
       </div>
-      <nav className="flex gap-2 overflow-x-auto px-3 pb-3 pt-3 text-sm xl:hidden">
+      <nav className="mt-2 flex min-w-0 gap-1.5 overflow-x-auto px-3 pb-3 text-sm">
         {items.map((i) => <NavLink key={i.to} {...i} />)}
       </nav>
     </header>
@@ -104,7 +101,7 @@ function FontSizeControl() {
           <div className="absolute right-0 top-full z-40 mt-2 w-52 rounded-xl border border-border bg-card p-1.5 shadow-xl">
             <p className="px-2 py-1 text-xs text-muted-foreground">ขนาดตัวอักษร</p>
             {FONT_SIZES.map((f) => (
-              <button key={f.v} onClick={() => apply(f.v)} className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-sm hover:bg-accent ${scale === f.v ? "text-primary" : ""}`}>
+              <button key={f.v} onClick={() => apply(f.v)} className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-sm hover:bg-accent ${scale === f.v ? "text-primary-soft" : ""}`}>
                 <span className="font-semibold" style={{ fontSize: `calc((0.875rem + 5pt + ${shift}pt) * ${f.v})` }}>Aa</span>
                 <span className="flex items-center gap-1">{f.label}{scale === f.v && <Check size={13} />}</span>
               </button>

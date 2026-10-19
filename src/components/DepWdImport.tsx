@@ -110,7 +110,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
             </div>
 
             <section className="mt-4 rounded-xl border border-border bg-background/50 p-3">
-              <h4 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Bookmark size={15} className="text-primary" />ขั้นที่ 1 · ติดตั้งบุ๊กมาร์ก (ครั้งเดียว)</h4>
+              <h4 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Bookmark size={15} className="text-primary-soft" />ขั้นที่ 1 · ติดตั้งบุ๊กมาร์ก (ครั้งเดียว)</h4>
               <p className="mb-2 text-xs text-muted-foreground">ลากปุ่มด้านล่างไปวางที่แถบบุ๊กมาร์กของเบราว์เซอร์</p>
               <div className="flex flex-wrap gap-2"><BookmarkletLink kind="deposit" /><BookmarkletLink kind="withdraw" /></div>
               <p className="mt-2 text-xs text-muted-foreground">ถ้าลากไม่ได้: คลิกขวาที่แถบบุ๊กมาร์ก → เพิ่มหน้า → ตั้งชื่อ "ดึงไปตารางเทพ" แล้ววางโค้ดนี้ในช่อง URL</p>
@@ -136,7 +136,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
                   {(tabs.length ? tabs : [today]).map((t) => <option key={t} value={t}>{t}{t === today ? " (วันนี้)" : ""}</option>)}
                 </select>
               </label>
-              <button onClick={runAll} disabled={!anyData || running} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-medium text-primary-foreground disabled:opacity-50">
+              <button onClick={runAll} disabled={!anyData || running} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-medium text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">
                 {running ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}บันทึกฝาก+ถอนพร้อมกัน
               </button>
             </div>
@@ -151,10 +151,10 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
                   return (
                     <li key={k} className="flex items-center gap-3 rounded-lg border border-border p-3 text-sm">
                       <span className="w-5">
-                        {st.s === "saving" ? <Loader2 size={16} className="animate-spin text-primary" /> : st.s === "done" ? <CheckCircle2 size={16} className="text-primary" /> : st.s === "error" ? <XCircle size={16} className="text-destructive" /> : <Circle size={16} className="text-muted-foreground" />}
+                        {st.s === "saving" ? <Loader2 size={16} className="animate-spin text-primary-soft" /> : st.s === "done" ? <CheckCircle2 size={16} className="text-success" /> : st.s === "error" ? <XCircle size={16} className="text-destructive" /> : <Circle size={16} className="text-muted-foreground" />}
                       </span>
                       <span className="flex-1">{LABEL[k]}<span className="block text-xs text-muted-foreground">{st.msg ?? (ok(p) ? `${n} บัญชี · รอบันทึก` : "ไม่มีข้อมูล — จะข้าม")}</span></span>
-                      <span className={`text-xs font-medium ${st.s === "done" ? "text-primary" : st.s === "error" ? "text-destructive" : "text-muted-foreground"}`}>{({ idle: "รอ", saving: "กำลังดึง…", done: "เสร็จแล้ว", error: "ผิดพลาด", skip: "ข้าม" })[st.s]}</span>
+                      <span className={`text-xs font-medium ${st.s === "done" ? "text-success" : st.s === "error" ? "text-destructive" : "text-muted-foreground"}`}>{({ idle: "รอ", saving: "กำลังดึง…", done: "เสร็จแล้ว", error: "ผิดพลาด", skip: "ข้าม" })[st.s]}</span>
                     </li>
                   );
                 })}
