@@ -63,7 +63,7 @@ function ManualPage() {
   const shown = day || data.realToday;
   const days = data.tabs.includes(data.realToday) ? data.tabs : [...data.tabs, data.realToday];
   return (
-    <div className="mx-auto max-w-4xl px-4 pb-16 pt-6 sm:px-6">
+    <div className="w-full px-4 pb-16 pt-6 sm:px-6">
       <Nav />
       <div className="flex items-center justify-between gap-3"><h1 className="font-display text-3xl font-bold">ลงรายการทั้งหมด</h1><PageSticker name="cat" className="rotate-6" /></div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">

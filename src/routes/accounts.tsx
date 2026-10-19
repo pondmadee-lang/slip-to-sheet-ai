@@ -45,7 +45,7 @@ function AccountsPage() {
   const list = data.accounts.filter((a) => (bank === "ทั้งหมด" || a.bank === bank) && (!q || a.name.toLowerCase().includes(q.toLowerCase())));
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
+    <div className="w-full px-4 pb-16 pt-6 sm:px-6">
       <Nav />
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>

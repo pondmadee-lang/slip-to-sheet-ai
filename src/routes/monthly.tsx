@@ -57,7 +57,7 @@ function MonthlyPage() {
     finally { setExporting(false); }
   };
 
-  return <div className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6">
+  return <div className="w-full px-4 pb-16 pt-6 sm:px-6">
     <Nav />
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
