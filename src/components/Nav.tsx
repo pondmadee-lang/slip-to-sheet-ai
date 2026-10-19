@@ -32,11 +32,11 @@ export function Nav() {
           <div className="font-display text-[calc((19.5px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] font-semibold">ตารางเทพ</div>
           <div className="text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] text-muted-foreground">ระบบบัญชีและสลิป</div>
         </div>
-        <nav className="flex min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto px-1 text-sm">
+        <nav className="flex min-w-0 flex-1 items-center justify-center gap-0.5 overflow-x-auto px-1 text-sm">
           {items.map((i) => <NavLink key={i.to} {...i} />)}
         </nav>
         <FontSizeControl />
-        <Button variant="outline" onClick={out} aria-label="ล็อกเว็บ" className="flex shrink-0 items-center gap-1 rounded-lg px-3 py-1.5 text-sm"><Lock size={14} />ล็อก</Button>
+        <Button variant="outline" onClick={out} aria-label="ล็อกเว็บ" className="flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm"><Lock size={14} />ล็อก</Button>
       </div>
     </header>
   );
@@ -45,8 +45,8 @@ export function Nav() {
 function NavLink({ to, label, icon: Icon }: (typeof items)[number]) {
   const i = items.findIndex((x) => x.to === to);
   return (
-    <Link to={to} activeOptions={{ exact: true }} style={{ "--nav-plate-image": `url(${labels[i]})` } as CSSProperties} className="nav-plate flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-1.5 font-medium" activeProps={{ className: "nav-plate-on" }}>
-      <Icon size={15} />{label}
+    <Link to={to} activeOptions={{ exact: true }} style={{ "--nav-plate-image": `url(${labels[i]})` } as CSSProperties} className="nav-plate flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl font-medium" activeProps={{ className: "nav-plate-on" }}>
+      <Icon size={14} />{label}
     </Link>
   );
 }
