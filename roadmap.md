@@ -53,3 +53,5 @@
 - [x] Change the login (/unlock) theme accent from orange to red, including everything inside the login card
 - [x] Keep the header nav as one horizontal row at every width (no wrapping, no overlap on the title)
 - [x] Move the sultan-cat sticker to the top of the login card (/unlock)
+
+- [x] Apply the deep vivid red accent site-wide (buttons, nav, glows, rings) while keeping green positive / warm-red negative / white zero amounts distinct and readable; delete fills use the darker danger surface for readable labels
