@@ -282,18 +282,10 @@ html { font-size: 18.67px; }
 @keyframes beam-spin { to { --angle: 360deg; } }
 @keyframes btn-shimmer { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
 
-/* Site-wide backdrop: the neon red frame, a very light scrim for text
-   readability, and a faint red grid. The frame stretches to the window so all
-   four rails stay visible at any window shape. */
-.cyber-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; contain: strict;
-  --bg-grid: oklch(0.5 0.22 25);
-  background-image: linear-gradient(color-mix(in oklab, var(--background) 6%, transparent), color-mix(in oklab, var(--background) 6%, transparent)),
-    linear-gradient(to right, color-mix(in oklab, var(--bg-grid) 4%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklab, var(--bg-grid) 4%, transparent) 1px, transparent 1px),
-    url("./assets/bg-frame.png");
-  background-size: auto, 28px 28px, 28px 28px, 100% 100%;
-  background-position: center, center, center, center;
-  background-repeat: repeat, repeat, repeat, no-repeat; }
+/* Site-wide backdrop: pure black, the colour of the reference image the user
+   sent. No photo and no grid — the deep red accents and card glows carry the
+   look, and nothing has to be decoded or painted behind the text. */
+.cyber-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: var(--background); }
 .cyber-bg + * { position: relative; z-index: 1; }
 
 /* Border beam on every main card (only the thin masked ring repaints) */
