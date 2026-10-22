@@ -1,7 +1,8 @@
 // Pure parsing of rows copied from the back-office site (bookmarklet) into per-account deposit/withdraw totals.
 import { normalizeBank, toNum, type MasterAccount } from "./ledger";
 
-export type BoPayload = { title: string; headers: string[]; rows: string[][]; crossDay?: { total: number; count: number; items?: { xferDay: string; amount: number; acc: string; ref: string }[] }; summed?: boolean; creditCut?: { total: number; count: number }; floating?: { total: number; count: number }; depositFilter?: { version: 1; day: string; included: number; excluded: number } };
+export type CrossDayItem = { xferDay: string; doneDay?: string; xferTime?: string; doneTime?: string; amount: number; acc: string; ref: string };
+export type BoPayload = { title: string; headers: string[]; rows: string[][]; crossDay?: { total: number; count: number; items?: CrossDayItem[] }; summed?: boolean; creditCut?: { total: number; count: number }; floating?: { total: number; count: number }; depositFilter?: { version: 1; day: string; included: number; excluded: number } };
 export type BoKind = "deposit" | "withdraw";
 
 // Withdraw page: "BANK/ชื่อ/เลข"; deposit page: "to:bank เลข/ชื่อ"
@@ -123,9 +124,10 @@ export function filterFloating(p: { headers: string[]; rows: string[][] }, day: 
 }
 export type FloatingPayload = ReturnType<typeof filterFloating>;
 
-/** Cross-day transfers: completed non-bonus top-ups filled on `day` whose transfer date is a different day.
- * Notice only — the user enters them as pending manually. Self-contained (embedded in bookmarklet). */
+/** Open unfinished transfers on their transfer day; close completed cross-day transfers on the fill day.
+ * Self-contained for embedding in the bookmarklet. */
 export function filterCrossDay(p: { headers: string[]; rows: string[][] }, day: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("เลือกวันที่สำหรับยอดคงค้างก่อน");
   const h = p.headers.map((x) => x.replace(/\s+/g, "").toLowerCase());
   const timeCol = h.findIndex((x) => x.includes("เวลาเติม"));
   const xferCol = h.findIndex((x) => x.includes("เวลาโอน"));
@@ -146,19 +148,21 @@ export function filterCrossDay(p: { headers: string[]; rows: string[][] }, day: 
   const accCol = Math.max(...hits, 0) > 0 ? hits.indexOf(Math.max(...hits)) : -1;
   const refCol = h.findIndex((x) => x.includes("refer") || x.includes("อ้างอิง") || x === "ref");
   let total = 0, count = 0;
-  const items: { xferDay: string; doneDay: string; amount: number; acc: string; ref: string }[] = [];
-  if (timeCol < 0 || xferCol < 0 || amtCol < 0) return { total, count, items };
+  const items: CrossDayItem[] = [];
+  if (xferCol < 0 || amtCol < 0 || statusCol < 0) return { total, count, items };
   for (const r of p.rows) {
     if (r.some((c) => /bonus|โบนัส/i.test(c || ""))) continue;
-    if (statusCol >= 0 && (r[statusCol] || "").trim() !== "เติมเงินแล้ว") continue;
+    const status = (r[statusCol] || "").trim();
+    if (/ยกเลิก|ปฏิเสธ|ไม่สำเร็จ|cancel|reject|fail/i.test(status)) continue;
     if (!/[1-9]/.test(r[xferCol] || "")) continue;
     const xd = toDay(r[xferCol] || "");
-    const dd = toDay(r[timeCol] || "");
-    if (!xd || !dd || xd === dd || (dd !== day && xd !== day)) continue;
+    const dd = status === "เติมเงินแล้ว" ? toDay(r[timeCol] || "") : "";
+    if (!xd || (dd && (xd >= dd || (dd !== day && xd !== day))) || (!dd && xd !== day)) continue;
     const v = Math.abs(parseFloat((r[amtCol] || "").replace(/[^\d.-]/g, "")) || 0);
     if (!v) continue;
     total = Math.round((total + v) * 100) / 100; count++;
-    items.push({ xferDay: xd, doneDay: dd, amount: v, acc: accCol >= 0 ? (r[accCol] || "").trim() : "", ref: refCol >= 0 ? (r[refCol] || "").trim() : "" });
+    const time = (s: string) => s.match(/[ T](\d{2}:\d{2})/)?.[1];
+    items.push({ xferDay: xd, ...(dd ? { doneDay: dd, doneTime: time(r[timeCol] || "") } : {}), xferTime: time(r[xferCol] || ""), amount: v, acc: accCol >= 0 ? (r[accCol] || "").trim() : "", ref: refCol >= 0 ? (r[refCol] || "").trim() : "" });
   }
   return { total, count, items };
 }
