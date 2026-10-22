@@ -1,3 +1,4 @@
+- [x] Support provisional cross-day pending and close only when completion day is imported; 43 tests passed, unlocked pending-only import preview verified, existing sheet entries read without live mutations.
 - [x] Add three live Google Sheet summary tabs: merged deposit/withdraw/profit, signed pending plus fees, and cash; source totals and month selection verified.
 - [x] Restyle main Google Sheet tables and template; source transactions and balances confirmed unchanged.
 - [x] Rename daily tabs to DD/MM/YY from day 1

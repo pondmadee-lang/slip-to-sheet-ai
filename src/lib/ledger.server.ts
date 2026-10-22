@@ -335,22 +335,55 @@ export async function writeFloatingImport(i: { tab: string; total: number; count
   return (await import("./summary-extras.server")).writeSummaryExtra(i);
 }
 
-/** Cross-day transfers: +amount pending on the transfer day, −amount on the top-up day; skipped when the detail key already exists. */
-export async function addCrossDayPending(i: { tab: string; author: string; items: { xferDay: string; doneDay?: string; amount: number; name: string; ref: string }[] }) {
+/** Stable reference keys survive provisional → completed imports. Never post a future closing amount. */
+export async function addCrossDayPending(i: { tab: string; author: string; items: { xferDay: string; doneDay?: string | undefined; xferTime?: string | undefined; doneTime?: string | undefined; amount: number; name: string; ref: string }[] }) {
+  const { importDay } = await import("./backoffice");
+  const selected = importDay(i.tab);
+  if (!selected) throw new Error("วันที่นำเข้าไม่ถูกต้อง");
   const tabOf = (iso: string) => { const [y, m, d] = iso.split("-"); return `${d}/${m}/${String((Number(y) + 543) % 100).padStart(2, "0")}`; };
-  let added = 0, skipped = 0; const missing: string[] = [];
-  for (const it of i.items) {
-    const xfer = tabOf(it.xferDay);
-    const fill = tabOf(it.doneDay || importDayIso(i.tab));
-    const key = `ข้ามวัน ${it.ref || it.amount.toFixed(2)} โอน ${xfer} เติม ${fill}`;
-    for (const [tab, amount] of [[xfer, it.amount], [fill, -it.amount]] as const) {
-      const [rows = []] = await sheets.batchGet([sheets.rng(tab, "N2:S534")], true).catch(() => [null] as never);
-      if (!rows) { missing.push(tab); continue; }
-      if (rows.some((r) => String(r[4] ?? "") === key && Math.abs(toNum(r[5]) - amount) < 0.005)) { skipped++; continue; }
-      await addPending({ author: i.author, account: it.name, type: "โอนข้ามวัน", detail: key, amount, tab });
-      added++;
+  return sheets.serialize(async () => {
+    const titles = (await sheets.listTabs()).map((t) => t.title);
+    let added = 0, skipped = 0;
+    const missing = new Set<string>(), unresolved = new Set<string>();
+    const loaded = new Map<string, { rows: string[][]; allowed: Set<string> }>();
+    for (const it of i.items) {
+      if (!it.ref.trim() || !it.name.trim()) { unresolved.add(it.ref || "ไม่มีเลขอ้างอิง"); continue; }
+      if (selected !== it.xferDay && selected !== it.doneDay) continue;
+      if (it.doneDay && it.doneDay < it.xferDay) throw new Error(`วันสำเร็จก่อนวันโอน: ${it.ref}`);
+      const xfer = tabOf(it.xferDay);
+      const key = `ข้ามวัน ${it.ref.trim()} โอน ${xfer}`;
+      const sides: { iso: string; amount: number; time?: string | undefined }[] = [{ iso: it.xferDay, amount: it.amount, time: it.xferTime }];
+      if (it.doneDay === selected) sides.push({ iso: it.doneDay, amount: -it.amount, time: it.doneTime });
+      for (const side of sides) {
+        const tab = titles.find((t) => importDay(t) === side.iso);
+        if (!tab) { missing.add(tabOf(side.iso)); continue; }
+        let data = loaded.get(tab);
+        if (!data) {
+          const [rows = [], names = []] = await sheets.batchGet([sheets.rng(tab, "N2:S534"), sheets.rng(tab, "U2:U534")], true);
+          data = { rows, allowed: new Set(names.map((r) => String(r[0] ?? "").trim()).filter(Boolean)) };
+          loaded.set(tab, data);
+        }
+        if (!data.allowed.has(it.name)) { unresolved.add(`${it.ref}: ${it.name} ไม่พบใน ${tab}`); continue; }
+        // Recognize the older key which also included the completion date; preserve those rows.
+        const existing = data.rows.filter((r) => String(r[3] ?? "") === "โอนข้ามวัน" &&
+          (String(r[4] ?? "") === key || String(r[4] ?? "").startsWith(`${key} เติม `)) && Math.sign(toNum(r[5])) === Math.sign(side.amount));
+        if (existing.length) {
+          if (existing.some((r) => String(r[2] ?? "") !== it.name || Math.abs(toNum(r[5]) - side.amount) >= 0.005))
+            throw new Error(`เลขอ้างอิง ${it.ref} มีบัญชีหรือยอดต่างจากเดิม — กรุณาตรวจสอบก่อน`);
+          skipped++; continue;
+        }
+        const values = pendingValues({ author: i.author, time: side.time ?? "", account: it.name, type: "โอนข้ามวัน", detail: key, amount: side.amount });
+        let last = 1;
+        data.rows.forEach((r, idx) => { if (r.some((v) => String(v ?? "").trim())) last = idx + 2; });
+        const row = await sheets.claimRow({
+          tab, start: last + 1, cols: "N#:S#", used: (r) => r.some((v) => String(v ?? "").trim() !== ""),
+          write: (r) => writePending(tab, r, values),
+          mine: (r) => String(r[2] ?? "") === it.name && String(r[4] ?? "") === key && Math.abs(toNum(r[5]) - side.amount) < 0.005,
+        });
+        data.rows[row - 2] = values.map(String);
+        added++;
+      }
     }
-  }
-  return { added, skipped, missing: [...new Set(missing)] };
+    return { added, skipped, missing: [...missing], unresolved: [...unresolved] };
+  });
 }
-function importDayIso(tab: string) { const m = tab.match(/^(\d{2})\/?(\d{2})\/?(\d{2})$/); return m ? `${2500 + Number(m[3]) - 543}-${m[2]}-${m[1]}` : ""; }
