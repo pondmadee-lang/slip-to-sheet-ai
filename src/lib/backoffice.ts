@@ -157,7 +157,7 @@ export function filterCrossDay(p: { headers: string[]; rows: string[][] }, day: 
     if (!/[1-9]/.test(r[xferCol] || "")) continue;
     const xd = toDay(r[xferCol] || "");
     const dd = status === "เติมเงินแล้ว" ? toDay(r[timeCol] || "") : "";
-    if (!xd || (dd && (xd >= dd || (dd !== day && xd !== day))) || (!dd && xd !== day)) continue;
+    if (!xd || (dd && (xd > dd || (dd !== day && xd !== day))) || (!dd && xd !== day)) continue;
     const v = Math.abs(parseFloat((r[amtCol] || "").replace(/[^\d.-]/g, "")) || 0);
     if (!v) continue;
     total = Math.round((total + v) * 100) / 100; count++;

@@ -7,3 +7,4 @@ Rules for files under `src/lib`; read them before editing a library module.
 - The monthly page and Excel share presentation-only daily/month totals from `monthly-report.ts`, merging summary extras and signed charges without changing stored aggregation.
 - Deposit time/status/bonus filtering is a self-contained pure function in backoffice.ts embedded in the deposit bookmarklet and reused on paste; dated summaries reject a different destination day to prevent cross-day imports.
 - Receipt auditing is read-only: received-audit.ts checks SUMIFS eligibility and X totals; explicit batched A:L/U:X reads avoid quota growth.
+- Cross-day pending uses stable reference/transfer-day keys with legacy-key recognition; serialized claimed N:S writes open before completion and close only on the imported completion day to prevent early negatives and reimport duplicates.
