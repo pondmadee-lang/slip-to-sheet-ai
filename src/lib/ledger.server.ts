@@ -336,7 +336,7 @@ export async function writeFloatingImport(i: { tab: string; total: number; count
 }
 
 /** Stable reference keys survive provisional → completed imports. Never post a future closing amount. */
-export async function addCrossDayPending(i: { tab: string; author: string; items: { xferDay: string; doneDay?: string; xferTime?: string; doneTime?: string; amount: number; name: string; ref: string }[] }) {
+export async function addCrossDayPending(i: { tab: string; author: string; items: { xferDay: string; doneDay?: string | undefined; xferTime?: string | undefined; doneTime?: string | undefined; amount: number; name: string; ref: string }[] }) {
   const { importDay } = await import("./backoffice");
   const selected = importDay(i.tab);
   if (!selected) throw new Error("วันที่นำเข้าไม่ถูกต้อง");
@@ -352,7 +352,7 @@ export async function addCrossDayPending(i: { tab: string; author: string; items
       if (it.doneDay && it.doneDay < it.xferDay) throw new Error(`วันสำเร็จก่อนวันโอน: ${it.ref}`);
       const xfer = tabOf(it.xferDay);
       const key = `ข้ามวัน ${it.ref.trim()} โอน ${xfer}`;
-      const sides: { iso: string; amount: number; time?: string }[] = [{ iso: it.xferDay, amount: it.amount, time: it.xferTime }];
+      const sides: { iso: string; amount: number; time?: string | undefined }[] = [{ iso: it.xferDay, amount: it.amount, time: it.xferTime }];
       if (it.doneDay === selected) sides.push({ iso: it.doneDay, amount: -it.amount, time: it.doneTime });
       for (const side of sides) {
         const tab = titles.find((t) => importDay(t) === side.iso);

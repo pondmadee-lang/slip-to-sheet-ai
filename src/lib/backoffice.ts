@@ -1,7 +1,7 @@
 // Pure parsing of rows copied from the back-office site (bookmarklet) into per-account deposit/withdraw totals.
 import { normalizeBank, toNum, type MasterAccount } from "./ledger";
 
-export type CrossDayItem = { xferDay: string; doneDay?: string; xferTime?: string; doneTime?: string; amount: number; acc: string; ref: string };
+export type CrossDayItem = { xferDay: string; doneDay?: string | undefined; xferTime?: string | undefined; doneTime?: string | undefined; amount: number; acc: string; ref: string };
 export type BoPayload = { title: string; headers: string[]; rows: string[][]; crossDay?: { total: number; count: number; items?: CrossDayItem[] }; summed?: boolean; creditCut?: { total: number; count: number }; floating?: { total: number; count: number }; depositFilter?: { version: 1; day: string; included: number; excluded: number } };
 export type BoKind = "deposit" | "withdraw";
 
