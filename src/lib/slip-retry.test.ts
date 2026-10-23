@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ batchGet: vi.fn(), writeRow: vi.fn(), sheetsFetch: vi.fn(), listTabs: vi.fn(), ensureTab: vi.fn(), download: vi.fn(), readSlip: vi.fn() }));
-vi.mock("./sheets.server", () => ({ ...mocks, rng: (tab: string, range: string) => `${tab}!${range}`, serialize: (f: () => unknown) => f(), claimRow: async (o: any) => { await o.write(o.start); return o.start; } }));
+vi.mock("./sheets.server", () => {
+  let chain: Promise<unknown> = Promise.resolve();
+  return { ...mocks, rng: (tab: string, range: string) => `${tab}!${range}`,
+    serialize: (f: () => Promise<unknown>) => { const run = chain.then(f, f); chain = run.catch(() => {}); return run; },
+    claimRow: async (o: any) => { await o.write(o.start); return o.start; } };
+});
 vi.mock("./telegram.server", () => ({ downloadAsDataUrl: mocks.download }));
 vi.mock("./ai.server", () => ({ readSlip: mocks.readSlip }));
-import { repostSlip, logSlip, retryUnreadSlips } from "./ledger.server";
+import { repostSlip, logSlip, retryUnreadSlips, loadState, save } from "./ledger.server";
 describe("slip retry safety", () => {
   beforeEach(() => { vi.clearAllMocks(); mocks.listTabs.mockResolvedValue([{ title: "Slip Log" }]); mocks.sheetsFetch.mockResolvedValue({}); });
   it("rejects an existing reference without writing another ledger row", async () => {
@@ -28,6 +33,7 @@ describe("slip retry safety", () => {
     expect(body.values[0]).toEqual(['16/10/69', '10:00', '7', 'รับรูป', '', '', '', 'ดาวน์โหลดรอดำเนินการ', '', 'chat', 'telegram-file']);
   });
   it("downloads a failed image again and writes one row from the new OCR result", async () => {
+    mocks.batchGet.mockResolvedValue([[]]);
     mocks.batchGet.mockResolvedValueOnce([[['16/10/69', '10:00', '8', 'อ่านไม่สำเร็จ', '', '', '', 'download failed', '', 'chat', 'file']], [], []]);
     const account = ['Alice KTB 1234567890', 'KTB'];
     mocks.batchGet.mockResolvedValueOnce([[account], [], [], []]);
@@ -73,6 +79,7 @@ describe("retryUnreadSlips (auto backlog retry)", () => {
     expect(mocks.download).not.toHaveBeenCalled();
   });
   it("retries an OCR-failed slip and writes exactly one row", async () => {
+    mocks.batchGet.mockResolvedValue([[]]);
     const logRow = ['16/10/69', '10:00', '8', 'อ่านไม่สำเร็จ', '', '', '', 'download failed', '', 'chat', 'file'];
     mocks.batchGet.mockResolvedValueOnce([[logRow]]);
     mocks.batchGet.mockResolvedValueOnce([[logRow], [], []]);
@@ -87,5 +94,49 @@ describe("retryUnreadSlips (auto backlog retry)", () => {
     expect(out.saved).toBe(1);
     expect(mocks.writeRow).toHaveBeenCalledTimes(1);
     expect(mocks.writeRow.mock.calls[0]?.[2]).toEqual(['บอท', '10:00', '[KTB] REF:AUTO-REF', 'Alice KTB 1234567890', 'ย้ายเงิน', '', -100, 'Alice KTB 1234567890', 'รับเงิน', 100, '-', 'สำเร็จ']);
+  });
+  it("never re-reads a receipt still being processed by Telegram", async () => {
+    mocks.batchGet.mockResolvedValue([[['16/10/69', '10:00', '8', 'รับรูป', '', '', '', '', '', 'chat', 'file']]]);
+    const out = await retryUnreadSlips();
+    expect(out.tried).toBe(0);
+    expect(mocks.download).not.toHaveBeenCalled();
+    expect(mocks.readSlip).not.toHaveBeenCalled();
+    expect(mocks.writeRow).not.toHaveBeenCalled();
+  });
+  it("rejects a direct retry while the latest receipt status is still รับรูป", async () => {
+    mocks.batchGet.mockResolvedValue([[['16/10/69', '10:00', '8', 'รับรูป', '', '', '', '', '', 'chat', 'file']], [], []]);
+    await expect(repostSlip('16/10/69', '8', undefined, undefined, 'chat')).rejects.toThrow('กำลัง');
+    expect(mocks.download).not.toHaveBeenCalled();
+    expect(mocks.writeRow).not.toHaveBeenCalled();
+  });
+});
+
+describe("REF check at the serialized write boundary", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.listTabs.mockResolvedValue([{ title: '15/10/69' }, { title: '16/10/69' }]);
+    mocks.ensureTab.mockResolvedValue(false);
+  });
+  it("writes only one row when original and retry saves share the same stale state and REF", async () => {
+    const notes: string[][] = [];
+    mocks.batchGet.mockImplementation((ranges: string[]) => Promise.resolve(ranges[0]?.endsWith('U2:AH534')
+      ? [[['Alice KTB 1234567890', 'KTB']], [], [], []]
+      : [notes, []]));
+    mocks.writeRow.mockImplementation(async (_tab, _row, values) => { notes.push([String(values[2])]); });
+    const state = await loadState('16/10/69', true);
+    const input = { kind: 'transfer' as const, from: 'Alice KTB 1234567890', to: 'Alice KTB 1234567890', amount: 100, reference: 'RACE-REF', author: 'บอท' };
+    const results = await Promise.allSettled([save(input, state), save(input, state)]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.filter((r) => r.status === 'rejected')).toHaveLength(1);
+    expect(mocks.writeRow).toHaveBeenCalledTimes(1);
+    expect(notes).toEqual([['REF:RACE-REF']]);
+  });
+  it("rejects a REF newly saved in the previous daily tab after state was loaded", async () => {
+    mocks.batchGet.mockResolvedValueOnce([[['Alice KTB 1234567890', 'KTB']], [], [], []]);
+    const state = await loadState('16/10/69', true);
+    mocks.batchGet.mockResolvedValue([[], [['[KTB] REF:PREVIOUS-REF']]]);
+    await expect(save({ kind: 'transfer', from: 'Alice KTB 1234567890', to: 'Alice KTB 1234567890', amount: 100, reference: 'PREVIOUS-REF', author: 'บอท' }, state)).rejects.toThrow('ซ้ำ');
+    expect(mocks.batchGet).toHaveBeenLastCalledWith(['16/10/69!C2:C800', '15/10/69!C2:C800'], true);
+    expect(mocks.writeRow).not.toHaveBeenCalled();
   });
 });
