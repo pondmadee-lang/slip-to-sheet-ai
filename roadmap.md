@@ -1,3 +1,4 @@
+- [x] Prevent backlog/direct retries of active รับรูป receipts; freshly recheck REF inside the instance write queue. Four regressions reproduced before fix, 52 related tests pass, build OK; no live sheet mutations. Cross-instance atomic uniqueness is not provided by Google Sheets.
 - [x] Support provisional cross-day pending and close only when completion day is imported; 43 tests passed, unlocked pending-only import preview verified, existing sheet entries read without live mutations.
 - [x] Add three live Google Sheet summary tabs: merged deposit/withdraw/profit, signed pending plus fees, and cash; source totals and month selection verified.
 - [x] Restyle main Google Sheet tables and template; source transactions and balances confirmed unchanged.
