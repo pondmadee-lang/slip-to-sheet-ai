@@ -14,7 +14,7 @@ import { ReceivedAudit } from "@/components/ReceivedAudit";
 import { bankClass } from "@/lib/bankStyle";
 import { Button } from "@/components/ui/button";
 import type { SlipHistory } from "@/lib/daily-review";
-import { getDashboard, getSlipReview } from "@/lib/slip.functions";
+import { getDashboard, getSlipReview, retryUnreadSlips } from "@/lib/slip.functions";
 import { amtOf, amtTone, fmtBaht, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
 
 const dashQuery = (tab = "") => queryOptions({ queryKey: ["dashboard", tab], queryFn: () => getDashboard({ data: { tab } }), staleTime: Infinity, retry: false });
