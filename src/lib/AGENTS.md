@@ -8,3 +8,4 @@ Rules for files under `src/lib`; read them before editing a library module.
 - Deposit time/status/bonus filtering is a self-contained pure function in backoffice.ts embedded in the deposit bookmarklet and reused on paste; dated summaries reject a different destination day to prevent cross-day imports.
 - Receipt auditing is read-only: received-audit.ts checks SUMIFS eligibility and X totals; explicit batched A:L/U:X reads avoid quota growth.
 - Cross-day pending uses stable reference/transfer-day keys with legacy-key recognition; serialized claimed N:S writes open before completion and close only on the imported completion day to prevent early negatives and reimport duplicates.
+- Auto slip backlog retry (retryUnreadSlips in ledger.server) runs only after a successful webhook OCR proves the AI gateway is back: bounded batch, one pass at a time, stops on AI credit/rate errors, and relies on repostSlip REF dedupe instead of a database lease.
