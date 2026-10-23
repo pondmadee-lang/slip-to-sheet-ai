@@ -3,7 +3,7 @@ const mocks = vi.hoisted(() => ({ batchGet: vi.fn(), writeRow: vi.fn(), sheetsFe
 vi.mock("./sheets.server", () => ({ ...mocks, rng: (tab: string, range: string) => `${tab}!${range}`, serialize: (f: () => unknown) => f(), claimRow: async (o: any) => { await o.write(o.start); return o.start; } }));
 vi.mock("./telegram.server", () => ({ downloadAsDataUrl: mocks.download }));
 vi.mock("./ai.server", () => ({ readSlip: mocks.readSlip }));
-import { repostSlip, logSlip } from "./ledger.server";
+import { repostSlip, logSlip, retryUnreadSlips } from "./ledger.server";
 describe("slip retry safety", () => {
   beforeEach(() => { vi.clearAllMocks(); mocks.listTabs.mockResolvedValue([{ title: "Slip Log" }]); mocks.sheetsFetch.mockResolvedValue({}); });
   it("rejects an existing reference without writing another ledger row", async () => {
@@ -42,5 +42,50 @@ describe("slip retry safety", () => {
     expect(mocks.writeRow).toHaveBeenCalledTimes(1);
     expect(mocks.writeRow.mock.calls[0]?.[2]).toEqual(['บอท', '10:00', '[KTB] REF:NEW-REF', 'Alice KTB 1234567890', 'ย้ายเงิน', '', -100, 'Alice KTB 1234567890', 'รับเงิน', 100, '-', 'สำเร็จ']);
     expect(result.row).toBe(2);
+  });
+});
+
+describe("retryUnreadSlips (auto backlog retry)", () => {
+  beforeEach(() => { vi.clearAllMocks(); mocks.listTabs.mockResolvedValue([{ title: "Slip Log" }]); mocks.sheetsFetch.mockResolvedValue({}); });
+  it("stops the batch when AI credits run out and does not write rows", async () => {
+    const rows = [
+      ['16/10/69', '10:00', '8', 'รอตรวจ', '', '', '6', 'อ่านไม่สำเร็จ: เครดิต AI หมด', '', 'chat', 'file1'],
+      ['16/10/69', '10:01', '9', 'อ่านไม่สำเร็จ', '', '', '', 'download failed', '', 'chat', 'file2'],
+    ];
+    mocks.batchGet.mockImplementation((ranges: string[]) => Promise.resolve(ranges.length === 1 ? [rows] : [rows, [], []]));
+    mocks.download.mockResolvedValue('img');
+    mocks.readSlip.mockRejectedValue(new Error('เครดิต AI หมด กรุณาเติมเครดิตใน Settings → Plans & credits'));
+    const out = await retryUnreadSlips();
+    expect(mocks.readSlip).toHaveBeenCalledTimes(1);
+    expect(out.stopped).toContain('เครดิต');
+    expect(mocks.writeRow).not.toHaveBeenCalled();
+  });
+  it("ignores slips that are saved, not slips, or waiting for a human account pick", async () => {
+    const rows = [
+      ['16/10/69', '10:00', '1', 'จับคู่ไม่ได้', '', '', '', 'ต้องเลือกบัญชีต้นทาง', '', 'chat', 'file'],
+      ['16/10/69', '10:01', '2', 'บันทึก', 'R1', '100', '5', '', '', 'chat', 'file'],
+      ['16/10/69', '10:02', '3', 'รอตรวจ', '', '', '5', 'จับคู่ไม่ได้: บัญชีต้นทาง', '', 'chat', 'file'],
+      ['16/10/69', '10:03', '4', 'ไม่ใช่สลิป', '', '', '', '', '', 'chat', 'file'],
+    ];
+    mocks.batchGet.mockResolvedValue([rows]);
+    const out = await retryUnreadSlips();
+    expect(out.tried).toBe(0);
+    expect(mocks.download).not.toHaveBeenCalled();
+  });
+  it("retries an OCR-failed slip and writes exactly one row", async () => {
+    const logRow = ['16/10/69', '10:00', '8', 'อ่านไม่สำเร็จ', '', '', '', 'download failed', '', 'chat', 'file'];
+    mocks.batchGet.mockResolvedValueOnce([[logRow]]);
+    mocks.batchGet.mockResolvedValueOnce([[logRow], [], []]);
+    const account = ['Alice KTB 1234567890', 'KTB'];
+    mocks.batchGet.mockResolvedValueOnce([[account], [], [], []]);
+    mocks.listTabs.mockResolvedValue([{ title: 'Slip Log' }, { title: '16/10/69' }]);
+    mocks.ensureTab.mockResolvedValue(false);
+    mocks.download.mockResolvedValue('temporary-image');
+    mocks.readSlip.mockResolvedValue({ is_slip: true, amount: 100, time: '10:00', from_account: '1234567890', from_bank: 'KTB', to_account: '1234567890', to_bank: 'KTB', reference: 'AUTO-REF' });
+    mocks.writeRow.mockResolvedValue({});
+    const out = await retryUnreadSlips();
+    expect(out.saved).toBe(1);
+    expect(mocks.writeRow).toHaveBeenCalledTimes(1);
+    expect(mocks.writeRow.mock.calls[0]?.[2]).toEqual(['บอท', '10:00', '[KTB] REF:AUTO-REF', 'Alice KTB 1234567890', 'ย้ายเงิน', '', -100, 'Alice KTB 1234567890', 'รับเงิน', 100, '-', 'สำเร็จ']);
   });
 });

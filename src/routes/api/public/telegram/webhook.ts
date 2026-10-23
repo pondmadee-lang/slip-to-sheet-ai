@@ -12,6 +12,15 @@ async function tg(method: string, body: object) {
 const reply = (chat_id: number, text: string, reply_to?: number) =>
   tg("sendMessage", { chat_id, text, parse_mode: "HTML", reply_parameters: reply_to ? { message_id: reply_to } : undefined });
 
+/** After a successful OCR the AI gateway is proven back: drain a small batch of slips that failed only at the OCR step. */
+async function autoRetryBacklog(chat: number, L: Awaited<ReturnType<typeof importLedger>>) {
+  try {
+    const r = await L.retryUnreadSlips();
+    if (r.saved > 0) await reply(chat, `🔄 อ่านสลิปค้างย้อนหลังอัตโนมัติ: บันทึกแล้ว ${r.saved} รายการ`).catch(() => {});
+  } catch { /* backlog retry must never break slip receipt */ }
+}
+const importLedger = () => import("@/lib/ledger.server");
+
 const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c] ?? c);
 
 const inFlight = new Set<string>();
@@ -46,9 +55,9 @@ async function handleOnce(msg: any) {
     }
     const s = r.slip;
     const log = (result: string, row = "", note = "") => L.logSlip({ ...metadata, result, ref: s.reference?.trim() ?? "", amount: String(s.amount ?? ""), row, note, raw: JSON.stringify(s) });
-    if (!s.is_slip) { await log("ไม่ใช่สลิป"); return reply(chat, "❌ รูปนี้ไม่ใช่สลิปโอนเงิน", msg.message_id); }
+    if (!s.is_slip) { await log("ไม่ใช่สลิป"); await autoRetryBacklog(chat, L); return reply(chat, "❌ รูปนี้ไม่ใช่สลิปโอนเงิน", msg.message_id); }
     const info = `💸 <b>${(s.amount ?? 0).toLocaleString("th-TH", { minimumFractionDigits: 2 })} ฿</b> · ${s.time ?? "-"}\nจาก: ${esc(r.fromName ?? `${s.from_bank ?? ""} ${s.from_name ?? ""} ${s.from_account ?? ""}`)}${r.fromName ? " ✅" : " ⚠️"}\nถึง: ${esc(r.toName ?? `${s.to_bank ?? ""} ${s.to_name ?? ""} ${s.to_account ?? ""}`)}${r.toName ? " ✅" : " ⚠️"}\nอ้างอิง: <code>${esc(s.reference ?? "-")}</code>`;
-    if (r.duplicate) { await log("ซ้ำ", "", r.duplicate); return reply(chat, `⛔ สลิปซ้ำ — ${esc(r.duplicate)}\n\n${info}`, msg.message_id); }
+    if (r.duplicate) { await log("ซ้ำ", "", r.duplicate); await autoRetryBacklog(chat, L); return reply(chat, `⛔ สลิปซ้ำ — ${esc(r.duplicate)}\n\n${info}`, msg.message_id); }
     let saved: Awaited<ReturnType<typeof L.save>>;
     try { saved = await L.save({
       kind: "transfer",
@@ -63,7 +72,9 @@ async function handleOnce(msg: any) {
       author,
     }, await L.loadState(undefined, true)); } catch (e: any) { await log("บันทึกไม่สำเร็จ", "", String(e?.message ?? e)); throw e; }
     await log(saved.status === "รอตรวจ" ? "รอตรวจ" : "บันทึก", String(saved.row), `${r.fromName ?? "ไม่พบบัญชีต้นทาง"} → ${r.toName ?? "ไม่พบบัญชีปลายทาง"}`);
-    return reply(chat, saved.status === "รอตรวจ" ? `⚠️ บันทึกเป็น "รอตรวจ" แท็บ ${saved.tab} แถว ${saved.row} — จับคู่ไม่ได้: ${saved.missing.join(", ")}${s.amount ? "" : " / อ่านยอดไม่ได้"}\n\n${info}` : `✅ บันทึกแล้ว แท็บ ${saved.tab} แถว ${saved.row}\n\n${info}`, msg.message_id);
+    const res = await reply(chat, saved.status === "รอตรวจ" ? `⚠️ บันทึกเป็น "รอตรวจ" แท็บ ${saved.tab} แถว ${saved.row} — จับคู่ไม่ได้: ${saved.missing.join(", ")}${s.amount ? "" : " / อ่านยอดไม่ได้"}\n\n${info}` : `✅ บันทึกแล้ว แท็บ ${saved.tab} แถว ${saved.row}\n\n${info}`, msg.message_id);
+    await autoRetryBacklog(chat, L);
+    return res;
   }
 
   if ((msg.text ?? "").trim())
