@@ -88,7 +88,7 @@ export const SaveInput = z.object({
 });
 
 type State = Awaited<ReturnType<typeof loadState>>;
-/** Save one row. Pass a fresh `state` (same tab) to skip re-reading the sheet — keeps a slip at ~2 Sheets calls. */
+/** Reuse account state, but re-check slip references inside the serialized write boundary. */
 export async function save(input: z.infer<typeof SaveInput>, state?: State, tab?: string) {
   const st = state && (!tab || tab === state.today) ? state : await loadState(tab);
   if (tab && st.today !== tab) throw new Error(`ไม่พบแท็บ ${tab}`);
@@ -122,11 +122,23 @@ export async function save(input: z.infer<typeof SaveInput>, state?: State, tab?
       ? [input.author, time, note, from, "กดเงิน", "", -input.amount, "", "", "", fee, status]
       : [input.author, time, note, from, "ย้ายเงิน", "", -input.amount, to, "รับเงิน", input.amount, fee, status];
   const used = (r: string[]) => [0, 1, 3, 6, 7].some((c) => String(r[c] ?? "").trim() !== "");
-  const row = await s.serialize(() => s.claimRow({
-    tab: st.today, start: last + 1, cols: "A#:L#", used,
-    write: (r) => s.writeRow(st.today, r, values, allowed),
-    mine: (r) => String(r[0] ?? "") === String(input.author) && String(r[2] ?? "") === note && String(r[3] ?? "") === from && String(r[7] ?? "") === String(values[7] ?? "") && String(r[8] ?? "") === String(values[8] ?? ""),
-  }));
+  const row = await s.serialize(async () => {
+    if (input.reference) {
+      // The original OCR and retries may both have loaded state before either wrote.
+      // Read uncached REF columns after acquiring the same queue used for row writes.
+      const prev = st.dated.filter((t) => tabOrder(t) < tabOrder(st.today)).pop();
+      const ranges = [s.rng(st.today, "C2:C800")];
+      if (prev) ranges.push(s.rng(prev, "C2:C800"));
+      const notes = await s.batchGet(ranges, true);
+      if (notes.some((rows) => rows.some((r) => String(r[0] ?? "").match(/REF:(\S+)/)?.[1] === input.reference)))
+        throw new Error("สลิปซ้ำ: เลขอ้างอิงนี้ถูกบันทึกแล้ว");
+    }
+    return s.claimRow({
+      tab: st.today, start: last + 1, cols: "A#:L#", used,
+      write: (r) => s.writeRow(st.today, r, values, allowed),
+      mine: (r) => String(r[0] ?? "") === String(input.author) && String(r[2] ?? "") === note && String(r[3] ?? "") === from && String(r[7] ?? "") === String(values[7] ?? "") && String(r[8] ?? "") === String(values[8] ?? ""),
+    });
+  });
   return { tab: st.today, row, created, status, missing: bad };
 }
 
@@ -194,6 +206,8 @@ async function repostOnce(tab: string, msgId: string, pickFrom?: string, pickTo?
   const [log = [], notes = [], times = []] = await s.batchGet([s.rng(LOG, "A2:K5000"), s.rng(tab, "C2:C800"), s.rng(tab, "A2:L800")], true);
   const row = [...log].reverse().find((r) => r[0] === tab && r[2] === msgId && (!chatId || r[9] === chatId));
   if (!row) throw new Error("ไม่พบรายการใน Slip Log");
+  // Receipt is persisted before OCR starts. Never race its original handler, even on a direct retry.
+  if (row[3] === "รับรูป") throw new Error("สลิปนี้กำลังอ่านอยู่ กรุณารอให้ประมวลผลเสร็จก่อน");
   const sheetRefs = new Set(notes.map((r) => String(r[0] ?? "").match(/REF:(\S+)/)?.[1]).filter(Boolean));
   const logRef = (row[4] ?? "").trim();
   if (logRef && sheetRefs.has(logRef)) throw new Error("สลิปนี้ลงชีตแล้ว (เลขอ้างอิงซ้ำ)");
@@ -201,7 +215,7 @@ async function repostOnce(tab: string, msgId: string, pickFrom?: string, pickTo?
   if (row[3] === "ซ้ำ" || row[3] === "ไม่ใช่สลิป") throw new Error("รูปนี้ไม่ต้องลงรายการ");
   let slip: any = null;
   try { slip = row[8] ? JSON.parse(row[8]) : null; } catch { /* legacy entry */ }
-  if ((!slip?.amount && !toNum(row[5])) || (row[10] && (row[3] === "อ่านไม่สำเร็จ" || row[3] === "รับรูป"))) {
+  if ((!slip?.amount && !toNum(row[5])) || (row[10] && row[3] === "อ่านไม่สำเร็จ")) {
     if (!row[10]) throw new Error("ไม่มีรหัสรูปเดิม — กรุณาส่งรูปเข้าบอทใหม่");
     try {
       const { downloadAsDataUrl } = await import("./telegram.server");
@@ -245,9 +259,10 @@ async function repostOnce(tab: string, msgId: string, pickFrom?: string, pickTo?
 
 // ---- Auto-retry slips that failed only at the OCR/AI step (credits, rate limit, transient) ----
 // Triggered from the Telegram webhook right after a successful OCR, which proves the AI gateway is back.
-// Guards: bounded batch per pass, one pass at a time, REF dedupe inside repostSlip, circuit breaker on AI-credit/rate errors.
+// Only confirmed OCR failures: รับรูป is an active receipt, not a failed job.
+// Guards: bounded batch, one pass at a time, serialized save REF recheck, AI circuit breaker.
 const autoRetryable = (r: string[]) =>
-  !!r[10] && (r[3] === "อ่านไม่สำเร็จ" || r[3] === "รับรูป" || (r[3] === "รอตรวจ" && String(r[7] ?? "").startsWith("อ่านไม่สำเร็จ")));
+  !!r[10] && (r[3] === "อ่านไม่สำเร็จ" || (r[3] === "รอตรวจ" && String(r[7] ?? "").startsWith("อ่านไม่สำเร็จ")));
 const AI_DOWN = /เครดิต AI หมด|ระบบ AI ไม่ว่าง|AI ยังไม่พร้อมใช้งาน/;
 let autoRetryRunning = false;
 export async function retryUnreadSlips(limit = 3) {
