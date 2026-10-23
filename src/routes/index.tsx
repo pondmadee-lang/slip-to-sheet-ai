@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Check, ChevronsLeft, ChevronsRight, Loader2, Pencil, RefreshCw, Trash2, AlertTriangle, Download } from "lucide-react";
-import { addNextDay, clearCarry, clearDepWd, getDaySummary, carryForward, deleteTx, updateTx } from "@/lib/admin.functions";
+import { addNextDay, clearCarry, clearDepWd, getDaySummary, carryForward, deleteTx, updateTx, writeFloatingImport } from "@/lib/admin.functions";
 import { LedgerWordmark, PageSticker } from "@/components/PageSticker";
 import { checkToday } from "@/lib/checks";
 import { combinedSummary } from "@/lib/summary-extras";
@@ -284,6 +284,30 @@ function ClearDepWd({ tab }: { tab: string }) {
 }
 
 const dailyQuery = (tab: string) => queryOptions({ queryKey: ["daySummary", tab], queryFn: () => getDaySummary({ data: { tab } }), staleTime: Infinity, retry: false });
+function ExtraEdit({ tab, kind, label, total, count }: { tab: string; kind: "floating" | "creditCut"; label: string; total: number; count: number }) {
+  const run = useServerFn(writeFloatingImport);
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [amt, setAmt] = useState("");
+  const [n, setN] = useState("");
+  const [busy, setBusy] = useState(false);
+  const start = () => { setAmt(String(total)); setN(String(count)); setOpen(true); };
+  const save = async (t: number, c: number) => {
+    if (!Number.isFinite(t) || t < 0 || !Number.isInteger(c) || c < 0) { toast.error("ยอดหรือจำนวนไม่ถูกต้อง"); return; }
+    setBusy(true);
+    try { await run({ data: { tab, kind, total: Math.round(t * 100) / 100, count: c } }); toast.success(`แก้ไข${label} ${tab} แล้ว`); setOpen(false); qc.invalidateQueries({ queryKey: ["daySummary"] }); }
+    catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  };
+  if (!open) return <Button variant="outline" size="sm" onClick={start} className="mt-2 h-7 gap-1 px-2 text-xs"><Pencil size={12} />แก้ไข{label}</Button>;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+      <label className="flex items-center gap-1">{label}<input aria-label={`ยอด${label}`} inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} className="h-8 w-28 rounded-md border border-input bg-card px-2 font-mono text-sm" />฿</label>
+      <label className="flex items-center gap-1">จำนวน<input aria-label={`จำนวน${label}`} inputMode="numeric" value={n} onChange={(e) => setN(e.target.value)} className="h-8 w-16 rounded-md border border-input bg-card px-2 font-mono text-sm" />รายการ</label>
+      <Button size="sm" disabled={busy} onClick={() => save(toNum(amt), Number(n || 0))} className="h-8 gap-1 px-2">{busy ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}บันทึก</Button>
+      <Button size="sm" variant="outline" disabled={busy} onClick={() => setOpen(false)} className="h-8 px-2">ยกเลิก</Button>
+    </div>
+  );
+}
 function DaySummary({ tab }: { tab: string }) {
   const { data } = useSuspenseQuery(dailyQuery(tab));
   const sumColumn = (column: string) => { const idx = data.headers.findIndex((h) => h.column === column); return idx < 0 ? 0 : data.rows.reduce((n, r) => n + toNum(r.values[idx]), 0); };
@@ -293,8 +317,8 @@ function DaySummary({ tab }: { tab: string }) {
     <section className="mb-6">
       <h2 className="mb-3 font-display text-lg font-semibold">สรุปรายบัญชีรายวัน · {data.tab}</h2>
       <section aria-label="สรุปเงินฝากถอน" className="mb-4 grid gap-4 border-y border-border py-4 sm:grid-cols-2">
-        <div><h3 className="text-sm text-muted-foreground">ฝากรวมฝากลอย</h3><p className={`font-mono text-xl ${amtTone(combined.deposit)}`}>+{fmtBaht(combined.deposit)} ฿</p><p className="text-xs text-muted-foreground">รายการฝาก {fmtBaht(baseDeposit)} + ฝากลอย {fmtBaht(data.floating.total)} = {fmtBaht(combined.deposit)} ฿</p></div>
-        <div><h3 className="text-sm text-muted-foreground">ถอนรวมตัดเครดิต</h3><p className={`font-mono text-xl ${amtTone(combined.withdraw)}`}>{fmtBaht(combined.withdraw)} ฿</p><p className="text-xs text-muted-foreground">รายการถอน {fmtBaht(Math.abs(baseWithdraw))} + ตัดเครดิต {fmtBaht(Math.abs(data.creditCut.total))} = {fmtBaht(Math.abs(combined.withdraw))} ฿</p></div>
+        <div><h3 className="text-sm text-muted-foreground">ฝากรวมฝากลอย</h3><p className={`font-mono text-xl ${amtTone(combined.deposit)}`}>+{fmtBaht(combined.deposit)} ฿</p><p className="text-xs text-muted-foreground">รายการฝาก {fmtBaht(baseDeposit)} + ฝากลอย {fmtBaht(data.floating.total)} = {fmtBaht(combined.deposit)} ฿</p><ExtraEdit tab={data.tab} kind="floating" label="ยอดลอย" total={data.floating.total} count={data.floating.count} /></div>
+        <div><h3 className="text-sm text-muted-foreground">ถอนรวมตัดเครดิต</h3><p className={`font-mono text-xl ${amtTone(combined.withdraw)}`}>{fmtBaht(combined.withdraw)} ฿</p><p className="text-xs text-muted-foreground">รายการถอน {fmtBaht(Math.abs(baseWithdraw))} + ตัดเครดิต {fmtBaht(Math.abs(data.creditCut.total))} = {fmtBaht(Math.abs(combined.withdraw))} ฿</p><ExtraEdit tab={data.tab} kind="creditCut" label="ตัดเครดิต" total={Math.abs(data.creditCut.total)} count={data.creditCut.count} /></div>
         <div className="min-w-0 border-t border-border pt-5 sm:col-span-2">
           <h3 className="font-display text-2xl font-bold">ผลกำไร</h3>
           <p aria-label="ยอดผลกำไร" className={`mt-2 break-words font-mono text-4xl font-bold sm:text-5xl ${amtTone(combined.profit)}`}>{combined.profit > 0 ? "+" : ""}{fmtBaht(combined.profit)} <span className="text-xl">฿</span></p>
