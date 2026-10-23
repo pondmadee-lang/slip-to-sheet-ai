@@ -12,6 +12,15 @@ async function tg(method: string, body: object) {
 const reply = (chat_id: number, text: string, reply_to?: number) =>
   tg("sendMessage", { chat_id, text, parse_mode: "HTML", reply_parameters: reply_to ? { message_id: reply_to } : undefined });
 
+/** After a successful OCR the AI gateway is proven back: drain a small batch of slips that failed only at the OCR step. */
+async function autoRetryBacklog(chat: number, L: Awaited<ReturnType<typeof importLedger>>) {
+  try {
+    const r = await L.retryUnreadSlips();
+    if (r.saved > 0) await reply(chat, `🔄 อ่านสลิปค้างย้อนหลังอัตโนมัติ: บันทึกแล้ว ${r.saved} รายการ`).catch(() => {});
+  } catch { /* backlog retry must never break slip receipt */ }
+}
+const importLedger = () => import("@/lib/ledger.server");
+
 const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c] ?? c);
 
 const inFlight = new Set<string>();
