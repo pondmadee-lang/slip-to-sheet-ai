@@ -336,15 +336,33 @@ async function exportDay(d: Awaited<ReturnType<typeof getDaySummary>>) {
 // Slip Log review loads only when the user asks for it, to save Sheets read quota.
 function SlipFailures({ tab }: { tab: string }) {
   const [show, setShow] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const q = useQuery({ queryKey: ["slipReview", tab], queryFn: () => getSlipReview({ data: { tab } }), enabled: show, staleTime: Infinity, retry: false });
   const entries = (q.data?.missing ?? []) as (SlipHistory & { reason: string })[];
+  const runRetry = async () => {
+    setRetrying(true);
+    try {
+      const r = await retryUnreadSlips();
+      if (r.saved > 0) toast.success(`อ่านย้อนหลังสำเร็จ: บันทึกแล้ว ${r.saved} รายการ`);
+      else if (r.stopped === "กำลังอ่านย้อนหลังอยู่แล้ว") toast.info("กำลังอ่านย้อนหลังอยู่แล้ว กรุณารอสักครู่");
+      else if (r.stopped) toast.error(`หยุดอ่านย้อนหลัง: ${r.stopped}`);
+      else toast.info(`ลองอ่าน ${r.tried} รายการ — ไม่มีรายการที่บันทึกได้ (ดูเหตุผลในตาราง)`);
+      setShow(true);
+      await q.refetch();
+    } catch (e) { toast.error((e as Error).message); } finally { setRetrying(false); }
+  };
   return (
     <section className="mt-6">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="font-display text-lg font-semibold">รายการสลิปที่ยังไม่ลงชีต</h2>
-        <Button variant="outline" onClick={() => (show ? q.refetch() : setShow(true))} disabled={q.isFetching} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
-          {q.isFetching ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}{show ? "โหลดใหม่" : "โหลดรายการสลิป"}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={runRetry} disabled={retrying} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
+            {retrying ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}อ่านรอตรวจย้อนหลัง
+          </Button>
+          <Button variant="outline" onClick={() => (show ? q.refetch() : setShow(true))} disabled={q.isFetching} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
+            {q.isFetching ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}{show ? "โหลดใหม่" : "โหลดรายการสลิป"}
+          </Button>
+        </div>
       </div>
       {!show ? <p className="text-sm text-muted-foreground">กด "โหลดรายการสลิป" เพื่อดึงข้อมูลจาก Slip Log (ประหยัดโควต้าชีต)</p>
         : q.isError ? <p className="text-sm text-destructive">{(q.error as Error).message}</p>
