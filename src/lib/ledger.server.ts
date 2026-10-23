@@ -243,6 +243,40 @@ async function repostOnce(tab: string, msgId: string, pickFrom?: string, pickTo?
   return saved;
 }
 
+// ---- Auto-retry slips that failed only at the OCR/AI step (credits, rate limit, transient) ----
+// Triggered from the Telegram webhook right after a successful OCR, which proves the AI gateway is back.
+// Guards: bounded batch per pass, one pass at a time, REF dedupe inside repostSlip, circuit breaker on AI-credit/rate errors.
+const autoRetryable = (r: string[]) =>
+  !!r[10] && (r[3] === "อ่านไม่สำเร็จ" || r[3] === "รับรูป" || (r[3] === "รอตรวจ" && String(r[7] ?? "").startsWith("อ่านไม่สำเร็จ")));
+const AI_DOWN = /เครดิต AI หมด|ระบบ AI ไม่ว่าง|AI ยังไม่พร้อมใช้งาน/;
+let autoRetryRunning = false;
+export async function retryUnreadSlips(limit = 3) {
+  const out = { tried: 0, saved: 0, stopped: "" };
+  if (autoRetryRunning) { out.stopped = "กำลังอ่านย้อนหลังอยู่แล้ว"; return out; }
+  autoRetryRunning = true;
+  try {
+    const [log = []] = await sheets.batchGet([sheets.rng(LOG, "A2:K5000")], true);
+    const latest = new Map<string, string[]>();
+    for (const r of log) if (r[0] && r[2]) latest.set(`${r[0]}|${r[9] ?? ""}|${r[2]}`, r);
+    const candidates = [...latest.values()].filter(autoRetryable).slice(0, Math.max(1, Math.min(limit, 10)));
+    for (const r of candidates) {
+      out.tried++;
+      try {
+        const saved = await repostSlip(String(r[0]), String(r[2]), undefined, undefined, r[9] ? String(r[9]) : undefined);
+        if (saved.status !== "รอตรวจ") out.saved++;
+      } catch (e) {
+        const msg = String((e as Error)?.message ?? e);
+        if (AI_DOWN.test(msg)) { out.stopped = msg; break; } // 402/429/5xx from the AI gateway: stop this pass, retry on the next successful OCR
+      }
+    }
+    if (out.stopped && out.stopped !== "กำลังอ่านย้อนหลังอยู่แล้ว")
+      await logSlip({ msgId: "-", result: "หยุดอ่านอัตโนมัติ", ref: "", amount: "", row: "", note: out.stopped.slice(0, 200) });
+    return out;
+  } finally {
+    autoRetryRunning = false;
+  }
+}
+
 // ---- Manual entries from the web: ค่าคงค้าง columns N–S of the daily tab ----
 export async function listPending(tab?: string) {
   const st = await loadState(tab);
