@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountsRouteImport } from './routes/accounts'
 import { Route as ManualRouteImport } from './routes/manual'
 import { Route as MappingRouteImport } from './routes/mapping'
+import { Route as MonitorBankRouteImport } from './routes/monitor-bank'
 import { Route as MonthlyRouteImport } from './routes/monthly'
 import { Route as UnlockRouteImport } from './routes/unlock'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram/webhook'
@@ -37,6 +38,11 @@ const MappingRoute = MappingRouteImport.update({
   path: '/mapping',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MonitorBankRoute = MonitorBankRouteImport.update({
+  id: '/monitor-bank',
+  path: '/monitor-bank',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MonthlyRoute = MonthlyRouteImport.update({
   id: '/monthly',
   path: '/monthly',
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/accounts': typeof AccountsRoute
   '/manual': typeof ManualRoute
   '/mapping': typeof MappingRoute
+  '/monitor-bank': typeof MonitorBankRoute
   '/monthly': typeof MonthlyRoute
   '/unlock': typeof UnlockRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   '/accounts': typeof AccountsRoute
   '/manual': typeof ManualRoute
   '/mapping': typeof MappingRoute
+  '/monitor-bank': typeof MonitorBankRoute
   '/monthly': typeof MonthlyRoute
   '/unlock': typeof UnlockRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
@@ -78,6 +86,7 @@ export interface FileRoutesById {
   '/accounts': typeof AccountsRoute
   '/manual': typeof ManualRoute
   '/mapping': typeof MappingRoute
+  '/monitor-bank': typeof MonitorBankRoute
   '/monthly': typeof MonthlyRoute
   '/unlock': typeof UnlockRoute
   '/api/public/telegram/webhook': typeof ApiPublicTelegramWebhookRoute
@@ -89,6 +98,7 @@ export interface FileRouteTypes {
     | '/accounts'
     | '/manual'
     | '/mapping'
+    | '/monitor-bank'
     | '/monthly'
     | '/unlock'
     | '/api/public/telegram/webhook'
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | '/accounts'
     | '/manual'
     | '/mapping'
+    | '/monitor-bank'
     | '/monthly'
     | '/unlock'
     | '/api/public/telegram/webhook'
@@ -107,6 +118,7 @@ export interface FileRouteTypes {
     | '/accounts'
     | '/manual'
     | '/mapping'
+    | '/monitor-bank'
     | '/monthly'
     | '/unlock'
     | '/api/public/telegram/webhook'
@@ -117,6 +129,7 @@ export interface RootRouteChildren {
   AccountsRoute: typeof AccountsRoute
   ManualRoute: typeof ManualRoute
   MappingRoute: typeof MappingRoute
+  MonitorBankRoute: typeof MonitorBankRoute
   MonthlyRoute: typeof MonthlyRoute
   UnlockRoute: typeof UnlockRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
@@ -152,6 +165,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MappingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/monitor-bank': {
+      id: '/monitor-bank'
+      path: '/monitor-bank'
+      fullPath: '/monitor-bank'
+      preLoaderRoute: typeof MonitorBankRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/monthly': {
       id: '/monthly'
       path: '/monthly'
@@ -181,6 +201,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountsRoute: AccountsRoute,
   ManualRoute: ManualRoute,
   MappingRoute: MappingRoute,
+  MonitorBankRoute: MonitorBankRoute,
   MonthlyRoute: MonthlyRoute,
   UnlockRoute: UnlockRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,

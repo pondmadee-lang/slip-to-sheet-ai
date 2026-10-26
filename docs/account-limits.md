@@ -8,6 +8,6 @@ Matching uses the bank and full account number against `ต้นฉบับ`. 
 
 Limits are stored in the dedicated `วงเงินบัญชี` tab through the existing server-side Sheets gateway. Reimporting updates the same accounts, rather than adding duplicate rows. The existing daily account names, balances, transaction rows, and formulas are unchanged.
 
-The accounts table and its monitor cards show the daily limit and today's outgoing usage (transfers plus cash withdrawals, as positive magnitudes). Cards show the remaining limit, a bounded progress bar, and an over-limit amount. This is a display for monitoring, not a restriction on recording transactions. The accounts view refreshes every 60 seconds while open.
+The accounts table shows the daily limit and today's outgoing usage (transfers plus cash withdrawals, as positive magnitudes). The separate **Monitor Bank** main menu at `/monitor-bank` shows monitor cards with remaining limits, percentage used, a bounded progress bar, and over-limit amounts. Cards sort by utilization descending, including ratios above 100%; unconfigured limits follow configured accounts. Ties use remaining allowance then sheet row. Bank/activity filters preserve this order. Both views refresh every 60 seconds while open. This display does not restrict recording transactions.
 
 Validation: `npm test`, `npx tsc --noEmit`, and `npm run build`. Tests cover unit conversion, missing/invalid limits, leading-zero account identity, conflicting duplicates, idempotent persistence, readback failure, and card states.

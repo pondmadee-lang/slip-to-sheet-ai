@@ -1,6 +1,6 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { LayoutDashboard, Wallet, BarChart3, PenLine, Link2, Check } from "lucide-react";
+import { LayoutDashboard, Wallet, BarChart3, PenLine, Link2, Check, Activity } from "lucide-react";
 import winkLogo from "@/assets/wink-club-logo-pink.png";
 import { lockSite } from "@/lib/gate.functions";
 import navPlate from "@/assets/nav-plate-flat.png";
@@ -11,6 +11,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 const items = [
   { to: "/", label: "หน้าหลัก", icon: LayoutDashboard },
   { to: "/accounts", label: "บัญชี", icon: Wallet },
+  { to: "/monitor-bank", label: "Monitor Bank", icon: Activity },
   { to: "/monthly", label: "สรุปรายเดือน", icon: BarChart3 },
   { to: "/manual", label: "ลงรายการทั้งหมด", icon: PenLine },
   { to: "/mapping", label: "Slip Mapping", icon: Link2 },
