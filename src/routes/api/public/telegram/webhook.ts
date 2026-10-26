@@ -23,12 +23,11 @@ const importLedger = () => import("@/lib/ledger.server");
 
 const esc = (s: string) => s.replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" })[c] ?? c);
 
-const inFlight = new Set<string>();
 async function handle(msg: any) {
-  const key = `${msg.chat.id}|${msg.message_id}`;
-  if (inFlight.has(key)) return null; // Telegram resent while we are still working on it
-  inFlight.add(key);
-  try { await handleOnce(msg); return null; } finally { inFlight.delete(key); }
+  const L = await importLedger();
+  const mid = String(msg.message_id), chat = String(msg.chat.id);
+  if (!L.claimSlipProcessing(mid, chat)) return null; // Shared with web/backlog retries.
+  try { await handleOnce(msg); return null; } finally { L.releaseSlipProcessing(mid, chat); }
 }
 
 async function handleOnce(msg: any) {
