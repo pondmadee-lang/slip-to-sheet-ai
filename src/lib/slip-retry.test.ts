@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+beforeEach(() => { vi.spyOn(Date, "now").mockReturnValue(Date.parse('2026-10-16T03:00:00Z')); });
+afterEach(() => { vi.restoreAllMocks(); });
 const mocks = vi.hoisted(() => ({ batchGet: vi.fn(), writeRow: vi.fn(), sheetsFetch: vi.fn(), listTabs: vi.fn(), ensureTab: vi.fn(), download: vi.fn(), readSlip: vi.fn() }));
 vi.mock("./sheets.server", () => {
   let chain: Promise<unknown> = Promise.resolve();
@@ -137,6 +139,52 @@ describe("REF check at the serialized write boundary", () => {
     mocks.batchGet.mockResolvedValue([[], [['[KTB] REF:PREVIOUS-REF']]]);
     await expect(save({ kind: 'transfer', from: 'Alice KTB 1234567890', to: 'Alice KTB 1234567890', amount: 100, reference: 'PREVIOUS-REF', author: 'บอท' }, state)).rejects.toThrow('ซ้ำ');
     expect(mocks.batchGet).toHaveBeenLastCalledWith(['16/10/69!C2:C800', '15/10/69!C2:C800'], true);
+    expect(mocks.writeRow).not.toHaveBeenCalled();
+  });
+});
+
+describe("abandoned received receipts", () => {
+  const account = 'Alice KTB 1234567890';
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.listTabs.mockResolvedValue([{ title: 'Slip Log' }, { title: '16/10/69' }]);
+    mocks.ensureTab.mockResolvedValue(false);
+    mocks.sheetsFetch.mockResolvedValue({});
+    mocks.download.mockResolvedValue('image');
+    mocks.readSlip.mockResolvedValue({ is_slip: true, amount: 100, time: '08:30', from_account: '1234567890', from_bank: 'KTB', to_account: '1234567890', to_bank: 'KTB', reference: 'RECOVERED' });
+    mocks.writeRow.mockResolvedValue({});
+  });
+  function received(tab: string, time: string, ref = '') {
+    const row = [tab, time, '8', 'รับรูป', ref, '', '', '', '', 'chat', 'file'];
+    mocks.batchGet.mockImplementation((ranges: string[]) => Promise.resolve(
+      ranges[0]?.endsWith('U2:AH534') ? [[[account, 'KTB']], [], [], []] :
+      ranges[0]?.startsWith('Slip Log!') ? [ [row], [], [] ] : [[], []]));
+  }
+  it('recovers a received receipt at the 15-minute boundary, preserving OCR transfer time', async () => {
+    received('16/10/69', '09:45');
+    const out = await repostSlip('16/10/69', '8', undefined, undefined, 'chat');
+    expect(out.status).toBe('สำเร็จ');
+    expect(mocks.download).toHaveBeenCalledWith('file');
+    expect(mocks.writeRow).toHaveBeenCalledTimes(1);
+    expect(mocks.writeRow.mock.calls[0]?.[2]?.[1]).toBe('08:30');
+  });
+  it('auto-recovers a previous-day received receipt across Bangkok midnight', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-16T17:15:00Z'));
+    received('16/10/69', '23:59');
+    expect((await retryUnreadSlips()).saved).toBe(1);
+    expect(mocks.writeRow).toHaveBeenCalledTimes(1);
+  });
+  it.each(['09:46', '10:01', '', '25:00'])('keeps fresh, future, or invalid receipt time %s locked', async (time) => {
+    received('16/10/69', time);
+    await expect(repostSlip('16/10/69', '8', undefined, undefined, 'chat')).rejects.toThrow('กำลังอ่าน');
+    expect((await retryUnreadSlips()).tried).toBe(0);
+    expect(mocks.download).not.toHaveBeenCalled();
+  });
+  it('checks an already saved REF before downloading an expired receipt', async () => {
+    received('16/10/69', '09:00', 'RECOVERED');
+    mocks.batchGet.mockResolvedValueOnce([[['16/10/69', '09:00', '8', 'รับรูป', 'RECOVERED', '', '', '', '', 'chat', 'file']], [['REF:RECOVERED']], []]);
+    await expect(repostSlip('16/10/69', '8', undefined, undefined, 'chat')).rejects.toThrow('ซ้ำ');
+    expect(mocks.download).not.toHaveBeenCalled();
     expect(mocks.writeRow).not.toHaveBeenCalled();
   });
 });
