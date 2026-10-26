@@ -8,6 +8,7 @@ import { getDashboard } from "@/lib/slip.functions";
 import { addAccount, deleteAccount, updateAccount } from "@/lib/admin.functions";
 import { amtTone, fmtBaht, type MasterAccount } from "@/lib/ledger";
 import { bankClass } from "@/lib/bankStyle";
+import { ACCOUNT_BANKS as BANKS } from "@/lib/account-input";
 import { AccountLimitsImport } from "@/components/AccountLimitsImport";
 import { accountLimitUsage } from "@/lib/account-limits";
 import { Nav } from "@/components/Nav";
@@ -30,7 +31,6 @@ export const Route = createFileRoute("/accounts")({
   component: AccountsPage,
 });
 
-const BANKS = ["KBANK", "SCB", "KTB", "BBL", "TTB", "BAY", "GSB", "BAAC", "KKP", "CIMBT", "TISCO", "UOB", "LHBANK", "GHB", "PROMPTPAY", "TRUE"] as const;
 const inp = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring";
 const personOf = (a: MasterAccount) => a.name.replace(/\s+(KBANK|SCB|KTB|BBL|GSB|TTB|BAY|BAAC|KKP|CIMBT|TISCO|UOB|LHBANK|GHB|PROMPTPAY|TRUE)(\s+\d+)?\s*$/i, "").trim();
 
