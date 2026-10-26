@@ -10,7 +10,7 @@ vi.mock("./sheets.server", () => {
 });
 vi.mock("./telegram.server", () => ({ downloadAsDataUrl: mocks.download }));
 vi.mock("./ai.server", () => ({ readSlip: mocks.readSlip }));
-import { repostSlip, logSlip, retryUnreadSlips, loadState, save } from "./ledger.server";
+import { repostSlip, logSlip, retryUnreadSlips, loadState, save, claimSlipProcessing, releaseSlipProcessing } from "./ledger.server";
 describe("slip retry safety", () => {
   beforeEach(() => { vi.clearAllMocks(); mocks.listTabs.mockResolvedValue([{ title: "Slip Log" }]); mocks.sheetsFetch.mockResolvedValue({}); });
   it("rejects an existing reference without writing another ledger row", async () => {
@@ -185,6 +185,27 @@ describe("abandoned received receipts", () => {
     mocks.batchGet.mockResolvedValueOnce([[['16/10/69', '09:00', '8', 'รับรูป', 'RECOVERED', '', '', '', '', 'chat', 'file']], [['REF:RECOVERED']], []]);
     await expect(repostSlip('16/10/69', '8', undefined, undefined, 'chat')).rejects.toThrow('ซ้ำ');
     expect(mocks.download).not.toHaveBeenCalled();
+    expect(mocks.writeRow).not.toHaveBeenCalled();
+  });
+  it('blocks expired retries while the original Telegram handler is running, even without a chat pick', async () => {
+    received('16/10/69', '09:00');
+    expect(claimSlipProcessing('8', 'chat')).toBe(true);
+    try {
+      await expect(repostSlip('16/10/69', '8')).rejects.toThrow('กำลังลงรายการ');
+      expect((await retryUnreadSlips()).saved).toBe(0);
+      expect(mocks.download).not.toHaveBeenCalled();
+    } finally { releaseSlipProcessing('8', 'chat'); }
+    expect((await repostSlip('16/10/69', '8', undefined, undefined, 'chat')).status).toBe('สำเร็จ');
+  });
+  it('does not mistake a normalized invalid receipt date for an abandoned job', async () => {
+    received('31/02/69', '09:00');
+    await expect(repostSlip('31/02/69', '8', undefined, undefined, 'chat')).rejects.toThrow('กำลังอ่าน');
+    expect((await retryUnreadSlips()).tried).toBe(0);
+  });
+  it('does not auto-retry an expired receipt without a Telegram file identifier', async () => {
+    mocks.batchGet.mockResolvedValue([[['16/10/69', '09:00', '8', 'รับรูป', '', '', '', '', '', 'chat', '']]]);
+    expect((await retryUnreadSlips()).tried).toBe(0);
+    await expect(repostSlip('16/10/69', '8', undefined, undefined, 'chat')).rejects.toThrow('ไม่มีรหัสรูปเดิม');
     expect(mocks.writeRow).not.toHaveBeenCalled();
   });
 });
