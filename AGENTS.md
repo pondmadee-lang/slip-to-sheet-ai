@@ -24,6 +24,7 @@
 - Column C of daily tabs holds `[BANK] REF:<ref>` (sender bank + slip ref); dedupe matches the `REF:` part.
 - New slip images arrive only through Telegram; the gated web app can retry those images by Telegram identifiers and otherwise maintains the sheet.
 - Sheet maintenance lives in `src/lib/admin.server.ts`; account edits rewrite only hand-typed U-block columns (U, W, Y, AD, AE, AG) because row 2 holds the array formulas for the block.
+- Global daily outgoing limits live in `วงเงินบัญชี`, keyed by bank and full account number through account-limits.server.ts; bracket units mean 10,000 baht each. Keep limit metadata out of daily U names and balance/formula cells. Missing brackets never imply a limit.
 - Account creation uses idempotent `syncAccountToDailyTabs` with serialized claimed U rows and batched D/H/P/Q validation updates; `account-sync.ts` selects existing month-to-date tabs so earlier daily sheets gain new accounts without shifting balances or writing formula columns.
 - Web app is behind a shared-password gate (`src/lib/gate.functions.ts`): every web server function uses `requireUnlocked` middleware and the root route redirects to `/unlock`; the Telegram webhook is not gated because it verifies Telegram's secret token itself.
 - Never write column J of daily tabs (row-2 ARRAYFORMULA spills there); clear cells with values:batchClear, not "", because empty strings still block a spill.

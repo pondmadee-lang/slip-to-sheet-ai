@@ -2,6 +2,7 @@ import { Suspense, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { bankClass } from "@/lib/bankStyle";
 import { amtTone, fmtBaht, type MasterAccount } from "@/lib/ledger";
+import { accountLimitUsage } from "@/lib/account-limits";
 
 export function MasterAccounts({ accounts }: { accounts: MasterAccount[] }) {
   const banks = useMemo(() => [...new Set(accounts.map((a) => a.bank))], [accounts]);
@@ -19,7 +20,9 @@ export function MasterAccounts({ accounts }: { accounts: MasterAccount[] }) {
       </div>
       <Suspense>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {list.map((a) => (
+          {list.map((a) => {
+            const usage = accountLimitUsage(a);
+            return (
             <div key={a.row} className={`bank-card ${bankClass(a.bank)} rounded-xl border border-border bg-card p-3 shadow-sm transition hover:-translate-y-0.5`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -29,19 +32,23 @@ export function MasterAccounts({ accounts }: { accounts: MasterAccount[] }) {
                 <span className="shrink-0 rounded bg-secondary px-1.5 py-0.5 font-mono text-[calc((10px+5pt+var(--font-shift,0pt))*var(--font-scale,1))]">U{a.row}{a.code ? ` · ${a.code}` : ""}</span>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] text-muted-foreground">วงเงิน</span>
-                <span className="font-mono text-lg text-muted-foreground">—</span>
+                <span className="text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] text-muted-foreground">วงเงินต่อวัน</span>
+                <span className="font-mono text-lg text-primary-soft">{usage.limit === null ? "ยังไม่กำหนด" : fmtBaht(usage.limit)}</span>
               </div>
               <div className="mt-0.5 flex items-baseline gap-2">
                 <span className="text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] text-muted-foreground">วันนี้ใช้ไป</span>
-                <span className={`font-mono text-lg ${amtTone(a.moved + a.withdrawn)}`}>{fmtBaht(a.moved + a.withdrawn)}</span>
+                <span className={`font-mono text-lg ${usage.excess > 0 ? "text-destructive-foreground" : "text-primary-soft"}`}>{fmtBaht(usage.used)}</span>
               </div>
+              {usage.limit !== null && <div className="mt-2">
+                <div className="mb-1 flex flex-wrap justify-between gap-1 text-xs text-muted-foreground"><span>เหลือ {fmtBaht(usage.remaining!)}</span>{usage.excess > 0 ? <span className="text-destructive-foreground">เกินวงเงิน {fmtBaht(usage.excess)}</span> : usage.remaining === 0 ? <span className="text-primary-soft">เต็มวงเงิน</span> : null}</div>
+                <div role="progressbar" aria-label={`ใช้วงเงิน ${a.name}`} aria-valuemin={0} aria-valuemax={usage.limit} aria-valuenow={Math.min(usage.used, usage.limit)} className="h-1.5 overflow-hidden rounded-full bg-secondary"><div className={`h-full rounded-full ${usage.excess > 0 ? "bg-destructive" : "bg-primary"}`} style={{ width: `${usage.percent}%` }} /></div>
+              </div>}
               <div className="mt-1 flex flex-wrap gap-3 text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] text-muted-foreground">
                 <span className={amtTone(a.received)}>รับ {fmtBaht(a.received)}</span><span className={amtTone(a.moved)}>ย้าย {fmtBaht(a.moved)}</span><span className={amtTone(a.withdrawn)}>กด {fmtBaht(a.withdrawn)}</span>
               </div>
               {a.status && <p className="mt-1 break-words text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] text-primary-soft">{a.status}</p>}
             </div>
-          ))}
+          ); })}
         </div>
       </Suspense>
     </section>
