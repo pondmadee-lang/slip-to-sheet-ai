@@ -40,4 +40,26 @@ describe("MasterAccounts limits", () => {
     expect(screen.getByText("ยังไม่กำหนด")).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
+  it("puts over-limit accounts first and sorts by ratio rather than outgoing amount", () => {
+    const entries = [
+      { ...account, row: 2, name: "Large", limit: 200000, moved: -100000, withdrawn: 0 },
+      { ...account, row: 3, name: "Near", limit: 10000, moved: -9000, withdrawn: 0 },
+      { ...account, row: 4, name: "Full", limit: 10000, moved: -10000, withdrawn: 0 },
+      { ...account, row: 5, name: "Over", limit: 10000, moved: -15000, withdrawn: 0 },
+      { ...account, row: 6, name: "Unknown", limit: null },
+    ];
+    render(<MasterAccounts accounts={entries} />);
+    expect(screen.getAllByRole("progressbar").map((e) => e.getAttribute("aria-label"))).toEqual([
+      "ใช้วงเงิน Over",
+      "ใช้วงเงิน Full",
+      "ใช้วงเงิน Near",
+      "ใช้วงเงิน Large",
+    ]);
+    expect(screen.getByText("ใช้แล้ว 150.0%")).toBeInTheDocument();
+    expect(entries[0]!.name).toBe("Large");
+    expect(
+      screen.getByText("Unknown").compareDocumentPosition(screen.getByText("Large")) &
+        Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
+  });
 });

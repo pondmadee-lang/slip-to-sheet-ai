@@ -2,17 +2,17 @@ import { Suspense, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { bankClass } from "@/lib/bankStyle";
 import { amtTone, fmtBaht, type MasterAccount } from "@/lib/ledger";
-import { accountLimitUsage } from "@/lib/account-limits";
+import { accountLimitUsage, compareAccountLimitUsage } from "@/lib/account-limits";
 
 export function MasterAccounts({ accounts }: { accounts: MasterAccount[] }) {
   const banks = useMemo(() => [...new Set(accounts.map((a) => a.bank))], [accounts]);
   const [bank, setBank] = useState("ทั้งหมด");
   const [active, setActive] = useState(false);
-  const list = accounts.filter((a) => (bank === "ทั้งหมด" || a.bank === bank) && (!active || a.net || a.received || a.moved || a.withdrawn));
+  const list = accounts.filter((a) => (bank === "ทั้งหมด" || a.bank === bank) && (!active || a.net || a.received || a.moved || a.withdrawn)).sort(compareAccountLimitUsage);
   return (
     <section className="mt-6">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 className="mr-2 font-display text-lg font-semibold">บัญชี Master</h2>
+        <h2 className="mr-2 font-display text-lg font-semibold">บัญชีตามการใช้วงเงิน</h2>
         {["ทั้งหมด", ...banks].map((b) => (
           <Button variant="ghost" key={b} onClick={() => setBank(b)} className={`rounded-full border px-3 py-1 text-xs font-medium transition ${b === "ทั้งหมด" ? (bank === b ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card") : `${bankClass(b)} ${bank === b ? "bank-chip-on" : "bank-chip"}`}`}>{b}</Button>
         ))}
@@ -40,6 +40,7 @@ export function MasterAccounts({ accounts }: { accounts: MasterAccount[] }) {
                 <span className={`font-mono text-lg ${usage.excess > 0 ? "text-destructive-foreground" : "text-primary-soft"}`}>{fmtBaht(usage.used)}</span>
               </div>
               {usage.limit !== null && <div className="mt-2">
+                <p className="mb-1 text-xs text-primary-soft">ใช้แล้ว {((usage.used / usage.limit) * 100).toFixed(1)}%</p>
                 <div className="mb-1 flex flex-wrap justify-between gap-1 text-xs text-muted-foreground"><span>เหลือ {fmtBaht(usage.remaining!)}</span>{usage.excess > 0 ? <span className="text-destructive-foreground">เกินวงเงิน {fmtBaht(usage.excess)}</span> : usage.remaining === 0 ? <span className="text-primary-soft">เต็มวงเงิน</span> : null}</div>
                 <div role="progressbar" aria-label={`ใช้วงเงิน ${a.name}`} aria-valuemin={0} aria-valuemax={usage.limit} aria-valuenow={Math.min(usage.used, usage.limit)} className="h-1.5 overflow-hidden rounded-full bg-secondary"><div className={`h-full rounded-full ${usage.excess > 0 ? "bg-destructive" : "bg-primary"}`} style={{ width: `${usage.percent}%` }} /></div>
               </div>}
@@ -50,6 +51,7 @@ export function MasterAccounts({ accounts }: { accounts: MasterAccount[] }) {
             </div>
           ); })}
         </div>
+        {list.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">ไม่พบบัญชีตามตัวกรอง</p>}
       </Suspense>
     </section>
   );

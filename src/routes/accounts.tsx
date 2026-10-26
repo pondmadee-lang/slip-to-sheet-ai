@@ -8,7 +8,6 @@ import { getDashboard } from "@/lib/slip.functions";
 import { addAccount, deleteAccount, updateAccount } from "@/lib/admin.functions";
 import { amtTone, fmtBaht, type MasterAccount } from "@/lib/ledger";
 import { bankClass } from "@/lib/bankStyle";
-import { MasterAccounts } from "@/components/MasterAccounts";
 import { AccountLimitsImport } from "@/components/AccountLimitsImport";
 import { accountLimitUsage } from "@/lib/account-limits";
 import { Nav } from "@/components/Nav";
@@ -92,7 +91,6 @@ function AccountsPage() {
           </table>
         </div>
       </section>
-      <MasterAccounts accounts={data.accounts} />
       <div className="mt-8 flex justify-start pl-4"><PageSticker name="money" className="-rotate-6" /></div>
     </div>
   );

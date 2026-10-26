@@ -93,3 +93,15 @@ export function accountLimitUsage(account: {
     percent: limit === null ? 0 : Math.min(100, (used / limit) * 100),
   };
 }
+
+/** Highest utilization first, including ratios above 100%; unknown limits come last. */
+export function compareAccountLimitUsage(
+  a: { row: number; moved: number; withdrawn: number; limit?: number | null },
+  b: { row: number; moved: number; withdrawn: number; limit?: number | null },
+) {
+  const x = accountLimitUsage(a);
+  const y = accountLimitUsage(b);
+  if (x.limit === null || y.limit === null)
+    return x.limit === null && y.limit === null ? a.row - b.row : x.limit === null ? 1 : -1;
+  return y.used / y.limit - x.used / x.limit || x.remaining! - y.remaining! || a.row - b.row;
+}
