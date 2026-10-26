@@ -3,6 +3,7 @@ import { bangkokTime, matchAccount, normalizeBank, tabNameFor, toNum, type Ledge
 import * as sheets from "./sheets.server";
 import { latestSlips, visibleSlips, type SlipHistory } from "./daily-review";
 import { pendingValues } from "./pending";
+import { ACCOUNT_LIMITS_TAB, accountLimitKey, readAccountLimits } from "./account-limits";
 
 import { dg, isDailyTab as isDateTab } from "./ledger";
 const tabOrder = (x: string) => { const t = dg(x); return Number(t.slice(4, 6) + t.slice(2, 4) + t.slice(0, 2)); };
@@ -18,7 +19,12 @@ export async function loadState(view?: string, fresh = false) {
   const prev = dated.filter((t) => tabOrder(t) < tabOrder(today)).pop();
   const ranges = [s.rng(source, "U2:AH534"), s.rng("Slip Account Mapping", "A2:G400"), s.rng(source, "A2:L800")];
   if (prev) ranges.push(s.rng(prev, "C2:C800"));
-  const [uRows = [], mapRows = [], txRows = [], prevNotes] = await s.batchGet(ranges, fresh);
+  const limitIndex = ranges.length;
+  if (tabs.includes(ACCOUNT_LIMITS_TAB)) ranges.push(s.rng(ACCOUNT_LIMITS_TAB, "A2:C1000"));
+  const grids = await s.batchGet(ranges, fresh);
+  const [uRows = [], mapRows = [], txRows = []] = grids;
+  const prevNotes = prev ? grids[3] : undefined;
+  const limits = readAccountLimits(tabs.includes(ACCOUNT_LIMITS_TAB) ? grids[limitIndex] ?? [] : []);
 
   const codes = new Map<string, string>();
   for (const r of mapRows) if (r[0] && r[1]) codes.set(r[1].trim(), String(r[0]).trim());
@@ -33,6 +39,7 @@ export async function loadState(view?: string, fresh = false) {
       name,
       bank: (r[1] ?? "").trim(),
       number: num,
+      limit: limits.get(accountLimitKey(r[1] ?? "", num)) ?? null,
       code: codes.get(name),
       carry: toNum(r[2]),
       received: toNum(r[3]),

@@ -1,6 +1,7 @@
 // Pure, browser-safe helpers: date tab names, account matching, command parsing.
 
 export type MasterAccount = {
+  limit?: number | null; // Global daily outgoing limit in baht; null means unconfigured.
   row: number; // sheet row in column U
   name: string; // e.g. "สุกัญญา KBANK 2211233640"
   bank: string;

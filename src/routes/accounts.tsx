@@ -9,10 +9,12 @@ import { addAccount, deleteAccount, updateAccount } from "@/lib/admin.functions"
 import { amtTone, fmtBaht, type MasterAccount } from "@/lib/ledger";
 import { bankClass } from "@/lib/bankStyle";
 import { MasterAccounts } from "@/components/MasterAccounts";
+import { AccountLimitsImport } from "@/components/AccountLimitsImport";
+import { accountLimitUsage } from "@/lib/account-limits";
 import { Nav } from "@/components/Nav";
 import { PageSticker } from "@/components/PageSticker";
 
-const dashQuery = queryOptions({ queryKey: ["dashboard"], queryFn: () => getDashboard(), staleTime: 60_000, retry: false });
+const dashQuery = queryOptions({ queryKey: ["dashboard"], queryFn: () => getDashboard(), staleTime: 60_000, refetchInterval: 60_000, retry: false });
 
 export const Route = createFileRoute("/accounts")({
   head: () => ({
@@ -53,6 +55,7 @@ function AccountsPage() {
           <p className="mt-1 text-sm text-muted-foreground">แก้ในแท็บ ต้นฉบับ{data.hasToday ? ` และ ${data.today}` : ""} พร้อมกัน · {data.accounts.length} บัญชี</p>
         </div>
         <button onClick={() => { setAdding(true); setEditing(null); }} className="flex h-10 items-center gap-1 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground"><Plus size={16} />เพิ่มบัญชี</button>
+        <AccountLimitsImport accounts={data.accounts} onDone={refresh} />
       </div>
 
       {(adding || editing) && <AccountForm key={editing?.name ?? "new"} account={editing} onClose={() => { setAdding(false); setEditing(null); }} onDone={refresh} />}
@@ -69,14 +72,14 @@ function AccountsPage() {
             <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">แถว</th><th>บัญชี</th><th>ธนาคาร</th><th>เลขบัญชี</th><th className="text-right">วงเงิน</th><th className="text-right">วันนี้ใช้ไป</th><th /></tr></thead>
             <tbody>
               {list.map((a) => {
-                const used = a.moved + a.withdrawn;
+                const { used, limit } = accountLimitUsage(a);
                 return (
                 <tr key={a.row} className={`border-t border-border ${bankClass(a.bank)} bank-row`}>
                   <td className="py-2 font-mono text-muted-foreground">U{a.row}</td>
                   <td className="bank-text">{personOf(a)}</td>
                   <td><span className="bank-chip rounded px-1.5 py-px text-xs font-semibold">{a.bank}</span></td>
                   <td className="font-mono">{a.number || "—"}</td>
-                  <td className="text-right font-mono text-muted-foreground">—</td>
+                  <td className="text-right font-mono text-muted-foreground">{limit === null ? "ยังไม่กำหนด" : fmtBaht(limit)}</td>
                   <td className={`text-right font-mono ${amtTone(used)}`}>{fmtBaht(used)}</td>
                   <td className="whitespace-nowrap pl-2 text-right">
                     <button onClick={() => { setEditing(a); setAdding(false); }} aria-label="แก้ไข" className="rounded p-1.5 hover:bg-accent"><Pencil size={14} /></button>
