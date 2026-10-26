@@ -192,13 +192,34 @@ export async function findMissing(tab?: string) {
 }
 
 /** Post a missed slip from its Slip Log entry into its daily tab (no need to resend the photo). */
-const reposting = new Set<string>();
+// Shared with Telegram: expiry must never bypass a handler still running in this instance.
+const processingSlips = new Map<string, { msgId: string; chatId: string }>();
+export function claimSlipProcessing(msgId: string, chatId = "") {
+  if ([...processingSlips.values()].some((p) => p.msgId === msgId && (!chatId || !p.chatId || p.chatId === chatId))) return false;
+  processingSlips.set(JSON.stringify([chatId, msgId]), { msgId, chatId });
+  return true;
+}
+export function releaseSlipProcessing(msgId: string, chatId = "") {
+  processingSlips.delete(JSON.stringify([chatId, msgId]));
+}
+
+const RECEIVED_GRACE_MS = 15 * 60_000;
+function abandonedReceipt(r: string[]) {
+  if (r[3] !== "รับรูป" || !isDateTab(r[0] ?? "")) return false;
+  const d = dg(r[0] ?? "");
+  const year = 2000 + Number(d.slice(4, 6)) - 43;
+  const date = `${year}-${d.slice(2, 4)}-${d.slice(0, 2)}`;
+  const time = r[1] ?? "";
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return false;
+  const stamp = Date.parse(`${date}T${time}:00+07:00`);
+  // Reject normalized invalid dates (e.g. 31 February), unknown times, and future receipts.
+  if (!Number.isFinite(stamp) || new Date(stamp + 7 * 3_600_000).toISOString().slice(0, 10) !== date) return false;
+  return Date.now() - stamp >= RECEIVED_GRACE_MS;
+}
 export async function repostSlip(tab: string, msgId: string, pickFrom?: string, pickTo?: string, chatId?: string) {
   // Lock per slip: a second click/tab while the first is still writing is rejected instead of writing twice.
-  const key = `${tab}|${chatId ?? ""}|${msgId}`;
-  if (reposting.has(key)) throw new Error("สลิปนี้กำลังลงรายการอยู่ กรุณารอสักครู่");
-  reposting.add(key);
-  try { return await repostOnce(tab, msgId, pickFrom, pickTo, chatId); } finally { reposting.delete(key); }
+  if (!claimSlipProcessing(msgId, chatId)) throw new Error("สลิปนี้กำลังลงรายการอยู่ กรุณารอสักครู่");
+  try { return await repostOnce(tab, msgId, pickFrom, pickTo, chatId); } finally { releaseSlipProcessing(msgId, chatId); }
 }
 
 async function repostOnce(tab: string, msgId: string, pickFrom?: string, pickTo?: string, chatId?: string) {
@@ -206,8 +227,8 @@ async function repostOnce(tab: string, msgId: string, pickFrom?: string, pickTo?
   const [log = [], notes = [], times = []] = await s.batchGet([s.rng(LOG, "A2:K5000"), s.rng(tab, "C2:C800"), s.rng(tab, "A2:L800")], true);
   const row = [...log].reverse().find((r) => r[0] === tab && r[2] === msgId && (!chatId || r[9] === chatId));
   if (!row) throw new Error("ไม่พบรายการใน Slip Log");
-  // Receipt is persisted before OCR starts. Never race its original handler, even on a direct retry.
-  if (row[3] === "รับรูป") throw new Error("สลิปนี้กำลังอ่านอยู่ กรุณารอให้ประมวลผลเสร็จก่อน");
+  // Fresh/undated receipts remain locked; abandoned receipts can recover after the grace period.
+  if (row[3] === "รับรูป" && !abandonedReceipt(row)) throw new Error("สลิปนี้กำลังอ่านอยู่ กรุณารอให้ประมวลผลเสร็จก่อน");
   const sheetRefs = new Set(notes.map((r) => String(r[0] ?? "").match(/REF:(\S+)/)?.[1]).filter(Boolean));
   const logRef = (row[4] ?? "").trim();
   if (logRef && sheetRefs.has(logRef)) throw new Error("สลิปนี้ลงชีตแล้ว (เลขอ้างอิงซ้ำ)");
@@ -259,10 +280,10 @@ async function repostOnce(tab: string, msgId: string, pickFrom?: string, pickTo?
 
 // ---- Auto-retry slips that failed only at the OCR/AI step (credits, rate limit, transient) ----
 // Triggered from the Telegram webhook right after a successful OCR, which proves the AI gateway is back.
-// Only confirmed OCR failures: รับรูป is an active receipt, not a failed job.
+// Confirmed OCR failures and expired receipts only; active handlers share the repost lock.
 // Guards: bounded batch, one pass at a time, serialized save REF recheck, AI circuit breaker.
 const autoRetryable = (r: string[]) =>
-  !!r[10] && (r[3] === "อ่านไม่สำเร็จ" || (r[3] === "รอตรวจ" && String(r[7] ?? "").startsWith("อ่านไม่สำเร็จ")));
+  !!r[10] && (abandonedReceipt(r) || r[3] === "อ่านไม่สำเร็จ" || (r[3] === "รอตรวจ" && String(r[7] ?? "").startsWith("อ่านไม่สำเร็จ")));
 const AI_DOWN = /เครดิต AI หมด|ระบบ AI ไม่ว่าง|AI ยังไม่พร้อมใช้งาน/;
 let autoRetryRunning = false;
 export async function retryUnreadSlips(limit = 3) {

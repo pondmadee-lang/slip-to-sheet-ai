@@ -18,7 +18,7 @@
 - Some directories (e.g. `src/lib`) have their own `AGENTS.md`; read it before editing files there.
 - Google Sheet ตารางเทพ is the only datastore (no database); all sheet access goes through `src/lib/sheets.server.ts` via the connector gateway, so credentials stay server-side.
 - Sheet summary tabs use live formulas, hidden daily helpers and one month selector matching report/extras rules; never write summary totals into account cells, preserving balances.
-- Ledger logic (load state, dedupe, save, commands) lives in `src/lib/ledger.server.ts`, shared by web server functions and the Telegram webhook; active receipt statuses are not retryable and reference checks run inside the serialized write queue so stale state cannot cause duplicate same-instance writes.
+- Ledger logic (load state, dedupe, save, commands) lives in `src/lib/ledger.server.ts`, shared by web server functions and the Telegram webhook; receipt recovery uses a bounded grace period and a shared per-slip processing guard, while reference checks run inside the serialized write queue so stale state cannot cause duplicate same-instance writes.
 - Pure parsing/matching rules live in `src/lib/ledger.ts` with tests in `ledger.test.ts`.
 - Pending N–S construction in `pending.ts` rejects summary-only kinds; summary extras use `summary-extras.server.ts` in a dedicated tab, with per-day/kind replacement and legacy fallback so reimports never double count or write account/pending cells.
 - Column C of daily tabs holds `[BANK] REF:<ref>` (sender bank + slip ref); dedupe matches the `REF:` part.
