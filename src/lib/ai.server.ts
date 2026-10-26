@@ -43,10 +43,10 @@ Copy account numbers exactly as printed including masking like xxx-x-x3364-x. Na
 Use null for anything not visible. No markdown.`;
 
 export async function readSlip(dataUrl: string): Promise<SlipData> {
-  // The lite model sometimes rejects real slips; confirm any "not a slip" answer with a stronger model.
-  const first = await readSlipWith(dataUrl, "google/gemini-3.1-flash-lite");
+  // Confirm unreadable/negative OCR with a stronger OpenAI model before rejecting a slip.
+  const first = await readSlipWith(dataUrl, "openai/gpt-5.4-mini");
   if (first.is_slip && first.amount) return first;
-  return readSlipWith(dataUrl, "google/gemini-3-flash-preview");
+  return readSlipWith(dataUrl, "openai/gpt-5.4");
 }
 
 async function readSlipWith(dataUrl: string, modelId: string): Promise<SlipData> {
