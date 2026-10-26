@@ -43,6 +43,13 @@ Copy account numbers exactly as printed including masking like xxx-x-x3364-x. Na
 Use null for anything not visible. No markdown.`;
 
 export async function readSlip(dataUrl: string): Promise<SlipData> {
+  // The lite model sometimes rejects real slips; confirm any "not a slip" answer with a stronger model.
+  const first = await readSlipWith(dataUrl, "google/gemini-3.1-flash-lite");
+  if (first.is_slip && first.amount) return first;
+  return readSlipWith(dataUrl, "google/gemini-3-flash-preview");
+}
+
+async function readSlipWith(dataUrl: string, modelId: string): Promise<SlipData> {
   const key = process.env['LOVABLE_API_KEY'];
   if (!key) throw new Error("AI ยังไม่พร้อมใช้งาน");
   const provider = createOpenAI({
@@ -53,7 +60,7 @@ export async function readSlip(dataUrl: string): Promise<SlipData> {
   });
   let failure: unknown;
   const result = streamText({
-    model: provider.chat("google/gemini-3.1-flash-lite"),
+    model: provider.chat(modelId),
     system: PROMPT,
     messages: [
       {
