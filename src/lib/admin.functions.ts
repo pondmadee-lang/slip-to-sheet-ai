@@ -1,12 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUnlocked } from "./gate.functions";
+import { accountInput as Acc } from "./account-input";
 
 const A = () => import("./admin.server");
 export const importAccountLimits = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ entries: z.array(z.object({ bank: z.string().trim().min(1).max(20), number: z.string().regex(/^\d{6,20}$/), units: z.number().finite().positive().max(100_000), displayName: z.string().trim().min(1).max(200) })).min(1).max(500) }).parse(d))
   .handler(async ({ data }) => (await import("./account-limits.server")).importAccountLimits(data.entries));
-const Acc = z.object({ person: z.string().trim().min(1).max(80), bank: z.enum(["KBANK", "SCB", "KTB"]), number: z.string().max(20).regex(/^[\d-\s]*$/) });
 
 export const addAccount = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => Acc.extend({ code: z.string().regex(/^\d{4}$|^$/).optional() }).parse(d))
