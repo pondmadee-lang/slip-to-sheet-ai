@@ -1,4 +1,4 @@
-- [x] Recover abandoned รับรูป receipts after 15 minutes using validated Bangkok receipt timestamps and a shared webhook/retry processing guard; 3 failures reproduced before fix, 56 related tests pass, build OK. No live sheet writes or publishing performed.
+- [x] Remove receipt recovery waiting period; retain shared webhook/retry processing guard and serialized REF dedupe; 55 related tests pass including zero-minute recovery, build OK. No live Telegram check or publishing performed.
 - [x] Prevent backlog/direct retries of active รับรูป receipts; freshly recheck REF inside the instance write queue. Four regressions reproduced before fix, 52 related tests pass, build OK; no live sheet mutations. Cross-instance atomic uniqueness is not provided by Google Sheets.
 - [x] Support provisional cross-day pending and close only when completion day is imported; 43 tests passed, unlocked pending-only import preview verified, existing sheet entries read without live mutations.
 - [x] Add three live Google Sheet summary tabs: merged deposit/withdraw/profit, signed pending plus fees, and cash; source totals and month selection verified.

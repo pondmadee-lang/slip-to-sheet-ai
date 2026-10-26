@@ -99,15 +99,18 @@ describe("retryUnreadSlips (auto backlog retry)", () => {
   });
   it("never re-reads a receipt still being processed by Telegram", async () => {
     mocks.batchGet.mockResolvedValue([[['16/10/69', '10:00', '8', 'รับรูป', '', '', '', '', '', 'chat', 'file']]]);
-    const out = await retryUnreadSlips();
-    expect(out.tried).toBe(0);
+    expect(claimSlipProcessing('8', 'chat')).toBe(true);
+    try { expect((await retryUnreadSlips()).tried).toBe(0); }
+    finally { releaseSlipProcessing('8', 'chat'); }
     expect(mocks.download).not.toHaveBeenCalled();
     expect(mocks.readSlip).not.toHaveBeenCalled();
     expect(mocks.writeRow).not.toHaveBeenCalled();
   });
-  it("rejects a direct retry while the latest receipt status is still รับรูป", async () => {
+  it("rejects a direct retry while the Telegram handler is actually running", async () => {
     mocks.batchGet.mockResolvedValue([[['16/10/69', '10:00', '8', 'รับรูป', '', '', '', '', '', 'chat', 'file']], [], []]);
-    await expect(repostSlip('16/10/69', '8', undefined, undefined, 'chat')).rejects.toThrow('กำลัง');
+    expect(claimSlipProcessing('8', 'chat')).toBe(true);
+    try { await expect(repostSlip('16/10/69', '8', undefined, undefined, 'chat')).rejects.toThrow('กำลัง'); }
+    finally { releaseSlipProcessing('8', 'chat'); }
     expect(mocks.download).not.toHaveBeenCalled();
     expect(mocks.writeRow).not.toHaveBeenCalled();
   });
@@ -160,8 +163,8 @@ describe("abandoned received receipts", () => {
       ranges[0]?.endsWith('U2:AH534') ? [[[account, 'KTB']], [], [], []] :
       ranges[0]?.startsWith('Slip Log!') ? [ [row], [], [] ] : [[], []]));
   }
-  it('recovers a received receipt at the 15-minute boundary, preserving OCR transfer time', async () => {
-    received('16/10/69', '09:45');
+  it('recovers a received receipt immediately at zero elapsed minutes, preserving OCR transfer time', async () => {
+    received('16/10/69', '10:00');
     const out = await repostSlip('16/10/69', '8', undefined, undefined, 'chat');
     expect(out.status).toBe('สำเร็จ');
     expect(mocks.download).toHaveBeenCalledWith('file');
@@ -174,20 +177,20 @@ describe("abandoned received receipts", () => {
     expect((await retryUnreadSlips()).saved).toBe(1);
     expect(mocks.writeRow).toHaveBeenCalledTimes(1);
   });
-  it.each(['09:46', '10:01', '', '25:00'])('keeps fresh, future, or invalid receipt time %s locked', async (time) => {
+  it.each(['10:00', '10:01', '', '25:00'])('auto-recovers without imposing a waiting period from receipt time %s', async (time) => {
     received('16/10/69', time);
-    await expect(repostSlip('16/10/69', '8', undefined, undefined, 'chat')).rejects.toThrow('กำลังอ่าน');
-    expect((await retryUnreadSlips()).tried).toBe(0);
-    expect(mocks.download).not.toHaveBeenCalled();
+    expect((await retryUnreadSlips()).saved).toBe(1);
+    expect(mocks.download).toHaveBeenCalledWith('file');
+    expect(mocks.writeRow).toHaveBeenCalledTimes(1);
   });
-  it('checks an already saved REF before downloading an expired receipt', async () => {
+  it('checks an already saved REF before downloading a received receipt', async () => {
     received('16/10/69', '09:00', 'RECOVERED');
     mocks.batchGet.mockResolvedValueOnce([[['16/10/69', '09:00', '8', 'รับรูป', 'RECOVERED', '', '', '', '', 'chat', 'file']], [['REF:RECOVERED']], []]);
     await expect(repostSlip('16/10/69', '8', undefined, undefined, 'chat')).rejects.toThrow('ซ้ำ');
     expect(mocks.download).not.toHaveBeenCalled();
     expect(mocks.writeRow).not.toHaveBeenCalled();
   });
-  it('blocks expired retries while the original Telegram handler is running, even without a chat pick', async () => {
+  it('blocks retries while the original Telegram handler is running, even without a chat pick', async () => {
     received('16/10/69', '09:00');
     expect(claimSlipProcessing('8', 'chat')).toBe(true);
     try {
@@ -197,12 +200,7 @@ describe("abandoned received receipts", () => {
     } finally { releaseSlipProcessing('8', 'chat'); }
     expect((await repostSlip('16/10/69', '8', undefined, undefined, 'chat')).status).toBe('สำเร็จ');
   });
-  it('does not mistake a normalized invalid receipt date for an abandoned job', async () => {
-    received('31/02/69', '09:00');
-    await expect(repostSlip('31/02/69', '8', undefined, undefined, 'chat')).rejects.toThrow('กำลังอ่าน');
-    expect((await retryUnreadSlips()).tried).toBe(0);
-  });
-  it('does not auto-retry an expired receipt without a Telegram file identifier', async () => {
+  it('does not auto-retry a received receipt without a Telegram file identifier', async () => {
     mocks.batchGet.mockResolvedValue([[['16/10/69', '09:00', '8', 'รับรูป', '', '', '', '', '', 'chat', '']]]);
     expect((await retryUnreadSlips()).tried).toBe(0);
     await expect(repostSlip('16/10/69', '8', undefined, undefined, 'chat')).rejects.toThrow('ไม่มีรหัสรูปเดิม');
