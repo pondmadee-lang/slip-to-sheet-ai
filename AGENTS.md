@@ -18,6 +18,7 @@
 - Some directories (e.g. `src/lib`) have their own `AGENTS.md`; read it before editing files there.
 - Google Sheet ตารางเทพ is the only datastore (no database); all sheet access goes through `src/lib/sheets.server.ts` using Google Service Account OAuth, so credentials stay server-side. The Vercel migration branch must not be merged into the Lovable production branch until new credentials and live cutover checks are complete.
 - OCR uses Gemini API directly; Telegram uses the Bot API directly with an explicit TELEGRAM_WEBHOOK_SECRET. Never log API keys, bot-token URLs or service-account private keys.
+- Website hosting is Vercel; Telegram/OCR and slip recovery run in Cloudflare Worker, with Google Sheets as the only datastore (no Supabase). Build the web app with `npm run build` and the API-only Worker with `npm run build:worker`. Web recovery calls use a server-only WORKER_RPC_SECRET after requireUnlocked; Worker must never expose web UI/server-function routes.
 - Sheet summary tabs use live formulas, hidden daily helpers and one month selector matching report/extras rules; never write summary totals into account cells, preserving balances.
 - Ledger logic (load state, dedupe, save, commands) lives in `src/lib/ledger.server.ts`, shared by web server functions and the Telegram webhook; receipt recovery uses a shared per-slip processing guard, while reference checks run inside the serialized write queue so stale state cannot cause duplicate same-instance writes.
 - Pure parsing/matching rules live in `src/lib/ledger.ts` with tests in `ledger.test.ts`.

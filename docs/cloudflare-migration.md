@@ -1,15 +1,19 @@
-# Cloudflare Workers deployment
+# Vercel website + Cloudflare Telegram/OCR
 
-This branch supersedes the Vercel hosting target at the user's request. Direct Gemini, Google Sheets OAuth and Telegram integrations remain unchanged. The workbook remains the only datastore.
+The website stays on Vercel. Cloudflare Worker serves only `/health`, `/api/public/telegram/webhook` and authenticated `/api/internal/slips`. Google Sheets is the only datastore; no Supabase is used.
 
-- Build: `npm ci` then `npm run build` (Nitro `cloudflare_module`).
-- Validate: `npx wrangler deploy --dry-run --config wrangler.jsonc`.
-- Deploy: `npx wrangler deploy --config wrangler.jsonc`.
-- Node compatibility supports Google Auth library. Static assets and the original font are served from `.output/public` via `ASSETS`.
-- Worker Secrets: `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `SESSION_SECRET`, `APP_PASSWORD`, `GOOGLE_SERVICE_ACCOUNT_JSON`. Never commit values or log secret-bearing URLs. `keep_vars` preserves dashboard variables.
-- Shared links do not replace API authentication for writes: add the service-account email as Editor on the existing workbook, then store its JSON as a Worker Secret. Do not broaden link sharing.
-- Live URL: https://slip-to-sheet-ai.pondmadee.workers.dev
+Build and deploy in this order:
 
-The initial Worker has Gemini/Telegram secrets and generated session/webhook secrets. Google service-account configuration and app password remain required. Key validity and live integrations have not been verified. The Telegram webhook is unchanged; neither Lovable nor Vercel has been removed.
+1. `npm ci`, `npm test`, `npx tsc --noEmit`.
+2. `npm run build:worker`, `npx wrangler deploy --dry-run --config wrangler.jsonc`, then `npx wrangler deploy --config wrangler.jsonc`.
+3. `npm run build` creates the separate Vercel artifact; deploy with `vercel deploy --prebuilt --prod`.
 
-Before cutover, verify the gate, account/Monitor Bank reads, a reversible Sheets write and real OCR. Set Telegram webhook to the final Workers URL plus `/api/public/telegram/webhook` with the Worker webhook secret, `max_connections=1`, and no dropped updates. Existing guards are per-instance; single-connection Telegram delivery is not a distributed lock for manual writes. Preserve the old webhook target until the new path is verified end to end.
+Worker secrets: `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `WORKER_RPC_SECRET`. Use a distinct generated RPC secret and configure the same value in Vercel. Never put secrets in VITE_ variables, source, chat or logs. Worker does not serve web pages or static assets.
+
+Vercel secrets: `APP_PASSWORD`, `SESSION_SECRET`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `WORKER_RPC_SECRET`; set `WORKER_BACKEND_URL=https://slip-to-sheet-ai.pondmadee.workers.dev`. Password-gated recovery buttons call the Worker server-to-server. Gemini and Telegram bot credentials stay on the Worker. Vercel owns ordinary workbook reads and maintenance through the existing Sheets access layer.
+
+Share the existing workbook with the service-account email as Editor and store its JSON in both server environments. Public link sharing alone does not authorize writes. Existing missing service-account configuration prevents live workbook verification and bot cutover.
+
+Before cutover, verify Vercel login, account/Monitor Bank reads, Worker health, denied unauthenticated RPC, a reversible workbook write and real OCR. Keep the old bot webhook until these pass. Then set Telegram webhook to `https://slip-to-sheet-ai.pondmadee.workers.dev/api/public/telegram/webhook` with the Worker secret, `max_connections=1`, `allowed_updates=["message"]`, without dropping pending updates. Verify one slip creates one ledger row and a bot reply. Retain the old target/secret securely for rollback.
+
+The handler awaits processing before replying; Cloudflare plan CPU limits and Telegram delivery timeouts require live verification. Retry batches are bounded, but each batch may still outlast a web request. Serialization and slip guards remain per-instance; neither this split nor max_connections=1 provides a distributed lock across Vercel/Worker instances. No production cutover is claimed until concurrency and end-to-end checks pass.

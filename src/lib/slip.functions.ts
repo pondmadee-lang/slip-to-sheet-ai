@@ -20,7 +20,7 @@ export const getSlipReview = createServerFn({ method: "GET" }).middleware([requi
 
 // Manual backlog drain: same retryUnreadSlips the webhook runs, REF-deduped inside repostSlip, so re-clicking never double-posts.
 export const retryUnreadSlips = createServerFn({ method: "POST" }).middleware([requireUnlocked])
-  .handler(async () => (await L()).retryUnreadSlips(10));
+  .handler(async () => (await import("./worker-client.server")).retrySlipsOnWorker());
 
 const rowRef = { tab: z.string().min(1).max(20), row: z.number().int().min(2).max(800), expect: z.object({ author: z.string().max(60), from: z.string().max(200), amount: z.number() }) };
 export const listManual = createServerFn({ method: "GET" }).middleware([requireUnlocked])

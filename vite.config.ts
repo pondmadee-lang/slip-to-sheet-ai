@@ -5,12 +5,14 @@ import tailwindcss from "@tailwindcss/vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { nitro } from "nitro/vite";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     tsconfigPaths(),
     tailwindcss(),
-    tanstackStart({ server: { entry: "server" } }),
+    tanstackStart({ server: { entry: mode === "worker" ? "server.worker" : "server" } }),
     react(),
-    nitro({ preset: "cloudflare_module", cloudflare: { nodeCompat: true, deployConfig: false } }),
+    nitro(mode === "worker"
+      ? { preset: "cloudflare_module", cloudflare: { nodeCompat: true, deployConfig: false } }
+      : { preset: "vercel", vercel: { functions: { runtime: "nodejs22.x", maxDuration: 300 } } }),
   ],
-});
+}));

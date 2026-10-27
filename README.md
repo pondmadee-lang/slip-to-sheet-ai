@@ -2,15 +2,14 @@
 
 เว็บตารางเทพสำหรับอ่านสลิปจาก Telegram บันทึก Google Sheets ตรวจรายการซ้ำและรายการรอตรวจ จัดการบัญชี วงเงินรายวัน Monitor Bank และรายงานรายเดือน
 
-## Cloudflare Workers migration branch
+The website runs on Vercel; Cloudflare Worker receives Telegram images, calls Gemini directly and writes to the existing Google Sheets workbook. No Supabase is used. The previous deployment remains live until a verified cutover.
 
-This branch removes the runtime and build dependency on Lovable. It uses TanStack Start + Nitro on Cloudflare Workers, direct Gemini OCR, Google Service Account OAuth for the existing Sheets workbook, and Telegram Bot API. The previous deployment stays live until a verified cutover.
+- Setup and cutover: [Vercel + Worker migration](docs/cloudflare-migration.md).
+- Account limits: [Account limits](docs/account-limits.md).
+- Server-only environment names: [.env.example](.env.example). Never commit credentials.
+- Development: Node.js 22, `npm ci`, `npm run dev`.
+- Validation: `npm test`, `npm run check:ocr`, `npx tsc --noEmit`.
+- Worker: `npm run build:worker`, deploy with `wrangler.jsonc`.
+- Website: `npm run build`, deploy `.vercel/output` to Vercel.
 
-- Current setup and cutover: [Cloudflare migration](docs/cloudflare-migration.md). Previous Vercel preparation: [Vercel migration](docs/vercel-migration.md).
-- Account-limit behavior: [Account limits](docs/account-limits.md).
-- Server-only variable names: [.env.example](.env.example). Never commit real credentials.
-- Development: Node.js >=22.12, npm ci, npm run dev.
-- Validation: npm test, npm run check:ocr, npx tsc --noEmit, npm run build.
-- Build output: .output/server/index.mjs and .output/public; deploy with wrangler.jsonc.
-
-Google Sheets remains the only datastore. New slip images enter through Telegram; web server functions are password gated. Daily column J belongs to the existing ARRAYFORMULA and is never written by the app.
+Google Sheets remains the only datastore. New slip images enter through Telegram; web server functions are password gated. Daily column J belongs to ARRAYFORMULA and is never written by the app.
