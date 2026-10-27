@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "slip-to-sheet-ai",
   "account_id": "9970c50fa8ac5b48e967e3801dc6eda3",
-  "main": ".output/server/index.mjs",
+  "main": "src/server.worker.ts",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,

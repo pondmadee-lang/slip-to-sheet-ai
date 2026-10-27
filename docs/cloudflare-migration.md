@@ -4,11 +4,13 @@ The website stays on Vercel. Cloudflare Worker serves only `/health`, `/api/publ
 
 Build and deploy in this order:
 
-1. `npm ci`, `npm test`, `npx tsc --noEmit`.
-2. `npm run build:worker`, `npx wrangler deploy --dry-run --config wrangler.jsonc`, then `npx wrangler deploy --config wrangler.jsonc`.
+1. `npm ci`, `npm test`, `npx tsc --noEmit`, `npm run check:worker`.
+2. `npm run build:worker` validates the native Wrangler bundle in `.output/worker`, then `npx wrangler deploy --config wrangler.jsonc` deploys the same source entry `src/server.worker.ts`.
 3. `npm run build` creates the separate Vercel artifact; deploy with `vercel deploy --prebuilt --prod`.
 
 Worker secrets: `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `WORKER_RPC_SECRET`. Use a distinct generated RPC secret and configure the same value in Vercel. Never put secrets in VITE_ variables, source, chat or logs. Worker does not serve web pages or static assets.
+
+Do not deploy the Nitro/Vite SSR bundle to Worker. Its second-stage CommonJS runtime can leave `createRequire('node:process')` unresolved at receipt processing time, even when health checks pass. Wrangler must bundle the TypeScript Worker source directly so it resolves Google Auth dependencies and Node compatibility shims in one pass. Vite/Nitro is only used for the Vercel website.
 
 OCR first uses `gemini-3.1-flash-lite` (`GEMINI_MODEL`). If its request fails, its output is invalid/incomplete, or it cannot identify a slip with a positive amount, both banks, both accounts and a reference, the same image gets one fallback pass using `gemini-3.1-pro-preview` (`GEMINI_CONFIRM_MODEL`). A complete primary result does not call Pro. Failure of both models keeps the existing pending-review behavior. This fallback does not detect every confidently incorrect field; visual validation remains required.
 

@@ -6,14 +6,15 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
-    "build:worker": "vite build --mode worker",
+    "build:worker": "npx wrangler deploy --dry-run --outdir .output/worker --config wrangler.jsonc",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check:ocr": "node scripts/check-ocr-provider.mjs"
+    "check:ocr": "node scripts/check-ocr-provider.mjs",
+    "check:worker": "node scripts/check-worker-runtime.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1"
