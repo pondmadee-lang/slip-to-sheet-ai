@@ -11,6 +11,6 @@ export default defineConfig({
     tailwindcss(),
     tanstackStart({ server: { entry: "server" } }),
     react(),
-    nitro({ preset: "vercel", vercel: { functions: { runtime: "nodejs22.x", maxDuration: 300 } } }),
+    nitro({ preset: "cloudflare_module", cloudflare: { nodeCompat: true, deployConfig: false } }),
   ],
 });
