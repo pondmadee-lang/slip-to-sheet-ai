@@ -102,6 +102,7 @@ function AccountForm({ account, onClose, onDone }: { account: MasterAccount | nu
   const [person, setPerson] = useState(account ? personOf(account) : "");
   const [bank, setBank] = useState<(typeof BANKS)[number]>((BANKS as readonly string[]).includes(account?.bank ?? "") ? (account?.bank as (typeof BANKS)[number]) : "KBANK");
   const [number, setNumber] = useState(account?.number ?? "");
+  const [dailyLimit, setDailyLimit] = useState(account?.limit == null ? "" : String(account.limit));
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const preview = [person.trim(), bank, number.replace(/\D/g, "")].filter(Boolean).join(" ");
@@ -109,7 +110,7 @@ function AccountForm({ account, onClose, onDone }: { account: MasterAccount | nu
     e.preventDefault();
     setBusy(true);
     try {
-      if (account) { await upd({ data: { oldName: account.name, person, bank, number } }); toast.success("แก้ไขบัญชีแล้ว", { description: preview }); }
+      if (account) { await upd({ data: { oldName: account.name, person, bank, number, dailyLimit: dailyLimit.trim() ? Number(dailyLimit) : undefined } }); toast.success("แก้ไขบัญชีแล้ว", { description: preview }); }
       else { const r = await add({ data: { person, bank, number, code: code || undefined } }); toast.success("เพิ่มบัญชีแล้ว", { description: `${r.name} · แถว U${r.row}` }); }
       onDone(); onClose();
     } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
@@ -121,6 +122,7 @@ function AccountForm({ account, onClose, onDone }: { account: MasterAccount | nu
         <input required value={person} onChange={(e) => setPerson(e.target.value)} placeholder="ชื่อ" className={`${inp} ${bankClass(bank)} bank-field`} />
         <select value={bank} onChange={(e) => setBank(e.target.value as (typeof BANKS)[number])} className={`${inp} ${bankClass(bank)} bank-field`}>{BANKS.map((b) => <option key={b}>{b}</option>)}</select>
         <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="เลขบัญชี" inputMode="numeric" className={`${inp} font-mono ${bankClass(bank)} bank-field`} />
+        {account && <label className="text-xs text-muted-foreground">วงเงินต่อวัน (บาท)<input type="number" min="0.01" max="1000000000" step="0.01" value={dailyLimit} onChange={(e) => setDailyLimit(e.target.value)} placeholder="เช่น 50000" className={`${inp} mt-1 font-mono ${bankClass(bank)} bank-field`} /><span className="mt-1 block">กรอกวงเงินรวมใหม่ · เว้นว่างเพื่อไม่เปลี่ยนวงเงิน</span></label>}
       </div>
       <div className="mt-3 flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">จะบันทึกเป็น: <span className={`font-mono bank-text ${bankClass(bank)}`}>{preview || "—"}</span></p>
