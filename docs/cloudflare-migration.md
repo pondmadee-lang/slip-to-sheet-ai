@@ -10,9 +10,11 @@ Build and deploy in this order:
 
 Worker secrets: `GEMINI_API_KEY`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `WORKER_RPC_SECRET`. Use a distinct generated RPC secret and configure the same value in Vercel. Never put secrets in VITE_ variables, source, chat or logs. Worker does not serve web pages or static assets.
 
+OCR first uses `gemini-3.1-flash-lite` (`GEMINI_MODEL`). If its request fails, its output is invalid/incomplete, or it cannot identify a slip with a positive amount, both banks, both accounts and a reference, the same image gets one fallback pass using `gemini-3.1-pro-preview` (`GEMINI_CONFIRM_MODEL`). A complete primary result does not call Pro. Failure of both models keeps the existing pending-review behavior. This fallback does not detect every confidently incorrect field; visual validation remains required.
+
 Vercel secrets: `APP_PASSWORD`, `SESSION_SECRET`, `GOOGLE_SERVICE_ACCOUNT_JSON`, `WORKER_RPC_SECRET`; set `WORKER_BACKEND_URL=https://slip-to-sheet-ai.pondmadee.workers.dev`. Password-gated recovery buttons call the Worker server-to-server. Gemini and Telegram bot credentials stay on the Worker. Vercel owns ordinary workbook reads and maintenance through the existing Sheets access layer.
 
-Share the existing workbook with the service-account email as Editor and store its JSON in both server environments. Public link sharing alone does not authorize writes. Existing missing service-account configuration prevents live workbook verification and bot cutover.
+Share the existing workbook with the service-account email as Editor and store its JSON in both server environments. Public link sharing alone does not authorize writes. Service-account configuration and isolated reversible workbook write verification are complete; final bot cutover checks remain pending.
 
 Before cutover, verify Vercel login, account/Monitor Bank reads, Worker health, denied unauthenticated RPC, a reversible workbook write and real OCR. Keep the old bot webhook until these pass. Then set Telegram webhook to `https://slip-to-sheet-ai.pondmadee.workers.dev/api/public/telegram/webhook` with the Worker secret, `max_connections=1`, `allowed_updates=["message"]`, without dropping pending updates. Verify one slip creates one ledger row and a bot reply. Retain the old target/secret securely for rollback.
 

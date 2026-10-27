@@ -35,10 +35,17 @@ export async function readSlip(dataUrl: string): Promise<SlipData> {
   const image = dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
   if (!image || image[2]!.length > 20_000_000)
     throw new Error("รูปภาพสลิปไม่ถูกต้องหรือมีขนาดใหญ่เกินไป");
-  const model = process.env["GEMINI_MODEL"] || "gemini-3.8-flash";
-  const first = await readGemini(image[1]!, image[2]!, key, model, false);
-  if (first.is_slip && first.amount && first.amount > 0) return first;
-  return readGemini(image[1]!, image[2]!, key, process.env["GEMINI_CONFIRM_MODEL"] || model, true);
+  const model = process.env["GEMINI_MODEL"] || "gemini-3.1-flash-lite";
+  const fallback = process.env["GEMINI_CONFIRM_MODEL"] || "gemini-3.1-pro-preview";
+  try {
+    const first = await readGemini(image[1]!, image[2]!, key, model, false);
+    if (first.is_slip && first.amount && first.amount > 0 &&
+      [first.from_bank, first.to_bank, first.from_account, first.to_account, first.reference].every((v) => !!v?.trim())) return first;
+  } catch {
+    // API/network failures and malformed or incomplete OCR also get one Pro pass.
+    // Never log upstream responses or reuse a failed result as a valid slip.
+  }
+  return readGemini(image[1]!, image[2]!, key, fallback, true);
 }
 
 const slipSchema = z.object({

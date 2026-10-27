@@ -22,7 +22,7 @@ const response = (value: unknown, finishReason = "STOP") =>
 describe("direct Gemini OCR", () => {
   beforeEach(() => {
     vi.stubEnv("GEMINI_API_KEY", "test-secret");
-    vi.stubEnv("GEMINI_MODEL", "gemini-3.8-flash");
+    vi.stubEnv("GEMINI_MODEL", "gemini-3.1-flash-lite");
     vi.stubEnv("GEMINI_CONFIRM_MODEL", "");
   });
   afterEach(() => {
@@ -35,7 +35,7 @@ describe("direct Gemini OCR", () => {
     expect(await readSlip(image)).toEqual(slip);
     const [url, options] = fetcher.mock.calls[0]!;
     expect(url).toBe(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
     );
     expect(url).not.toContain("test-secret");
     expect(options.headers["x-goog-api-key"]).toBe("test-secret");
@@ -50,13 +50,40 @@ describe("direct Gemini OCR", () => {
     vi.stubGlobal("fetch", fetcher);
     expect((await readSlip(image)).is_slip).toBe(true);
     expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher.mock.calls[1]?.[0]).toContain("/gemini-3.1-pro-preview:generateContent");
+  });
+  it.each(["network", "malformed", "incomplete", "amountless"])("uses Pro after primary %s failure", async (kind) => {
+    const fetcher = vi.fn();
+    if (kind === "network") fetcher.mockRejectedValueOnce(new Error("private upstream error"));
+    if (kind === "malformed") fetcher.mockResolvedValueOnce(response({ ...slip, amount: "1234" }));
+    if (kind === "incomplete") fetcher.mockResolvedValueOnce(response(slip, "MAX_TOKENS"));
+    if (kind === "amountless") fetcher.mockResolvedValueOnce(response({ ...slip, amount: null }));
+    fetcher.mockResolvedValueOnce(response(slip));
+    vi.stubGlobal("fetch", fetcher);
+    expect(await readSlip(image)).toEqual(slip);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher.mock.calls[0]?.[0]).toContain("/gemini-3.1-flash-lite:generateContent");
+    expect(fetcher.mock.calls[1]?.[0]).toContain("/gemini-3.1-pro-preview:generateContent");
+  });
+  it("honors the configured fallback model", async () => {
+    vi.stubEnv("GEMINI_CONFIRM_MODEL", "custom-pro");
+    const fetcher = vi.fn().mockResolvedValueOnce(response({ ...slip, amount: null })).mockResolvedValueOnce(response(slip));
+    vi.stubGlobal("fetch", fetcher);
+    await readSlip(image);
+    expect(fetcher.mock.calls[1]?.[0]).toContain("/custom-pro:generateContent");
+  });
+  it.each(["from_bank", "to_bank", "from_account", "to_account", "reference"])("uses Pro when primary cannot read %s", async (field) => {
+    const fetcher = vi.fn().mockResolvedValueOnce(response({ ...slip, [field]: null })).mockResolvedValueOnce(response(slip));
+    vi.stubGlobal("fetch", fetcher);
+    expect(await readSlip(image)).toEqual(slip);
+    expect(fetcher.mock.calls[1]?.[0]).toContain("/gemini-3.1-pro-preview:generateContent");
   });
   it.each(["MAX_TOKENS", "SAFETY"])("rejects incomplete or blocked output: %s", async (reason) => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response(slip, reason)));
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(() => Promise.resolve(response(slip, reason))));
     await expect(readSlip(image)).rejects.toThrow("ตอบไม่ครบ");
   });
   it("rejects malformed financial output", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response({ ...slip, amount: "1234" })));
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(() => Promise.resolve(response({ ...slip, amount: "1234" }))));
     await expect(readSlip(image)).rejects.toThrow("รูปแบบไม่ถูกต้อง");
   });
   it("fails before a network call when the API key is missing", async () => {
