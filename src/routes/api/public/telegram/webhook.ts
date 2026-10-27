@@ -1,10 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-async function secretFor(key: string) {
-  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`telegram-webhook:${key}`));
-  return btoa(String.fromCharCode(...new Uint8Array(d))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
 async function tg(method: string, body: object) {
   return (await import("@/lib/telegram.server")).telegramCall(method, body);
 }
@@ -85,9 +80,9 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const key = process.env['TELEGRAM_API_KEY'];
+        const key = process.env['TELEGRAM_WEBHOOK_SECRET'];
         if (!key) return new Response("not configured", { status: 500 });
-        if ((request.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "") !== (await secretFor(key)))
+        if ((request.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? "") !== key)
           return new Response("Unauthorized", { status: 401 });
         const update: any = await request.json();
         const msg = update.message;
