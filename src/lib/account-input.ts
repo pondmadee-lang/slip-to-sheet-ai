@@ -28,3 +28,13 @@ export const accountInput = z.object({
     .max(20)
     .regex(/^[\d-\s]*$/),
 });
+
+export const accountEditInput = accountInput
+  .extend({
+    oldName: z.string().min(1).max(200),
+    dailyLimit: z.number().finite().positive().max(1_000_000_000).optional(),
+  })
+  .refine((v) => v.dailyLimit === undefined || /^\d{6,20}$/.test(v.number.replace(/[\s-]/g, "")), {
+    message: "กรุณาระบุเลขบัญชีก่อนกำหนดวงเงิน",
+    path: ["number"],
+  });

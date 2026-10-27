@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUnlocked } from "./gate.functions";
-import { accountInput as Acc } from "./account-input";
+import { accountInput as Acc, accountEditInput } from "./account-input";
 
 const A = () => import("./admin.server");
 export const importAccountLimits = createServerFn({ method: "POST" }).middleware([requireUnlocked])
@@ -13,8 +13,8 @@ export const addAccount = createServerFn({ method: "POST" }).middleware([require
   .handler(async ({ data }) => (await A()).addAccount(data));
 
 export const updateAccount = createServerFn({ method: "POST" }).middleware([requireUnlocked])
-  .inputValidator((d: unknown) => Acc.extend({ oldName: z.string().min(1).max(200) }).parse(d))
-  .handler(async ({ data }) => (await A()).renameAccount(data.oldName, data));
+  .inputValidator((d: unknown) => accountEditInput.parse(d))
+  .handler(async ({ data }) => (await import("./account-edit.server")).editAccount(data));
 
 export const deleteAccount = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ name: z.string().min(1).max(200) }).parse(d))
