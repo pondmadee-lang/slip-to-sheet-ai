@@ -1,18 +1,9 @@
-// Server-only Google Sheets access through the Lovable connector gateway.
+// Server-only Google Sheets access; financial data stays in the existing workbook.
+import { googleSheetsHeaders } from "./google-auth.server";
 import { checkedTransactionRow } from "./transaction-write";
 export const SPREADSHEET_ID = "1ZmPRwVJA_G_XgIYHXZkO86mWIrjcsTNc0v2nX60qAKI";
-const GATEWAY = "https://connector-gateway.lovable.dev/google_sheets/v4";
+const GATEWAY = "https://sheets.googleapis.com/v4";
 
-function headers() {
-  const lk = process.env['LOVABLE_API_KEY'];
-  const sk = process.env['GOOGLE_SHEETS_API_KEY'];
-  if (!lk || !sk) throw new Error("ยังไม่ได้เชื่อมต่อ Google Sheets");
-  return {
-    Authorization: `Bearer ${lk}`,
-    "X-Connection-Api-Key": sk,
-    "Content-Type": "application/json",
-  };
-}
 
 // Short read cache: Google allows ~60 reads/min, so repeated page loads reuse recent reads.
 // Writes clear the whole cache, so a longer TTL is safe against staleness.
@@ -23,7 +14,7 @@ async function rawFetch<T>(path: string, init?: RequestInit): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(`${GATEWAY}/spreadsheets/${SPREADSHEET_ID}${path}`, {
       ...init,
-      headers: { ...headers(), ...(init?.headers ?? {}) },
+      headers: { ...(await googleSheetsHeaders()), ...(init?.headers ?? {}) },
     });
     // Quota (429) and transient 5xx: back off and retry (~3s, 6s, 12s, 15s, 15s) so bursts of slips don't drop rows.
     if ((res.status === 429 || res.status >= 500) && attempt < 5) {

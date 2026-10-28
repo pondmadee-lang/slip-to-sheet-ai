@@ -10,12 +10,36 @@ vi.mock("./sheets.server", () => {
 });
 vi.mock("./telegram.server", () => ({ downloadAsDataUrl: mocks.download }));
 vi.mock("./ai.server", () => ({ readSlip: mocks.readSlip }));
-import { repostSlip, logSlip, retryUnreadSlips, loadState, save, claimSlipProcessing, releaseSlipProcessing } from "./ledger.server";
+import { repostSlip, logSlip, retryUnreadSlips, loadState, save, claimSlipProcessing, releaseSlipProcessing, findMissing } from "./ledger.server";
 describe("slip retry safety", () => {
   beforeEach(() => { vi.clearAllMocks(); mocks.listTabs.mockResolvedValue([{ title: "Slip Log" }]); mocks.sheetsFetch.mockResolvedValue({}); });
   it("rejects an existing reference without writing another ledger row", async () => {
     mocks.batchGet.mockResolvedValue([[['16/10/69', '10:00', '5', 'บันทึกไม่สำเร็จ', 'ABC', '100']], [['[KTB] REF:ABC']], []]);
     await expect(repostSlip('16/10/69', '5')).rejects.toThrow('เลขอ้างอิงซ้ำ');
+    expect(mocks.writeRow).not.toHaveBeenCalled();
+    expect(mocks.download).not.toHaveBeenCalled();
+  });
+  it("shows receipts beyond row 5000 in the daily review", async () => {
+    const rows: string[][] = Array.from({ length: 5220 }, () => []);
+    rows[5218] = ['16/10/69', '10:00', 'late-message', 'บันทึก', 'LATE-REF', '100', '35', '', '', 'chat', 'file'];
+    mocks.listTabs.mockResolvedValue([{ title: 'Slip Log' }, { title: '16/10/69' }]);
+    mocks.batchGet.mockImplementation((ranges: string[]) => {
+      const end = ranges[0]?.match(/K(\d+)$/)?.[1];
+      return Promise.resolve([end ? rows.slice(0, Number(end) - 1) : rows, [['[KTB] REF:LATE-REF']]]);
+    });
+    const review = await findMissing('16/10/69');
+    expect(review.received).toBe(1);
+    expect(review.ok).toBe(1);
+    expect(review.entries[0]?.msgId).toBe('late-message');
+  });
+  it("finds a late log entry and rejects its existing ledger reference before retrying", async () => {
+    const rows: string[][] = Array.from({ length: 5220 }, () => []);
+    rows[5218] = ['16/10/69', '10:00', 'late-message', 'บันทึก', 'LATE-REF', '100', '35', '', '', 'chat', 'file'];
+    mocks.batchGet.mockImplementation((ranges: string[]) => {
+      const end = ranges[0]?.match(/K(\d+)$/)?.[1];
+      return Promise.resolve([end ? rows.slice(0, Number(end) - 1) : rows, [['[KTB] REF:LATE-REF']], []]);
+    });
+    await expect(repostSlip('16/10/69', 'late-message', undefined, undefined, 'chat')).rejects.toThrow('เลขอ้างอิงซ้ำ');
     expect(mocks.writeRow).not.toHaveBeenCalled();
     expect(mocks.download).not.toHaveBeenCalled();
   });

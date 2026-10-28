@@ -1,0 +1,36 @@
+import { timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+
+const command = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("retry") }).strict(),
+  z.object({ action: z.literal("repost"), tab: z.string().min(1).max(20), msgId: z.string().min(1).max(40),
+    chatId: z.string().max(40).optional(), from: z.string().max(200).optional(), to: z.string().max(200).optional() }).strict(),
+]);
+
+export async function handleWorkerRequest(request: Request): Promise<Response> {
+  const path = new URL(request.url).pathname;
+  if (path === "/health" && request.method === "GET")
+    return Response.json({ ok: true, service: "telegram-gemini-worker" });
+  if (request.method !== "POST") return new Response("Not found", { status: 404 });
+  if (path === "/api/public/telegram/webhook")
+    return (await import("./telegram-webhook.server")).handleTelegramWebhook(request);
+  if (path !== "/api/internal/slips") return new Response("Not found", { status: 404 });
+  const secret = process.env["WORKER_RPC_SECRET"];
+  if (!secret) return new Response("Not configured", { status: 503 });
+  const actual = Buffer.from(request.headers.get("Authorization") ?? ""), expected = Buffer.from(`Bearer ${secret}`);
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected))
+    return new Response("Unauthorized", { status: 401 });
+  const body = await request.text();
+  if (body.length > 4096) return new Response("Payload too large", { status: 413 });
+  let data: z.infer<typeof command>;
+  try { data = command.parse(JSON.parse(body)); }
+  catch { return new Response("Invalid command", { status: 400 }); }
+  try {
+    const ledger = await import("./ledger.server");
+    const result = data.action === "retry" ? await ledger.retryUnreadSlips(10)
+      : await ledger.repostSlip(data.tab, data.msgId, data.from, data.to, data.chatId);
+    return Response.json({ result });
+  } catch {
+    return Response.json({ error: "Slip processing failed; check Slip Log before retrying" }, { status: 503 });
+  }
+}

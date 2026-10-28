@@ -242,7 +242,7 @@
   ::selection { background: color-mix(in oklab, var(--primary) 35%, transparent); }
 }
 .glass { background: color-mix(in oklab, var(--card) 75%, transparent); backdrop-filter: blur(14px); }
-@font-face { font-family: "ArunSer"; src: url("/__l5e/assets-v1/9797de1d-5f34-4bad-8cf2-e10b2ab30eeb/ArunSer.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "ArunSer"; src: url("/fonts/ArunSer.ttf") format("truetype"); font-display: swap; }
 /* Base type bumped +2pt (16px -> 18.67px) so every rem-based size scales up */
 html { font-size: 18.67px; }
 /* Original red banner with its white background removed; preserve transparent edges. */

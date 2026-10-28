@@ -1,17 +1,4 @@
-import { createOpenAI } from "@ai-sdk/openai";
-import { streamText } from "ai";
-
-const RUN = "X-Lovable-AIG-Run-ID";
-function runIdFetch() {
-  let runId: string | undefined;
-  return async (input: RequestInfo | URL, init?: RequestInit) => {
-    const h = new Headers(init?.headers);
-    if (runId && !h.has(RUN)) h.set(RUN, runId);
-    const res = await fetch(input, { ...init, headers: h });
-    runId ??= res.headers.get(RUN)?.trim() || undefined;
-    return res;
-  };
-}
+import { z } from "zod";
 
 export type SlipData = {
   is_slip: boolean;
@@ -43,47 +30,125 @@ Copy account numbers exactly as printed including masking like xxx-x-x3364-x. Na
 Use null for anything not visible. No markdown.`;
 
 export async function readSlip(dataUrl: string): Promise<SlipData> {
-  // Confirm unreadable/negative OCR with a stronger OpenAI model before rejecting a slip.
-  const first = await readSlipWith(dataUrl, "openai/gpt-5.4-mini");
-  if (first.is_slip && first.amount) return first;
-  return readSlipWith(dataUrl, "openai/gpt-5.4");
+  const key = process.env["GEMINI_API_KEY"];
+  if (!key) throw new Error("ยังไม่ได้ตั้ง GEMINI_API_KEY ฝั่งเซิร์ฟเวอร์");
+  const image = dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!image || image[2]!.length > 20_000_000)
+    throw new Error("รูปภาพสลิปไม่ถูกต้องหรือมีขนาดใหญ่เกินไป");
+  const model = process.env["GEMINI_MODEL"] || "gemini-3.1-flash-lite";
+  const fallback = process.env["GEMINI_CONFIRM_MODEL"] || "gemini-3.1-pro-preview";
+  try {
+    const first = await readGemini(image[1]!, image[2]!, key, model, false);
+    if (first.is_slip && first.amount && first.amount > 0 &&
+      [first.from_bank, first.to_bank, first.from_account, first.to_account, first.reference].every((v) => !!v?.trim())) return first;
+  } catch {
+    // API/network failures and malformed or incomplete OCR also get one Pro pass.
+    // Never log upstream responses or reuse a failed result as a valid slip.
+  }
+  return readGemini(image[1]!, image[2]!, key, fallback, true);
 }
 
-async function readSlipWith(dataUrl: string, modelId: string): Promise<SlipData> {
-  const key = process.env['LOVABLE_API_KEY'];
-  if (!key) throw new Error("AI ยังไม่พร้อมใช้งาน");
-  const provider = createOpenAI({
-    baseURL: "https://ai.gateway.lovable.dev/v1",
-    apiKey: key,
-    headers: { "Lovable-API-Key": key, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-    fetch: runIdFetch(),
-  });
-  let failure: unknown;
-  const result = streamText({
-    model: provider.chat(modelId),
-    system: PROMPT,
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "text", text: "Extract this slip as json." },
-          { type: "image", image: new URL(dataUrl) },
-        ],
-      },
-    ],
-    onError: ({ error }: { error: unknown }) => {
-      failure = error;
-    },
-  } as any);
-  const text = await result.text;
-  if (failure && !text) {
-    const e: any = failure;
-    const status = e?.statusCode ?? e?.status;
-    if (status === 402) throw new Error("เครดิต AI หมด กรุณาเติมเครดิตใน Settings → Plans & credits");
-    if (status === 429) throw new Error("ระบบ AI ไม่ว่าง กรุณาลองใหม่สักครู่");
-    throw new Error(`อ่านสลิปไม่สำเร็จ: ${e?.message ?? e}`);
+const slipSchema = z.object({
+  is_slip: z.boolean(),
+  from_bank: z.string().nullable(),
+  from_name: z.string().nullable(),
+  from_account: z.string().nullable(),
+  to_bank: z.string().nullable(),
+  to_name: z.string().nullable(),
+  to_account: z.string().nullable(),
+  amount: z.number().finite().min(0).nullable(),
+  fee: z.number().finite().min(0).nullable(),
+  date: z.string().nullable(),
+  time: z.string().nullable(),
+  reference: z.string().nullable(),
+});
+const responseSchema = {
+  type: "OBJECT",
+  properties: Object.fromEntries(
+    Object.keys(slipSchema.shape).map((name) => [
+      name,
+      name === "is_slip"
+        ? { type: "BOOLEAN" }
+        : { type: ["amount", "fee"].includes(name) ? "NUMBER" : "STRING", nullable: true },
+    ]),
+  ),
+  required: Object.keys(slipSchema.shape),
+};
+
+async function readGemini(
+  mimeType: string,
+  data: string,
+  key: string,
+  model: string,
+  confirm: boolean,
+): Promise<SlipData> {
+  if (!/^[a-zA-Z0-9._-]+$/.test(model)) throw new Error("GEMINI_MODEL ไม่ถูกต้อง");
+  let response: Response;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: "POST",
+          headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(45_000),
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: PROMPT }] },
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  {
+                    text: confirm
+                      ? "Recheck this image carefully. A real Thai bank slip may have a cropped or faint logo. Extract only visible values; do not invent missing digits."
+                      : "Extract this slip as JSON.",
+                  },
+                  { inlineData: { mimeType, data } },
+                ],
+              },
+            ],
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseSchema,
+              maxOutputTokens: 4096,
+            },
+          }),
+        },
+      );
+    } catch {
+      throw new Error("เชื่อมต่อ Gemini ไม่สำเร็จหรือหมดเวลา กรุณาลองใหม่");
+    }
+    if ((response.status === 429 || response.status >= 500) && attempt < 1) {
+      await response.text();
+      await new Promise((r) => setTimeout(r, 1500));
+      continue;
+    }
+    break;
   }
-  const m = text.match(/\{[\s\S]*\}/);
-  if (!m) throw new Error("AI ไม่สามารถอ่านสลิปนี้ได้");
-  return JSON.parse(m[0]) as SlipData;
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403)
+      throw new Error("Gemini API key ไม่มีสิทธิ์ใช้งาน กรุณาตรวจการตั้งค่า");
+    if (response.status === 429)
+      throw new Error("Gemini เกินโควตาหรือเรียกถี่เกินไป กรุณารอสักครู่");
+    throw new Error(`อ่านสลิปด้วย Gemini ไม่สำเร็จ [${response.status}]`);
+  }
+  const result = (await response.json()) as {
+    candidates?: {
+      finishReason?: string;
+      content?: { parts?: { text?: string; thought?: boolean }[] };
+    }[];
+  };
+  const candidate = result.candidates?.[0];
+  if (candidate?.finishReason !== "STOP")
+    throw new Error("Gemini ตอบไม่ครบหรือไม่สามารถอ่านรูปนี้ได้");
+  const text =
+    candidate.content?.parts
+      ?.filter((p) => !p.thought)
+      .map((p) => p.text ?? "")
+      .join("") ?? "";
+  try {
+    return slipSchema.parse(JSON.parse(text));
+  } catch {
+    throw new Error("Gemini ส่งข้อมูลสลิปไม่ครบหรือรูปแบบไม่ถูกต้อง กรุณาตรวจรายการ");
+  }
 }

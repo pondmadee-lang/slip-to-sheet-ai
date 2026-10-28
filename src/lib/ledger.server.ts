@@ -184,7 +184,7 @@ export async function findMissing(tab?: string) {
   const titles = (await sheets.listTabs()).map((t) => t.title);
   const empty = { tab: day, received: 0, ok: 0, entries: [] as SlipLogEntry[], missing: [] as (SlipLogEntry & { reason: string })[] };
   if (!titles.includes(LOG)) return empty;
-  const [log = [], notes = []] = await sheets.batchGet([sheets.rng(LOG, "A2:K5000"), ...(titles.includes(day) ? [sheets.rng(day, "C2:C800")] : [])]);
+  const [log = [], notes = []] = await sheets.batchGet([sheets.rng(LOG, "A2:K"), ...(titles.includes(day) ? [sheets.rng(day, "C2:C800")] : [])]);
   const refs = new Set(notes.map((r) => String(r[0] ?? "").match(/REF:(\S+)/)?.[1]).filter(Boolean));
   const entries = visibleSlips(latestSlips(log, day));
   const missing: (SlipLogEntry & { reason: string })[] = [];
@@ -221,7 +221,7 @@ export async function repostSlip(tab: string, msgId: string, pickFrom?: string, 
 
 async function repostOnce(tab: string, msgId: string, pickFrom?: string, pickTo?: string, chatId?: string) {
   const s = sheets;
-  const [log = [], notes = [], times = []] = await s.batchGet([s.rng(LOG, "A2:K5000"), s.rng(tab, "C2:C800"), s.rng(tab, "A2:L800")], true);
+  const [log = [], notes = [], times = []] = await s.batchGet([s.rng(LOG, "A2:K"), s.rng(tab, "C2:C800"), s.rng(tab, "A2:L800")], true);
   const row = [...log].reverse().find((r) => r[0] === tab && r[2] === msgId && (!chatId || r[9] === chatId));
   if (!row) throw new Error("ไม่พบรายการใน Slip Log");
   const sheetRefs = new Set(notes.map((r) => String(r[0] ?? "").match(/REF:(\S+)/)?.[1]).filter(Boolean));
@@ -287,7 +287,7 @@ export async function retryUnreadSlips(limit = 3) {
   if (autoRetryRunning) { out.stopped = "กำลังอ่านย้อนหลังอยู่แล้ว"; return out; }
   autoRetryRunning = true;
   try {
-    const [log = []] = await sheets.batchGet([sheets.rng(LOG, "A2:K5000")], true);
+    const [log = []] = await sheets.batchGet([sheets.rng(LOG, "A2:K")], true);
     const latest = new Map<string, string[]>();
     for (const r of log) if (r[0] && r[2]) latest.set(`${r[0]}|${r[9] ?? ""}|${r[2]}`, r);
     const candidates = [...latest.values()].filter(autoRetryable).slice(0, Math.max(1, Math.min(limit, 10)));

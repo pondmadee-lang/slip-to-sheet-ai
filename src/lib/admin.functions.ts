@@ -76,7 +76,7 @@ export const findMissingSlips = createServerFn({ method: "POST" }).middleware([r
 
 export const repostSlip = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ tab: z.string().min(1).max(20), msgId: z.string().min(1).max(40), chatId: z.string().max(40).optional(), from: z.string().max(200).optional(), to: z.string().max(200).optional() }).parse(d))
-  .handler(async ({ data }) => (await import("./ledger.server")).repostSlip(data.tab, data.msgId, data.from, data.to, data.chatId));
+  .handler(async ({ data }) => (await import("./worker-client.server")).repostOnWorker(data));
 
 export const writeFloatingImport = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ tab: z.string().min(1).max(20), total: z.number().min(0).max(100_000_000), count: z.number().int().min(0).max(100_000), kind: z.enum(["floating", "creditCut"]).optional() }).parse(d))

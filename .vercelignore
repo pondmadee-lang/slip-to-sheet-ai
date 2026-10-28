@@ -1,0 +1,6 @@
+.codex-remote-attachments/
+verification.local/
+*.local
+.env*
+.dev.vars
+.wrangler/
