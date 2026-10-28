@@ -1,7 +1,7 @@
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { LayoutDashboard, Wallet, BarChart3, PenLine, Link2, Check, Activity } from "lucide-react";
-import winkLogo from "@/assets/wink-club-logo-pink.png";
+import winkLogo from "@/assets/wing-club-logo-pink.png";
 import { lockSite } from "@/lib/gate.functions";
 import navPlate from "@/assets/nav-plate-flat.png";
 import { Button } from "@/components/ui/button";
