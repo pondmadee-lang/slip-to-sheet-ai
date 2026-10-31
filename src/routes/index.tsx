@@ -325,9 +325,11 @@ function DaySummary({ tab }: { tab: string }) {
           <p className="mt-2 text-sm text-muted-foreground">ฝากรวม {fmtBaht(combined.deposit)} − ถอนรวม {fmtBaht(Math.abs(combined.withdraw))} = {fmtBaht(combined.profit)} ฿</p>
         </div>
         <div className="min-w-0 border-t border-border pt-5 sm:col-span-2">
-          <h3 className="font-display text-xl font-bold">ยอดสุทธิรวม (AF ทุกบัญชี)</h3>
-          <p aria-label="ยอดสุทธิรวม AF" className={`mt-2 break-words font-mono text-3xl font-bold sm:text-4xl ${amtTone(sumColumn("AF"))}`}>{sumColumn("AF") > 0 ? "+" : ""}{fmtBaht(sumColumn("AF"))} <span className="text-lg">฿</span></p>
-          <p className="mt-2 text-sm text-muted-foreground">รวมช่อง AF ของ {data.rows.length} บัญชี</p>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div><h3 className="font-display text-xl font-bold">ยอดสุทธิรายวัน · บัญชีหลัก</h3><p aria-label="ยอดสุทธิรวม AF" className={`mt-2 break-words font-mono text-3xl font-bold ${amtTone(data.activeNet)}`}>{fmtBaht(data.activeNet)} <span className="text-lg">฿</span></p><p className="mt-2 text-sm text-muted-foreground">AF ของ {data.activeRows.length} บัญชี · แยกบัญชีปิดแล้ว</p></div>
+            <div><h3 className="font-display text-xl font-bold">สุทธิบัญชีปิดใช้งาน</h3><p aria-label="สุทธิบัญชีปิดใช้งาน" className={`mt-2 break-words font-mono text-3xl font-bold ${amtTone(data.closedNet)}`}>{fmtBaht(data.closedNet)} <span className="text-lg">฿</span></p><p className="mt-2 text-sm text-muted-foreground">{data.closed.length} บัญชี · ใช้ยอดสุทธิเมื่อปิด</p></div>
+          </div>
+          <div className="mt-5 border-t border-border pt-4"><h3 className="font-display text-xl font-bold">ยอดสุทธิรวมบัญชีหลักและบัญชีปิด</h3><p aria-label="ยอดสุทธิรวมทุกบัญชี" className={`mt-2 font-mono text-3xl font-bold ${amtTone(data.totalNet)}`}>{fmtBaht(data.totalNet)} ฿</p><p className="mt-2 text-sm text-muted-foreground">{fmtBaht(data.activeNet)} + {fmtBaht(data.closedNet)} = {fmtBaht(data.totalNet)} ฿ · นับแต่ละบัญชีครั้งเดียว</p></div>
         </div>
       </section>
 
@@ -336,11 +338,11 @@ function DaySummary({ tab }: { tab: string }) {
           <thead className="sticky top-0 z-20 bg-card text-left">
             <tr>{data.headers.map((h, i) => <th key={h.column} className={`px-4 py-3 ${i === 0 ? "sticky left-0 z-30 min-w-[320px] bg-card" : "min-w-[120px] text-right"}`}><span className="block font-mono text-xs text-muted-foreground">{h.column}</span><span className="whitespace-nowrap">{h.label || h.column}</span></th>)}</tr>
           </thead>
-          <tbody>{data.rows.map((r) => <tr key={r.row} className="border-t border-border">{r.values.map((v, i) => <td key={data.headers[i]?.column} className={`whitespace-nowrap px-4 py-2 ${i === 0 ? "sticky left-0 z-10 bg-card" : "text-right font-mono"} ${v.startsWith("#") ? "text-destructive" : ""} ${i >= 2 && amtOf(v) !== null ? amtTone(amtOf(v)!) : ""}`}>
+          <tbody>{data.activeRows.map((r) => <tr key={r.row} className="border-t border-border">{r.values.map((v, i) => <td key={data.headers[i]?.column} className={`whitespace-nowrap px-4 py-2 ${i === 0 ? "sticky left-0 z-10 bg-card" : "text-right font-mono"} ${v.startsWith("#") ? "text-destructive" : ""} ${i >= 2 && amtOf(v) !== null ? amtTone(amtOf(v)!) : ""}`}>
             {i === 1 ? <span className={`${bankClass(v)} bank-chip rounded px-2 py-1 text-xs`}>{v}</span> : i === 0 ? <span className={`${bankClass(r.values[1] ?? "")} bank-text font-medium`}>{v}</span> : v}
           </td>)}</tr>)}</tbody>
         </table>
-        {!data.rows.length && <p className="p-6 text-center text-sm text-muted-foreground">ไม่มีบัญชีในแท็บนี้</p>}
+        {!data.activeRows.length && <p className="p-6 text-center text-sm text-muted-foreground">ไม่มีบัญชีในแท็บนี้</p>}
       </div>
     </section>
   );
@@ -351,10 +353,12 @@ function DailyExport({ tab }: { tab: string }) {
 }
 async function exportDay(d: Awaited<ReturnType<typeof getDaySummary>>) {
   const X = await import("xlsx");
-  const ws = X.utils.aoa_to_sheet([d.headers.map((h) => h.column), d.headers.map((h) => h.label), ...d.rows.map((r) => r.values)]);
+  const ws = X.utils.aoa_to_sheet([d.headers.map((h) => h.column), d.headers.map((h) => h.label), ...d.activeRows.map((r) => r.values)]);
   ws["!cols"] = [{ wch: 42 }, ...d.headers.slice(1).map(() => ({ wch: 18 }))];
   const wb = X.utils.book_new();
   X.utils.book_append_sheet(wb, ws, "สรุปรายบัญชี");
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([["บัญชีปิดใช้งาน", "ธนาคาร", "เริ่มรวมวันที่", "เงินสุทธิ"], ...d.closed.map((a) => [a.displayName, a.bank, a.closedOn, a.net])]), "บัญชีปิดใช้งาน");
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([["ประเภท", "เงินสุทธิ"], ["บัญชีหลัก", d.activeNet], ["บัญชีปิดใช้งาน", d.closedNet], ["รวม", d.totalNet]]), "ยอดสุทธิรวม");
   X.writeFile(wb, `สรุป-${d.tab.replace(/\//g, "-")}.xlsx`);
 }
 // Slip Log review loads only when the user asks for it, to save Sheets read quota.
