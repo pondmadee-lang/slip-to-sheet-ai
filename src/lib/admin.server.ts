@@ -4,6 +4,8 @@ import { normalizeBank, slipKeyFor, tabNameFor } from "./ledger";
 import { fullMonth, type MonthTx, type DepWdRow } from "./monthly";
 import { findFormulaErrors, type FormulaIssue } from "./formulas";
 import { accountAppendRow, accountDailyTabs } from "./account-sync";
+import { closedDailySummary, closedOnDay, isClosedAccount } from "./closed-accounts";
+import { readClosedRegistry } from "./closed-accounts.server";
 
 const MASTER = "ต้นฉบับ";
 const MAP_TAB = "Slip Account Mapping";
@@ -36,6 +38,7 @@ export async function addAccount(i: { person: string; bank: string; number: stri
   const bank = normalizeBank(i.bank);
   const num = i.number.replace(/\D/g, "");
   const name = [i.person.trim(), bank, num].filter(Boolean).join(" ");
+  if (isClosedAccount(name, bank, closedOnDay(await readClosedRegistry(true), tabNameFor()))) throw new Error("บัญชีนี้ปิดใช้งานแล้ว กรุณาตรวจทะเบียนบัญชีปิดใช้งาน");
   const result = await syncAccountToDailyTabs(name);
   const [map = []] = await s.batchGet([s.rng(MAP_TAB, "A2:G500")], true);
   const code = i.code || (num ? slipKeyFor(bank, num) : "");
@@ -284,11 +287,12 @@ export async function daySummary(tab: string) {
   const { sheetDaily } = await import("./daily-review");
   const tabs = (await s.listTabs()).map((t) => t.title).filter(isDateTab).sort((a, b) => { const k = (x: string) => dg(x).slice(4) + dg(x).slice(2, 4) + dg(x).slice(0, 2); return k(b).localeCompare(k(a)); });
   const pick = tab || tabs[0] || "";
-  if (!tabs.includes(pick)) return { tab: pick, tabs, floating: { total: 0, count: 0 }, creditCut: { total: 0, count: 0 }, ...sheetDaily([]) };
+  if (!tabs.includes(pick)) return { tab: pick, tabs, floating: { total: 0, count: 0 }, creditCut: { total: 0, count: 0 }, ...sheetDaily([]), ...closedDailySummary([], [], [], pick) };
   const [grid = [], ns = []] = await s.batchGet([s.rng(pick, `U1:AF${LAST}`), s.rng(pick, `Q2:S${LAST}`)]);
   const { summaryExtras } = await import("./summary-extras");
   const stored = await (await import("./summary-extras.server")).readSummaryExtras();
-  return { tab: pick, tabs, ...summaryExtras(pick, stored, ns), ...sheetDaily(grid) };
+  const daily = sheetDaily(grid);
+  return { tab: pick, tabs, ...summaryExtras(pick, stored, ns), ...daily, ...closedDailySummary(daily.headers, daily.rows, await readClosedRegistry(), pick) };
 }
 
 /** Clear a daily tab's hand-typed deposit (AD) and/or withdrawal (AE) column. */

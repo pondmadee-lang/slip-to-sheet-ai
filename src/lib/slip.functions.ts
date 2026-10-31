@@ -10,7 +10,7 @@ export const getDashboard = createServerFn({ method: "GET" }).middleware([requir
   .handler(async ({ data }) => {
    const ledger = await L();
    const st = await ledger.loadState(data.tab);
-   return { tabs: st.dated, realToday: (await import("./ledger")).tabNameFor(), today: st.today, hasToday: st.hasToday, source: st.source, accounts: st.accounts, transactions: st.transactions };
+   return { tabs: st.dated, realToday: (await import("./ledger")).tabNameFor(), today: st.today, hasToday: st.hasToday, source: st.source, accounts: st.accounts, closedAccounts: st.closedAccounts, transactions: st.transactions };
 });
 
 // Slip Log review is loaded on demand only (button click) to save Sheets read quota.

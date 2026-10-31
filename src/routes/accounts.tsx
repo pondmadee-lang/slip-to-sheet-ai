@@ -91,6 +91,11 @@ function AccountsPage() {
           </table>
         </div>
       </section>
+      <section aria-label="บัญชีปิดใช้งาน" className="mt-6 rounded-2xl border border-border bg-card p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-display text-xl font-bold">บัญชีปิดใช้งาน</h2><p className="mt-1 text-sm text-muted-foreground">{data.closedAccounts.length} บัญชี · แยกจากบัญชีหลัก และรวมสุทธิตั้งแต่วันที่ปิดใช้งาน</p></div><p className="font-mono text-xl font-bold">{fmtBaht(data.closedAccounts.reduce((n, a) => n + Math.round(a.net * 100), 0) / 100)} ฿</p></div>
+        <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">บัญชี</th><th>ธนาคาร</th><th>เริ่มรวมวันที่</th><th className="text-right">เงินสุทธิ</th></tr></thead><tbody>{data.closedAccounts.map((a) => <tr key={`${a.bank}|${a.number || a.name}`} className={`border-t border-border ${bankClass(a.bank)} bank-row`}><td className="py-2 bank-text">{a.displayName}</td><td><span className="bank-chip rounded px-1.5 py-px text-xs">{a.bank}</span></td><td className="font-mono">{a.closedOn}</td><td className={`text-right font-mono ${amtTone(a.net)}`}>{fmtBaht(a.net)}</td></tr>)}</tbody></table></div>
+        {!data.closedAccounts.length && <p className="py-4 text-sm text-muted-foreground">ยังไม่มีบัญชีปิดใช้งาน</p>}
+      </section>
       <div className="mt-8 flex justify-start pl-4"><PageSticker name="money" className="-rotate-6" /></div>
     </div>
   );
