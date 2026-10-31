@@ -3,7 +3,7 @@ import { CLOSED_ACCOUNTS_TAB, closedAccountKey, readClosedAccounts, type ClosedA
 
 export async function readClosedRegistry(fresh = false) {
   if (!(await s.listTabs()).some((t) => t.title === CLOSED_ACCOUNTS_TAB)) return [];
-  return readClosedAccounts((await s.batchGet([s.rng(CLOSED_ACCOUNTS_TAB, "A2:G1000")], fresh))[0] ?? []);
+  return readClosedAccounts((await s.batchGet([s.rng(CLOSED_ACCOUNTS_TAB, "A2:I1000")], fresh))[0] ?? []);
 }
 
 /** Idempotent metadata import; daily account cells and all formulas remain untouched. */
@@ -15,10 +15,10 @@ export async function importClosedAccounts(input: ClosedAccount[]) {
     const tabs = await s.listTabs();
     if (!tabs.some((t) => t.title === CLOSED_ACCOUNTS_TAB)) {
       const sheetId = (crypto.getRandomValues(new Uint32Array(1))[0]! % 2_000_000_000) + 1;
-      const values = [["ชื่อบัญชีอ้างอิง", "ธนาคาร", "เลขบัญชี", "สุทธิเมื่อปิด (บาท)", "เริ่มรวมวันที่", "ชื่อแสดง", "ชื่อเดิม (JSON)"], ...rows];
+      const values = [["ชื่อบัญชีอ้างอิง", "ธนาคาร", "เลขบัญชี", "สุทธิเมื่อปิด (บาท)", "เริ่มรวมวันที่", "ชื่อแสดง", "ชื่อเดิม (JSON)", "นำกลับวันที่", "ชื่อบัญชีที่นำกลับ"], ...rows];
       await s.sheetsFetch(":batchUpdate", { method: "POST", body: JSON.stringify({ requests: [
-        { addSheet: { properties: { sheetId, title: CLOSED_ACCOUNTS_TAB, gridProperties: { rowCount: 1000, columnCount: 7, frozenRowCount: 1 } } } },
-        { updateCells: { range: { sheetId, startRowIndex: 0, endRowIndex: values.length, startColumnIndex: 0, endColumnIndex: 7 }, rows: values.map((row) => ({ values: row.map((v) => ({ userEnteredValue: typeof v === "number" ? { numberValue: v } : { stringValue: v } })) })), fields: "userEnteredValue" } },
+        { addSheet: { properties: { sheetId, title: CLOSED_ACCOUNTS_TAB, gridProperties: { rowCount: 1000, columnCount: 9, frozenRowCount: 1 } } } },
+        { updateCells: { range: { sheetId, startRowIndex: 0, endRowIndex: values.length, startColumnIndex: 0, endColumnIndex: 9 }, rows: values.map((row) => ({ values: row.map((v) => ({ userEnteredValue: typeof v === "number" ? { numberValue: v } : { stringValue: v } })) })), fields: "userEnteredValue" } },
       ] }) });
     } else {
       const stored = await readClosedRegistry(true);

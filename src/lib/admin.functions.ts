@@ -2,8 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUnlocked } from "./gate.functions";
 import { accountInput as Acc, accountEditInput } from "./account-input";
+import { restoreClosedInput } from "./account-input";
 
 const A = () => import("./admin.server");
+export const restoreClosedAccount = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => restoreClosedInput.parse(d))
+  .handler(async ({ data }) => (await import("./restore-closed.server")).restoreClosedAccount(data));
 export const importAccountLimits = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ entries: z.array(z.object({ bank: z.string().trim().min(1).max(20), number: z.string().regex(/^\d{6,20}$/), units: z.number().finite().positive().max(100_000), displayName: z.string().trim().min(1).max(200) })).min(1).max(500) }).parse(d))
   .handler(async ({ data }) => (await import("./account-limits.server")).importAccountLimits(data.entries));
