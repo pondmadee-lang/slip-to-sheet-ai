@@ -23,7 +23,7 @@ export async function loadState(view?: string, fresh = false) {
   const limitIndex = ranges.length;
   if (tabs.includes(ACCOUNT_LIMITS_TAB)) ranges.push(s.rng(ACCOUNT_LIMITS_TAB, "A2:C1000"));
   const closedIndex = ranges.length;
-  if (tabs.includes(CLOSED_ACCOUNTS_TAB)) ranges.push(s.rng(CLOSED_ACCOUNTS_TAB, "A2:G1000"));
+  if (tabs.includes(CLOSED_ACCOUNTS_TAB)) ranges.push(s.rng(CLOSED_ACCOUNTS_TAB, "A2:I1000"));
   const grids = await s.batchGet(ranges, fresh);
   const [uRows = [], mapRows = [], txRows = []] = grids;
   const prevNotes = prev ? grids[3] : undefined;

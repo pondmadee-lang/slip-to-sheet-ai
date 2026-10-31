@@ -29,6 +29,11 @@ export const accountInput = z.object({
     .regex(/^[\d-\s]*$/),
 });
 
+export const restoreClosedInput = z.object({
+  key: z.string().trim().min(1).max(250),
+  number: z.string().trim().max(40).regex(/^[\d\s-]+$/, "กรุณากรอกเลขบัญชี").transform((v) => v.replace(/[\s-]/g, "")).pipe(z.string().regex(/^\d{6,20}$/, "เลขบัญชีต้องมี 6–20 หลัก")),
+});
+
 export const accountEditInput = accountInput
   .extend({
     oldName: z.string().min(1).max(200),

@@ -1,7 +1,7 @@
 import { dg, normalizeBank, toNum } from "./ledger";
 
 export const CLOSED_ACCOUNTS_TAB = "บัญชีปิดใช้งาน";
-export type ClosedAccount = { name: string; bank: string; number: string; net: number; closedOn: string; displayName: string; aliases: string[] };
+export type ClosedAccount = { name: string; bank: string; number: string; net: number; closedOn: string; displayName: string; aliases: string[]; reopenedOn?: string; restoredName?: string };
 const dateKey = (day: string) => { const d = dg(day); return d.slice(4) + d.slice(2, 4) + d.slice(0, 2); };
 export const closedAccountKey = (a: Pick<ClosedAccount, "bank" | "number" | "name">) => `${normalizeBank(a.bank)}|${a.number || a.name.trim()}`;
 
@@ -14,7 +14,9 @@ export function readClosedAccounts(rows: string[][]): ClosedAccount[] {
     try { aliases = r[6] ? JSON.parse(r[6]) : []; } catch { throw new Error("ชื่ออ้างอิงบัญชีปิดไม่ถูกต้อง"); }
     const a = { name: String(r[0] ?? "").trim(), bank: normalizeBank(r[1] ?? ""), number: String(r[2] ?? "").trim(), net: toNum(r[3]), closedOn: String(r[4] ?? ""), displayName: String(r[5] || r[0] || ""), aliases };
     if (!a.name || !a.bank || (a.number && !/^\d{6,20}$/.test(a.number)) || !/^\d{2}\/\d{2}\/\d{2}$/.test(a.closedOn) || !String(r[3] ?? "").trim() || !Number.isFinite(Number(String(r[3]).replace(/,/g, ""))) || !Array.isArray(aliases) || aliases.some((v) => typeof v !== "string")) throw new Error("ข้อมูลบัญชีปิดไม่ครบ กรุณาตรวจแท็บบัญชีปิดใช้งาน");
-    const account = { ...a, aliases: aliases as string[] };
+    const reopenedOn = String(r[7] ?? "").trim(), restoredName = String(r[8] ?? "").trim();
+    if ((reopenedOn || restoredName) && (!/^\d{2}\/\d{2}\/\d{2}$/.test(reopenedOn) || dateKey(reopenedOn) < dateKey(a.closedOn) || !/\d{6,20}$/.test(restoredName))) throw new Error("ข้อมูลวันที่นำบัญชีกลับไม่ถูกต้อง");
+    const account = { ...a, aliases: aliases as string[], ...(reopenedOn ? { reopenedOn, restoredName } : {}) };
     const key = closedAccountKey(account);
     const previous = found.get(key);
     if (previous && JSON.stringify(previous) !== JSON.stringify(account)) throw new Error("ข้อมูลบัญชีปิดซ้ำและมียอดขัดแย้งกัน");
@@ -29,10 +31,10 @@ export function readClosedAccounts(rows: string[][]): ClosedAccount[] {
   return [...found.values()];
 }
 
-export const closedOnDay = (accounts: ClosedAccount[], day: string) => accounts.filter((a) => dateKey(day) >= dateKey(a.closedOn));
+export const closedOnDay = (accounts: ClosedAccount[], day: string) => accounts.filter((a) => dateKey(day) >= dateKey(a.closedOn) && (!a.reopenedOn || dateKey(day) < dateKey(a.reopenedOn)));
 export function isClosedAccount(name: string, bank: string, closed: ClosedAccount[]) {
   const number = name.match(/(\d{6,20})\s*$/)?.[1];
-  return closed.some((a) => a.bank === normalizeBank(bank) && ((!!a.number && !!number && a.number === number) || [a.name, ...a.aliases].includes(name.trim())));
+  return closed.some((a) => a.bank === normalizeBank(bank) && ((!!a.number && !!number && a.number === number) || [a.name, ...a.aliases, a.restoredName].includes(name.trim())));
 }
 
 /** Remove sheet rows before adding frozen closing balances, even if a legacy alias remains. */

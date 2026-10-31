@@ -34,4 +34,10 @@ describe("closed account daily totals", () => {
     expect(() => readClosedAccounts(registry("#REF!"))).toThrow();
     expect(() => readClosedAccounts([...registry(), ["Other SCB 1111111111", "SCB", "1111111111", "10", "31/10/69", "Other", '["Alice SCB"]']])).toThrow();
   });
+  it("stops the frozen contribution on reopening day while preserving earlier closed days", () => {
+    const closed = readClosedAccounts(registry().map((r) => [...r, "01/11/69", "Alice SCB 0123456789"]));
+    expect(closedDailySummary(headers, [], closed, "31/10/69").closedNet).toBe(12.34);
+    const rows = [{ values: ["Alice SCB 0123456789", "SCB", "12.34"] }];
+    expect(closedDailySummary(headers, rows, closed, "01/11/69")).toMatchObject({ activeNet: 12.34, closedNet: 0, totalNet: 12.34 });
+  });
 });

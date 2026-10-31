@@ -5,7 +5,8 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { getDashboard } from "@/lib/slip.functions";
-import { addAccount, deleteAccount, updateAccount } from "@/lib/admin.functions";
+import { addAccount, deleteAccount, updateAccount, restoreClosedAccount } from "@/lib/admin.functions";
+import { closedAccountKey, type ClosedAccount } from "@/lib/closed-accounts";
 import { amtTone, fmtBaht, type MasterAccount } from "@/lib/ledger";
 import { bankClass } from "@/lib/bankStyle";
 import { ACCOUNT_BANKS as BANKS } from "@/lib/account-input";
@@ -37,7 +38,7 @@ const personOf = (a: MasterAccount) => a.name.replace(/\s+(KBANK|SCB|KTB|BBL|GSB
 function AccountsPage() {
   const { data } = useSuspenseQuery(dashQuery);
   const qc = useQueryClient();
-  const refresh = () => qc.invalidateQueries({ queryKey: ["dashboard"] });
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ["dashboard"] }); void qc.invalidateQueries({ queryKey: ["daySummary"] }); };
   const [q, setQ] = useState("");
   const [bank, setBank] = useState("ทั้งหมด");
   const [editing, setEditing] = useState<MasterAccount | null>(null);
@@ -93,12 +94,37 @@ function AccountsPage() {
       </section>
       <section aria-label="บัญชีปิดใช้งาน" className="mt-6 rounded-2xl border border-border bg-card p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-display text-xl font-bold">บัญชีปิดใช้งาน</h2><p className="mt-1 text-sm text-muted-foreground">{data.closedAccounts.length} บัญชี · แยกจากบัญชีหลัก และรวมสุทธิตั้งแต่วันที่ปิดใช้งาน</p></div><p className="font-mono text-xl font-bold">{fmtBaht(data.closedAccounts.reduce((n, a) => n + Math.round(a.net * 100), 0) / 100)} ฿</p></div>
-        <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">บัญชี</th><th>ธนาคาร</th><th>เริ่มรวมวันที่</th><th className="text-right">เงินสุทธิ</th></tr></thead><tbody>{data.closedAccounts.map((a) => <tr key={`${a.bank}|${a.number || a.name}`} className={`border-t border-border ${bankClass(a.bank)} bank-row`}><td className="py-2 bank-text">{a.displayName}</td><td><span className="bank-chip rounded px-1.5 py-px text-xs">{a.bank}</span></td><td className="font-mono">{a.closedOn}</td><td className={`text-right font-mono ${amtTone(a.net)}`}>{fmtBaht(a.net)}</td></tr>)}</tbody></table></div>
+        <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">บัญชี</th><th>ธนาคาร</th><th>เริ่มรวมวันที่</th><th className="text-right">เงินสุทธิ</th><th className="text-right">นำกลับมาใช้งาน</th></tr></thead><tbody>{data.closedAccounts.map((a) => <tr key={closedAccountKey(a)} className={`border-t border-border ${bankClass(a.bank)} bank-row`}><td className="py-2 bank-text">{a.displayName}</td><td><span className="bank-chip rounded px-1.5 py-px text-xs">{a.bank}</span></td><td className="font-mono">{a.closedOn}</td><td className={`text-right font-mono ${amtTone(a.net)}`}>{fmtBaht(a.net)}</td><td className="py-2 pl-4 text-right"><RestoreClosedButton account={a} onDone={refresh} /></td></tr>)}</tbody></table></div>
         {!data.closedAccounts.length && <p className="py-4 text-sm text-muted-foreground">ยังไม่มีบัญชีปิดใช้งาน</p>}
       </section>
       <div className="mt-8 flex justify-start pl-4"><PageSticker name="money" className="-rotate-6" /></div>
     </div>
   );
+}
+
+function RestoreClosedButton({ account, onDone }: { account: ClosedAccount; onDone: () => void }) {
+  const restore = useServerFn(restoreClosedAccount);
+  const [open, setOpen] = useState(false);
+  const [number, setNumber] = useState(account.number);
+  const [busy, setBusy] = useState(false);
+  const valid = /^[\d\s-]+$/.test(number) && /^\d{6,20}$/.test(number.replace(/[\s-]/g, ""));
+  if (!open) return <button onClick={() => setOpen(true)} className="whitespace-nowrap rounded-lg border border-input px-3 py-2 text-xs hover:bg-accent">นำกลับมาใช้งาน</button>;
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!valid || busy) return;
+    setBusy(true);
+    try {
+      const r = await restore({ data: { key: closedAccountKey(account), number } });
+      toast.success("นำบัญชีกลับมาใช้งานแล้ว", { description: r.name });
+      onDone(); setOpen(false);
+    } catch (err: unknown) { toast.error(err instanceof Error ? err.message : "นำบัญชีกลับไม่สำเร็จ"); }
+    finally { setBusy(false); }
+  };
+  return <form onSubmit={submit} className="ml-auto w-64 space-y-2 text-left">
+    <label className="block text-xs text-muted-foreground">เลขบัญชี (จำเป็น)<input required inputMode="numeric" autoComplete="off" pattern="[0-9 -]{6,40}" maxLength={40} value={number} readOnly={!!account.number} disabled={busy} onChange={(e) => setNumber(e.target.value)} aria-label={`เลขบัญชีสำหรับนำกลับ ${account.displayName}`} placeholder="กรอกเลขบัญชีก่อนนำกลับ" className={`${inp} mt-1 font-mono`} /></label>
+    <p className="text-xs text-muted-foreground">สุทธิ {fmtBaht(account.net)} ฿ จะย้ายกลับบัญชีหลักโดยไม่นับซ้ำ{account.number ? " · ใช้เลขบัญชีเดิม" : ""}</p>
+    <div className="flex gap-2"><button type="submit" disabled={!valid || busy} className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">{busy && <Loader2 size={12} className="animate-spin" />}ยืนยันนำกลับ</button><button type="button" disabled={busy} onClick={() => setOpen(false)} className="rounded-lg border border-input px-3 py-2 text-xs">ยกเลิก</button></div>
+  </form>;
 }
 
 function AccountForm({ account, onClose, onDone }: { account: MasterAccount | null; onClose: () => void; onDone: () => void }) {
