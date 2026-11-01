@@ -40,4 +40,17 @@ describe("closed account daily totals", () => {
     const rows = [{ values: ["Alice SCB 0123456789", "SCB", "12.34"] }];
     expect(closedDailySummary(headers, rows, closed, "01/11/69")).toMatchObject({ activeNet: 12.34, closedNet: 0, totalNet: 12.34 });
   });
+  it("rejects overlapping closure periods even when their frozen amounts agree", () => {
+    const first = [...registry()[0]!, "02/11/69", "Alice SCB 0123456789"];
+    const second = [...registry()[0]!]; second[4] = "01/11/69";
+    expect(() => readClosedAccounts([first, second])).toThrow("ซ้อนกัน");
+  });
+  it("counts at most one period per day after a later reclosure", () => {
+    const first = [...registry()[0]!, "01/11/69", "Alice SCB 0123456789"];
+    const second = [...registry("-5")[0]!]; second[4] = "02/11/69";
+    const all = readClosedAccounts([first, second]);
+    expect(closedDailySummary(headers, [], all, "31/10/69").closedNet).toBe(12.34);
+    expect(closedDailySummary(headers, [], all, "01/11/69").closedNet).toBe(0);
+    expect(closedDailySummary(headers, [], all, "02/11/69").closedNet).toBe(-5);
+  });
 });

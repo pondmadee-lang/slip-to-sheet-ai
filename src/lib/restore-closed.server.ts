@@ -16,7 +16,9 @@ export async function restoreClosedAccount(input: unknown) {
     if (!tabs.some((t) => t.title === CLOSED_ACCOUNTS_TAB)) throw new Error("ไม่พบทะเบียนบัญชีปิดใช้งาน");
     const [raw = []] = await s.batchGet([s.rng(CLOSED_ACCOUNTS_TAB, "A2:I1000")], true);
     const registry = readClosedAccounts(raw);
-    const account = registry.find((a) => closedAccountKey(a) === data.key);
+    const matches = registry.filter((a) => closedAccountKey(a) === data.key && (!data.closedOn || a.closedOn === data.closedOn));
+    if (matches.length > 1) throw new Error("มีประวัติปิดหลายรอบ กรุณารีเฟรชแล้วเลือกรายการล่าสุด");
+    const account = matches[0];
     if (!account) throw new Error("ไม่พบบัญชีปิดใช้งานนี้ กรุณารีเฟรช");
     const number = data.number;
     if (account.number && account.number !== number) throw new Error("เลขบัญชีไม่ตรงกับเลขเดิมของบัญชีนี้");
@@ -27,8 +29,11 @@ export async function restoreClosedAccount(input: unknown) {
       return { name, day: account.reopenedOn, alreadyRestored: true };
     }
     if (!closedOnDay([account], today).length) throw new Error("ยังไม่ถึงวันที่ปิดใช้งานบัญชีนี้");
-    if (isClosedAccount(name, account.bank, registry.filter((a) => a !== account))) throw new Error("เลขบัญชีนี้ตรงกับบัญชีปิดอื่น");
-    const registryRows = raw.flatMap((r, i) => r.some(Boolean) && closedAccountKey(readClosedAccounts([r])[0]!) === data.key ? [i + 2] : []);
+    if (isClosedAccount(name, account.bank, closedOnDay(registry.filter((a) => a !== account), today))) throw new Error("เลขบัญชีนี้ตรงกับบัญชีปิดอื่น");
+    const registryRows = raw.flatMap((r, i) => {
+      const entry = r.some(Boolean) ? readClosedAccounts([r])[0] : undefined;
+      return entry && closedAccountKey(entry) === data.key && entry.closedOn === account.closedOn ? [i + 2] : [];
+    });
     if (registryRows.length !== 1) throw new Error("ทะเบียนบัญชีซ้ำ กรุณาตรวจสอบก่อนนำกลับ");
 
     // Check collisions before creating today's tab or reserving any rows.

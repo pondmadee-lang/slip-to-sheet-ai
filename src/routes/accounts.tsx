@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { getDashboard } from "@/lib/slip.functions";
-import { addAccount, deleteAccount, updateAccount, restoreClosedAccount } from "@/lib/admin.functions";
+import { addAccount, deleteAccount, updateAccount, restoreClosedAccount, deactivateAccount } from "@/lib/admin.functions";
 import { closedAccountKey, type ClosedAccount } from "@/lib/closed-accounts";
 import { amtTone, fmtBaht, type MasterAccount } from "@/lib/ledger";
 import { bankClass } from "@/lib/bankStyle";
@@ -14,6 +14,7 @@ import { AccountLimitsImport } from "@/components/AccountLimitsImport";
 import { accountLimitUsage } from "@/lib/account-limits";
 import { Nav } from "@/components/Nav";
 import { PageSticker } from "@/components/PageSticker";
+import { DeactivateAccountButton } from "@/components/DeactivateAccountButton";
 
 const dashQuery = queryOptions({ queryKey: ["dashboard"], queryFn: () => getDashboard(), staleTime: 60_000, refetchInterval: 60_000, retry: false });
 
@@ -38,6 +39,7 @@ const personOf = (a: MasterAccount) => a.name.replace(/\s+(KBANK|SCB|KTB|BBL|GSB
 function AccountsPage() {
   const { data } = useSuspenseQuery(dashQuery);
   const qc = useQueryClient();
+  const deactivate = useServerFn(deactivateAccount);
   const refresh = () => { void qc.invalidateQueries({ queryKey: ["dashboard"] }); void qc.invalidateQueries({ queryKey: ["daySummary"] }); };
   const [q, setQ] = useState("");
   const [bank, setBank] = useState("ทั้งหมด");
@@ -83,6 +85,11 @@ function AccountsPage() {
                   <td className={`text-right font-mono ${amtTone(used)}`}>{fmtBaht(used)}</td>
                   <td className="whitespace-nowrap pl-2 text-right">
                     <button onClick={() => { setEditing(a); setAdding(false); }} aria-label="แก้ไข" className="rounded p-1.5 hover:bg-accent"><Pencil size={14} /></button>
+                    <DeactivateAccountButton name={a.name} net={a.net} disabled={!data.hasToday} onConfirm={async () => {
+                      await deactivate({ data: { name: a.name, bank: a.bank as (typeof BANKS)[number], day: data.today, expectedNet: a.net } });
+                      toast.success("ย้ายไปบัญชีปิดใช้งานแล้ว", { description: "เก็บประวัติและยอดสุทธิเดิมไว้" });
+                      refresh();
+                    }} />
                     <DeleteButton account={a} usedToday={usedToday.has(a.name)} onDone={refresh} />
                   </td>
                 </tr>
@@ -114,7 +121,7 @@ function RestoreClosedButton({ account, onDone }: { account: ClosedAccount; onDo
     if (!valid || busy) return;
     setBusy(true);
     try {
-      const r = await restore({ data: { key: closedAccountKey(account), number } });
+      const r = await restore({ data: { key: closedAccountKey(account), closedOn: account.closedOn, number } });
       toast.success("นำบัญชีกลับมาใช้งานแล้ว", { description: r.name });
       onDone(); setOpen(false);
     } catch (err: unknown) { toast.error(err instanceof Error ? err.message : "นำบัญชีกลับไม่สำเร็จ"); }
