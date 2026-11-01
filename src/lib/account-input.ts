@@ -31,7 +31,15 @@ export const accountInput = z.object({
 
 export const restoreClosedInput = z.object({
   key: z.string().trim().min(1).max(250),
+  closedOn: z.string().regex(/^\d{2}\/\d{2}\/\d{2}$/).optional(),
   number: z.string().trim().max(40).regex(/^[\d\s-]+$/, "กรุณากรอกเลขบัญชี").transform((v) => v.replace(/[\s-]/g, "")).pipe(z.string().regex(/^\d{6,20}$/, "เลขบัญชีต้องมี 6–20 หลัก")),
+});
+
+export const deactivateAccountInput = z.object({
+  name: z.string().trim().min(1).max(200),
+  bank: z.enum(ACCOUNT_BANKS),
+  day: z.string().regex(/^\d{2}\/\d{2}\/\d{2}$/),
+  expectedNet: z.number().finite(),
 });
 
 export const accountEditInput = accountInput

@@ -93,3 +93,16 @@ it("keeps the frozen contribution after a failed activation and safely reuses re
   expect(store.get(today)).toHaveLength(2);
   expect(store.get(today)![1]![2]).toBe("12.34");
 });
+
+it("restores only the selected current closure and retains earlier periods", async () => {
+  const old = ["Alice SCB 0123456789", "SCB", "0123456789", "5", "29/10/69", "Alice SCB", "[]", "30/10/69", "Alice SCB 0123456789"];
+  const current = ["Alice SCB 0123456789", "SCB", "0123456789", "12.34", "31/10/69", "Alice SCB", "[]"];
+  store.set(CLOSED_ACCOUNTS_TAB, [old, current]);
+  const k = key();
+  await expect(restoreClosedAccount({ key: k, number: "0123456789" })).rejects.toThrow("หลายรอบ");
+  expect(mocks.sheetsFetch).not.toHaveBeenCalled();
+  await restoreClosedAccount({ key: k, closedOn: "31/10/69", number: "0123456789" });
+  expect(store.get(CLOSED_ACCOUNTS_TAB)![0]).toEqual(old);
+  expect(store.get(CLOSED_ACCOUNTS_TAB)![1]![7]).toBe(today);
+  expect(store.get(today)![1]![2]).toBe("12.34");
+});

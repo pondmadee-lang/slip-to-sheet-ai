@@ -2,9 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUnlocked } from "./gate.functions";
 import { accountInput as Acc, accountEditInput } from "./account-input";
-import { restoreClosedInput } from "./account-input";
+import { restoreClosedInput, deactivateAccountInput } from "./account-input";
 
 const A = () => import("./admin.server");
+export const deactivateAccount = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => deactivateAccountInput.parse(d))
+  .handler(async ({ data }) => (await import("./deactivate-account.server")).deactivateAccount(data));
 export const restoreClosedAccount = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => restoreClosedInput.parse(d))
   .handler(async ({ data }) => (await import("./restore-closed.server")).restoreClosedAccount(data));
