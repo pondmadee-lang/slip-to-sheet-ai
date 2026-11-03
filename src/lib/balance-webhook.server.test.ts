@@ -31,8 +31,13 @@ it("logs before OCR, selects separate bot and preserves zero balances", async ()
   expect(mock.logBalanceEvidence.mock.calls[1]![0]).toMatchObject({ state: "read", day: "02/11/69", balance: 0, account: "A KKP 0123456789" });
   expect(mock.telegramCall).toHaveBeenCalledWith("sendMessage", expect.objectContaining({ chat_id: "-123", text: expect.stringContaining("🟢") }), "balance");
 });
-it("does not infer dates and records yellow failures without OCR", async () => {
-  await handleBalanceWebhook(request({ ...message, caption: "" }));
+it("uses original Telegram send time before 01:00, even when processed later", async () => {
+  await handleBalanceWebhook(request({ ...message, caption: "", date: Date.parse("2026-11-03T00:59:59+07:00") / 1000 }));
+  expect(mock.readBalanceImage).toHaveBeenCalledOnce();
+  expect(mock.logBalanceEvidence.mock.calls[1]![0]).toMatchObject({ day: "02/11/69", state: "read" });
+});
+it("rejects invalid explicit dates without OCR", async () => {
+  await handleBalanceWebhook(request({ ...message, caption: "ปิดยอด 31/11/69" }));
   expect(mock.readBalanceImage).not.toHaveBeenCalled();
   expect(mock.logBalanceEvidence.mock.calls[1]![0]).toMatchObject({ day: "", state: "unreadable" });
 });

@@ -32,10 +32,10 @@ export async function handleBalanceWebhook(request: Request) {
   try {
     const previous = (await readBalanceEvidence(true)).find((e) => e.chat === chat && e.message === message);
     if (previous && previous.state !== "received") return Response.json({ ok: true });
-    const day = closingDate(msg.caption ?? "") ?? "";
+    const day = closingDate(msg.caption ?? "", new Date(msg.date * 1000)) ?? "";
     let e: BalanceEvidence = { day, chat, message, file, sentAt: new Date(msg.date * 1000).toISOString(), account: "", bank: "", printed: "", balance: null, state: "received", note: "" };
     await logBalanceEvidence(e);
-    if (!day) e = { ...e, state: "unreadable", note: "ระบุวันที่ปิดยอดในคำบรรยายรูป เช่น ปิดยอด 02/11/69 แล้วส่งรูปใหม่" };
+    if (!day) e = { ...e, state: "unreadable", note: "วันที่ในคำบรรยายไม่ถูกต้องหรือมีหลายวัน กรุณาระบุวันเดียว เช่น ปิดยอด 02/11/69 แล้วส่งรูปใหม่" };
     else {
       const report = await closingReport(day);
       if (!report.tabs.some((t) => dg(t) === dg(day))) e = { ...e, state: "unreadable", note: "ยังไม่มีชีตของวันที่ระบุ กรุณาตรวจวันที่แล้วส่งรูปใหม่" };
