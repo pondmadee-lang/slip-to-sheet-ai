@@ -5,6 +5,13 @@ import { accountInput as Acc, accountEditInput } from "./account-input";
 import { restoreClosedInput, deactivateAccountInput } from "./account-input";
 
 const A = () => import("./admin.server");
+export const updateAccountTotals = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => z.object({
+    tab: z.string().min(1).max(20), row: z.number().int().min(2).max(534), name: z.string().min(1).max(200),
+    expectDeposit: z.string().max(100), expectWithdraw: z.string().max(100),
+    deposit: z.number().finite().min(0).max(1_000_000_000), withdraw: z.number().finite().min(0).max(1_000_000_000),
+  }).parse(d))
+  .handler(async ({ data }) => (await import("./account-totals.server")).updateAccountTotals(data));
 export const deactivateAccount = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => deactivateAccountInput.parse(d))
   .handler(async ({ data }) => (await import("./deactivate-account.server")).deactivateAccount(data));
