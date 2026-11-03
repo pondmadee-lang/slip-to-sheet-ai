@@ -31,8 +31,8 @@ function DailyClosing() {
   const qc = useQueryClient();
   const report = useQuery(reportQuery(tab));
   const data = report.data;
-  const primaryColumns = data?.headers.map((h, i) => ({ ...h, i })).filter((h) => ["U", "V", "AF"].includes(h.column)) ?? [];
-  const movementColumns = data?.headers.map((h, i) => ({ ...h, i })).filter((h) => !["U", "V", "AF"].includes(h.column)) ?? [];
+  const primaryColumns = data?.headers.map((h, i) => ({ ...h, i })).filter((h) => ["U", "V", "AF"].includes(h.column ?? "")) ?? [];
+  const movementColumns = data?.headers.map((h, i) => ({ ...h, i })).filter((h) => !["U", "V", "AF"].includes(h.column ?? "")) ?? [];
   const dashboard = useQuery({ queryKey: ["dashboard", data?.tab], queryFn: () => getDashboard({ data: { tab: data!.tab } }), enabled: !!data?.tabs.includes(data.tab), staleTime: 60000 });
   const refresh = () => { for (const key of ["daily-closing", "dashboard", "daySummary"]) void qc.invalidateQueries({ queryKey: [key] }); };
   return <main className="mx-auto w-full px-4 pb-16 pt-6 sm:px-6">
