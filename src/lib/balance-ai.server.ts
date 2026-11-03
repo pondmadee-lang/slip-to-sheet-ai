@@ -6,6 +6,8 @@ const schema = z.object({
   balance: z.number().finite().min(-1e9).max(1e9).nullable(), certain: z.boolean(),
 });
 export async function readBalanceImage(dataUrl: string, bankHint?: string) {
+  if (process.env["BALANCE_OCR_PROVIDER"] === "openai")
+    return (await import("./balance-openai.server")).readOpenAIBalanceImage(dataUrl, bankHint);
   if (bankHint && (captionBanks(bankHint).length !== 1 || captionBanks(bankHint)[0] !== bankHint)) throw new Error("Invalid bank hint");
   const key = process.env["GEMINI_API_KEY"];
   const model = process.env["GEMINI_MODEL"] || "gemini-3.1-flash-lite";

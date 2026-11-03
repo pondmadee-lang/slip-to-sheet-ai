@@ -6,9 +6,9 @@ import { captionBanks } from "./ledger";
 export const balanceTestMode = () => process.env["BALANCE_MODE"] !== "live";
 
 /** Temporary authenticated diagnostics; no Sheets or Telegram dependencies. */
-export async function handleBalanceImageTest(request: Request) {
-  const secret = process.env["BALANCE_TEST_SECRET"];
-  if (!balanceTestMode() || !secret) return new Response("Not found", { status: 404 });
+export async function handleBalanceImageTest(request: Request, openaiOnly = false) {
+  const secret = process.env[openaiOnly ? "OPENAI_BALANCE_TEST_SECRET" : "BALANCE_TEST_SECRET"];
+  if ((!openaiOnly && !balanceTestMode()) || !secret) return new Response("Not found", { status: 404 });
   const actual = Buffer.from(request.headers.get("Authorization") ?? ""), expected = Buffer.from(`Bearer ${secret}`);
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return new Response("Unauthorized", { status: 401 });
   const mime = request.headers.get("Content-Type") ?? "";
@@ -27,7 +27,8 @@ export async function handleBalanceImageTest(request: Request) {
     chunks.push(value);
   }
   try {
-    const result = await readBalanceImage(`data:${mime};base64,${Buffer.concat(chunks).toString("base64")}`, hint);
+    const read = openaiOnly ? (await import("./balance-openai.server")).readOpenAIBalanceImage : readBalanceImage;
+    const result = await read(`data:${mime};base64,${Buffer.concat(chunks).toString("base64")}`, hint);
     return Response.json({ testOnly: true, result }, { headers: { "Cache-Control": "no-store" } });
   } catch { return Response.json({ testOnly: true, error: "อ่านค่าไม่ได้" }, { status: 503 }); }
 }
