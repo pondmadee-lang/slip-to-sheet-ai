@@ -90,6 +90,7 @@ function BotSetup() {
     <Button variant="outline" className="mt-3" disabled={busy} onClick={() => run()}>ตรวจการเชื่อมต่อบอท</Button>
     {error && <p role="alert" className="mt-2 text-destructive">{error}</p>}
     {status && <div className="mt-3 space-y-2"><p>@{status.username} · {status.connected ? "เชื่อมต่อแล้ว" : "ยังไม่เชื่อมต่อ"}</p>
+      <p>{status.testOnly ? "🧪 โหมดทดสอบ: อ่านรูปและตอบใน Telegram ไม่บันทึกหรือเทียบกับชีต" : "โหมดใช้งานจริง: บันทึกผลตรวจลงชีต"}</p>
       {status.groups.map((g) => <p key={g.id}>{g.title} · รหัสกลุ่ม <code>{g.id}</code></p>)}
       {!status.groups.length && <p>ยังไม่พบกลุ่ม กรุณาเพิ่มบอทแล้วส่ง /start@Helpmeanythingbot ในกลุ่ม</p>}
       {(!status.configuredChat || status.needsSecret) && <p>รอตั้งค่ารหัสกลุ่มและรหัสลับเชื่อมต่อบนเซิร์ฟเวอร์</p>}

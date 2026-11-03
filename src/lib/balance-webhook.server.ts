@@ -4,6 +4,7 @@ import { balanceComparison, closingDate, dg, matchBalanceAccount } from "./ledge
 import { closingReport, logBalanceEvidence, readBalanceEvidence, type BalanceEvidence } from "./closing.server";
 import { downloadAsDataUrl, telegramCall } from "./telegram.server";
 import { readBalanceImage } from "./balance-ai.server";
+import { balanceTestMode } from "./balance-test.server";
 
 const updateSchema = z.object({ message: z.object({
   message_id: z.number().int().positive(), date: z.number().int().positive(), chat: z.object({ id: z.number().int() }),
@@ -30,6 +31,19 @@ export async function handleBalanceWebhook(request: Request) {
   if (running.has(id)) return new Response("Processing", { status: 503 });
   running.add(id);
   try {
+    if (balanceTestMode()) {
+      const day = closingDate(msg.caption ?? "", new Date(msg.date * 1000));
+      let text = "🧪 ทดสอบเท่านั้น — ไม่บันทึกลงตารางเทพ\n";
+      text += `วันที่ปิดยอด: ${day || "วันที่ไม่ถูกต้อง"}\n`;
+      try {
+        if ((msg.document?.file_size ?? 0) > 14_000_000) throw new Error("Too large");
+        const result = await readBalanceImage(await downloadAsDataUrl(file, "balance"));
+        text += `ธนาคาร: ${result.bank || "อ่านไม่ได้"}\nเลขบัญชี: ${result.account || "อ่านไม่ได้"}\nยอดคงเหลือ: ${result.balance === null ? "อ่านไม่ได้" : result.balance.toFixed(2)}\n`;
+        text += result.is_balance && result.certain ? "อ่านข้อมูลได้ — ยังไม่เทียบกับชีต" : "🟡 ข้อมูลยังไม่ชัดเจน ต้องตรวจสอบ";
+      } catch { text += "🟡 อ่านค่าไม่ได้ กรุณาส่งรูปใหม่ให้ชัดเจน"; }
+      await telegramCall("sendMessage", { chat_id: chat, text, reply_parameters: { message_id: msg.message_id } }, "balance").catch(() => {});
+      return Response.json({ ok: true, testOnly: true });
+    }
     const previous = (await readBalanceEvidence(true)).find((e) => e.chat === chat && e.message === message);
     if (previous && previous.state !== "received") return Response.json({ ok: true });
     const day = closingDate(msg.caption ?? "", new Date(msg.date * 1000)) ?? "";
