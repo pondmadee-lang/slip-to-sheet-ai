@@ -109,7 +109,7 @@ export function closingDate(caption: string, sentAt?: Date) {
   const dates = [...caption.matchAll(/\b(\d{2})\/(\d{2})\/(\d{4}|\d{2})\b/g)];
   if (dates.length === 0 && sentAt && Number.isFinite(sentAt.getTime())) {
     // Reject malformed date attempts rather than silently assigning another day.
-    if (/\d\s*[/.-]\s*\d/.test(caption) || /ปิดยอด\s*\d/.test(caption)) return null;
+    if (/\d\s*\/\s*\d/.test(caption) || /ปิดยอด\s*\d/.test(caption)) return null;
     return tabNameFor(new Date(sentAt.getTime() - 60 * 60 * 1000));
   }
   if (dates.length !== 1) return null;

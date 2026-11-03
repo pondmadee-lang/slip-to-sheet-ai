@@ -16,6 +16,7 @@ describe("closing day at 01:00 Bangkok", () => {
   it("uses explicit historical dates and rejects invalid or ambiguous overrides", () => {
     const sent = new Date("2026-11-04T00:30:00+07:00");
     expect(closingDate("ปิดยอด 01/11/69", sent)).toBe("01/11/69");
+    expect(closingDate("ยอด 1,213.15 บัญชี 664-8-54889-4", sent)).toBe("03/11/69");
     for (const caption of ["31/11/69", "02/11/69 03/11/69", "ปิดยอด 3/11/69", "ปิดยอด 03-11-69"])
       expect(closingDate(caption, sent)).toBeNull();
     expect(closingDate("", new Date(NaN))).toBeNull();
