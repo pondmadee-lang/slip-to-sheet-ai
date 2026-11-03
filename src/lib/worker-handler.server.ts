@@ -20,6 +20,8 @@ export async function handleWorkerRequest(request: Request): Promise<Response> {
     return (await import("./balance-test.server")).handleBalanceImageTest(request);
   if (path === "/api/internal/openai-balance-test")
     return (await import("./balance-test.server")).handleBalanceImageTest(request, true);
+  if (path === "/api/internal/balance-recheck")
+    return (await import("./balance-recheck.server")).handleBalanceRecheck(request);
   if (path === "/api/public/telegram/webhook")
     return (await import("./telegram-webhook.server")).handleTelegramWebhook(request);
   if (path === "/api/public/telegram/balance-webhook")
