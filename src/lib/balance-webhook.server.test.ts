@@ -7,12 +7,26 @@ import { handleBalanceWebhook } from "./balance-webhook.server";
 const message = { message_id: 12, date: 1793638800, chat: { id: -123 }, caption: "ปิดยอด 02/11/69", photo: [{ file_id: "photo" }] };
 const request = (msg = message, secret = "test-secret") => new Request("https://example.com/api/public/telegram/balance-webhook", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": secret }, body: JSON.stringify({ message: msg }) });
 beforeEach(() => {
+  vi.stubEnv("BALANCE_MODE", "live");
   vi.stubEnv("BALANCE_TELEGRAM_BOT_TOKEN", "test-token"); vi.stubEnv("BALANCE_TELEGRAM_WEBHOOK_SECRET", "test-secret"); vi.stubEnv("BALANCE_TELEGRAM_CHAT_ID", "-123");
   mock.readBalanceEvidence.mockResolvedValue([]); mock.logBalanceEvidence.mockResolvedValue(2); mock.downloadAsDataUrl.mockResolvedValue("image"); mock.telegramCall.mockResolvedValue({});
   mock.closingReport.mockResolvedValue({ tabs: ["02/11/69"], headers: [{ column: "U" }, { column: "V" }, { column: "AF" }], rows: [{ values: ["A KKP 0123456789", "KKP", "0.00"], status: "matched", difference: 0 }] });
   mock.readBalanceImage.mockResolvedValue({ is_balance: true, certain: true, bank: "KKP", account: "0123456789", balance: 0 });
 });
 afterEach(() => { vi.resetAllMocks(); vi.unstubAllEnvs(); });
+it.each(["test", "", "unknown"])("never accesses Sheets in %s mode, including OCR failures", async (mode) => {
+  vi.stubEnv("BALANCE_MODE", mode);
+  const response = await handleBalanceWebhook(request());
+  expect(await response.json()).toEqual({ ok: true, testOnly: true });
+  expect(mock.readBalanceImage).toHaveBeenCalledOnce();
+  expect(mock.telegramCall).toHaveBeenCalledWith("sendMessage", expect.objectContaining({ text: expect.stringContaining("ไม่บันทึกลงตารางเทพ") }), "balance");
+  mock.readBalanceImage.mockRejectedValueOnce(new Error("private upstream error"));
+  await handleBalanceWebhook(request());
+  expect(mock.logBalanceEvidence).not.toHaveBeenCalled();
+  expect(mock.readBalanceEvidence).not.toHaveBeenCalled();
+  expect(mock.closingReport).not.toHaveBeenCalled();
+  expect(JSON.stringify(mock.telegramCall.mock.calls)).not.toContain("private upstream");
+});
 it("fails closed before any reads for missing configuration and invalid secret", async () => {
   expect((await handleBalanceWebhook(request(message, "wrong"))).status).toBe(401);
   vi.stubEnv("BALANCE_TELEGRAM_CHAT_ID", "");

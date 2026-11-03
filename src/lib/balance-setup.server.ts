@@ -1,10 +1,11 @@
 import { telegramCall } from "./telegram.server";
+import { balanceTestMode } from "./balance-test.server";
 
 const USERNAME = "Helpmeanythingbot";
 const GROUP = "ห้องส่งรูปปิดยอดรายวัน WC";
 const WEBHOOK = "https://slip-to-sheet-ai.pondmadee.workers.dev/api/public/telegram/balance-webhook";
 export type BalanceBotSetup = {
-  username: string; groups: { id: string; title: string }[]; connected: boolean;
+  username: string; groups: { id: string; title: string }[]; connected: boolean; testOnly: boolean;
   configuredChat: string; needsSecret: boolean; readsPhotos: boolean; pending: number;
 };
 /** Authenticated Worker RPC only. Never returns tokens, message bodies or secret URLs. */
@@ -39,6 +40,6 @@ export async function balanceBotSetup(connect = false): Promise<BalanceBotSetup>
     await call("setWebhook", { url: WEBHOOK, secret_token: secret, allowed_updates: ["message"], max_connections: 1, drop_pending_updates: false });
     info = (await call("getWebhookInfo")).result;
   }
-  return { username: me.username, groups: [...groups.values()], connected: info.url === WEBHOOK,
+  return { username: me.username, groups: [...groups.values()], connected: info.url === WEBHOOK, testOnly: balanceTestMode(),
     configuredChat, needsSecret: !secret, readsPhotos, pending: Number(info.pending_update_count ?? 0) };
 }

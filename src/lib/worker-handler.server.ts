@@ -14,6 +14,8 @@ export async function handleWorkerRequest(request: Request): Promise<Response> {
   if (path === "/health" && request.method === "GET")
     return Response.json({ ok: true, service: "telegram-gemini-worker" });
   if (request.method !== "POST") return new Response("Not found", { status: 404 });
+  if (path === "/api/internal/balance-test")
+    return (await import("./balance-test.server")).handleBalanceImageTest(request);
   if (path === "/api/public/telegram/webhook")
     return (await import("./telegram-webhook.server")).handleTelegramWebhook(request);
   if (path === "/api/public/telegram/balance-webhook")
