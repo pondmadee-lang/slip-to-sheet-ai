@@ -51,6 +51,7 @@ function DailyClosing() {
       </div>
     </header>
     <BotSetup />
+    <p className="mb-3 text-sm text-muted-foreground">ทดสอบอัลบั้ม: ส่งพร้อมกันไม่เกิน 10 รูปจากธนาคารเดียว ใส่คำบรรยาย “SCB” ครั้งเดียว หรือ “SCB ปิดยอด 02/11/69” สำหรับย้อนหลัง • หากบอทไม่ตอบครบ ให้ส่งชุดใหม่</p>
     <p className="mb-4 rounded-xl border border-border bg-card p-4 text-sm">ส่งรูปบัญชีละ 1 รูปในกลุ่มบอทตรวจยอด ถ่ายหลังรายการสุดท้ายของวัน • นับวันอัตโนมัติจากเวลาส่งรูปตามเวลาไทย รอบ 01:00–00:59 ของวันถัดไป • ส่งย้อนหลังให้ใส่คำบรรยาย “ปิดยอด {data?.tab || "02/11/69"}” • ระบบใช้รูปล่าสุดของแต่ละบัญชีในวันนั้น และตรวจใหม่เมื่อยอดในชีตเปลี่ยน</p>
     {report.isPending && <p role="status">กำลังโหลดตาราง…</p>}
     {(report.error || dashboard.error) && <p role="alert" className="mb-4 text-destructive">โหลดข้อมูลไม่สำเร็จ กรุณากดรีเฟรช</p>}

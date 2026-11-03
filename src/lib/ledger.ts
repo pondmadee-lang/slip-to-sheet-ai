@@ -92,6 +92,12 @@ export function normalizeBank(s: string | null | undefined): string {
   return u.trim();
 }
 
+/** Only explicit supported bank labels, never arbitrary caption instructions. */
+export function captionBanks(caption: string): string[] {
+  const labels: Record<string, string> = { SCB: "ไทยพาณิชย์", KBANK: "กสิกรไทย", KTB: "กรุงไทย", KKP: "เกียรตินาคิน", BBL: "กรุงเทพ", TTB: "ทีเอ็มบีธนชาต", UOB: "ยูโอบี", BAY: "กรุงศรี", GSB: "ออมสิน" };
+  return Object.entries(labels).filter(([code, thai]) => new RegExp(`\\b${code}\\b`, "i").test(caption) || caption.includes(thai)).map(([code]) => code);
+}
+
 /** Balance screenshots are not slips: match visible positions, never slip-specific offsets. */
 export function matchBalanceAccount(bank: string | null, printed: string | null, accounts: { name: string; bank: string; number: string }[]) {
   const mask = (printed ?? "").replace(/[\s-]/g, "").replace(/[xX*•●]/g, "?");
