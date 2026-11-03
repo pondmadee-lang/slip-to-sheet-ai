@@ -10,6 +10,7 @@ import { checkToday } from "@/lib/checks";
 import { combinedSummary } from "@/lib/summary-extras";
 import { Nav } from "@/components/Nav";
 import { ReceivedAudit } from "@/components/ReceivedAudit";
+import { AccountTotalsEditor } from "@/components/AccountTotalsEditor";
 import { bankClass } from "@/lib/bankStyle";
 import { Button } from "@/components/ui/button";
 import type { SlipHistory } from "@/lib/daily-review";
@@ -307,7 +308,7 @@ function DaySummary({ tab }: { tab: string }) {
             <tr>{data.headers.map((h, i) => <th key={h.column} className={`px-4 py-3 ${i === 0 ? "sticky left-0 z-30 min-w-[320px] bg-card" : "min-w-[120px] text-right"}`}><span className="block font-mono text-xs text-muted-foreground">{h.column}</span><span className="whitespace-nowrap">{h.label || h.column}</span></th>)}</tr>
           </thead>
           <tbody>{data.activeRows.map((r) => <tr key={r.row} className="border-t border-border">{r.values.map((v, i) => <td key={data.headers[i]?.column} className={`whitespace-nowrap px-4 py-2 ${i === 0 ? "sticky left-0 z-10 bg-card" : "text-right font-mono"} ${v.startsWith("#") ? "text-destructive" : ""} ${i >= 2 && amtOf(v) !== null ? amtTone(amtOf(v)!) : ""}`}>
-            {i === 1 ? <span className={`${bankClass(v)} bank-chip rounded px-2 py-1 text-xs`}>{v}</span> : i === 0 ? <span className={`${bankClass(r.values[1] ?? "")} bank-text font-medium`}>{v}</span> : v}
+            {i === 1 ? <span className={`${bankClass(v)} bank-chip rounded px-2 py-1 text-xs`}>{v}</span> : i === 0 ? <><span className={`${bankClass(r.values[1] ?? "")} bank-text font-medium`}>{v}</span><AccountTotalsEditor key={`${data.tab}:${r.row}:${v}`} tab={data.tab} row={r.row} name={v} deposit={r.values[data.headers.findIndex((h) => h.column === "AD")] ?? ""} withdraw={r.values[data.headers.findIndex((h) => h.column === "AE")] ?? ""} /></> : v}
           </td>)}</tr>)}</tbody>
         </table>
         {!data.activeRows.length && <p className="p-6 text-center text-sm text-muted-foreground">ไม่มีบัญชีในแท็บนี้</p>}
