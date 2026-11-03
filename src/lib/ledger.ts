@@ -104,9 +104,14 @@ export function matchBalanceAccount(bank: string | null, printed: string | null,
   return matches.length === 1 ? matches[0]! : null;
 }
 
-/** Explicit closing date only; never infer a ledger day from the upload clock. */
-export function closingDate(caption: string) {
+/** Explicit dates override the Telegram send time; Bangkok days close at 01:00. */
+export function closingDate(caption: string, sentAt?: Date) {
   const dates = [...caption.matchAll(/\b(\d{2})\/(\d{2})\/(\d{4}|\d{2})\b/g)];
+  if (dates.length === 0 && sentAt && Number.isFinite(sentAt.getTime())) {
+    // Reject malformed date attempts rather than silently assigning another day.
+    if (/\d\s*[/.-]\s*\d/.test(caption) || /ปิดยอด\s*\d/.test(caption)) return null;
+    return tabNameFor(new Date(sentAt.getTime() - 60 * 60 * 1000));
+  }
   if (dates.length !== 1) return null;
   const [, dd, mm, yy] = dates[0]!;
   const year = Number(yy) < 100 ? 1957 + Number(yy) : Number(yy) > 2400 ? Number(yy) - 543 : Number(yy);
