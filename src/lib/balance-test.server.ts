@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { readBalanceImage } from "./balance-ai.server";
+import { captionBanks } from "./ledger";
 
 /** Fail safe: live sheet writes require an explicit runtime opt-in. */
 export const balanceTestMode = () => process.env["BALANCE_MODE"] !== "live";
@@ -11,6 +12,8 @@ export async function handleBalanceImageTest(request: Request) {
   const actual = Buffer.from(request.headers.get("Authorization") ?? ""), expected = Buffer.from(`Bearer ${secret}`);
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return new Response("Unauthorized", { status: 401 });
   const mime = request.headers.get("Content-Type") ?? "";
+  const hint = request.headers.get("X-Balance-Bank") || undefined;
+  if (hint && (captionBanks(hint).length !== 1 || captionBanks(hint)[0] !== hint)) return new Response("Invalid bank", { status: 400 });
   if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) return new Response("Invalid image", { status: 400 });
   const reader = request.body?.getReader();
   if (!reader) return new Response("Invalid image", { status: 400 });
@@ -24,7 +27,7 @@ export async function handleBalanceImageTest(request: Request) {
     chunks.push(value);
   }
   try {
-    const result = await readBalanceImage(`data:${mime};base64,${Buffer.concat(chunks).toString("base64")}`);
+    const result = await readBalanceImage(`data:${mime};base64,${Buffer.concat(chunks).toString("base64")}`, hint);
     return Response.json({ testOnly: true, result }, { headers: { "Cache-Control": "no-store" } });
   } catch { return Response.json({ testOnly: true, error: "อ่านค่าไม่ได้" }, { status: 503 }); }
 }

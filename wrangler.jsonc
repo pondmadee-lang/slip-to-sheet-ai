@@ -7,6 +7,8 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "keep_vars": true,
+  "durable_objects": { "bindings": [{ "name": "BALANCE_ALBUMS", "class_name": "BalanceAlbum" }] },
+  "migrations": [{ "tag": "balance-albums-v1", "new_sqlite_classes": ["BalanceAlbum"] }],
   "vars": {
     "GEMINI_MODEL": "gemini-3.1-flash-lite",
     "GEMINI_CONFIRM_MODEL": "gemini-3.1-pro-preview"

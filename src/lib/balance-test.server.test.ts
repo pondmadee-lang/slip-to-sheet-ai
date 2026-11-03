@@ -21,5 +21,5 @@ it("authenticates before OCR and returns raw test results without side effects",
   ai.readBalanceImage.mockResolvedValue({ bank: "SCB", balance: 500.75 });
   const r = await handleBalanceImageTest(request());
   expect(await r.json()).toEqual({ testOnly: true, result: { bank: "SCB", balance: 500.75 } });
-  expect(ai.readBalanceImage).toHaveBeenCalledWith("data:image/jpeg;base64,AQID");
+  expect(ai.readBalanceImage).toHaveBeenCalledWith("data:image/jpeg;base64,AQID", undefined);
 });
