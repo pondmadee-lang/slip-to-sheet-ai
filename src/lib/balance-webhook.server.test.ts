@@ -4,7 +4,7 @@ vi.mock("./closing.server", () => mock);
 vi.mock("./telegram.server", () => mock);
 vi.mock("./balance-ai.server", () => mock);
 import { handleBalanceWebhook } from "./balance-webhook.server";
-const message = { message_id: 12, date: 1793638800, chat: { id: -123 }, caption: "ปิดยอด 02/11/69", photo: [{ file_id: "photo" }] };
+const message = { message_id: 12, date: 1793638800, chat: { id: -123 }, caption: "KKP ปิดยอด 02/11/69", photo: [{ file_id: "photo" }] };
 const request = (msg = message, secret = "test-secret") => new Request("https://example.com/api/public/telegram/balance-webhook", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": secret }, body: JSON.stringify({ message: msg }) });
 beforeEach(() => {
   vi.stubEnv("BALANCE_MODE", "live");
@@ -37,6 +37,20 @@ it("ignores other groups", async () => {
   await handleBalanceWebhook(request({ ...message, chat: { id: -999 } }));
   expect(mock.readBalanceEvidence).not.toHaveBeenCalled(); expect(mock.telegramCall).not.toHaveBeenCalled();
 });
+it("never imports old test messages after live activation", async () => {
+  vi.stubEnv("BALANCE_LIVE_FROM", new Date((message.date + 1) * 1000).toISOString());
+  const response = await handleBalanceWebhook(request());
+  expect(await response.json()).toMatchObject({ skipped: "before-live-activation" });
+  expect(mock.readBalanceEvidence).not.toHaveBeenCalled(); expect(mock.logBalanceEvidence).not.toHaveBeenCalled();
+});
+it("passes explicit bank to live OCR and refuses bankless photos", async () => {
+  await handleBalanceWebhook(request());
+  expect(mock.readBalanceImage).toHaveBeenCalledWith("image", "KKP");
+  mock.readBalanceImage.mockClear();
+  await handleBalanceWebhook(request({ ...message, caption: "ปิดยอด 02/11/69" }));
+  expect(mock.readBalanceImage).not.toHaveBeenCalled();
+  expect(mock.logBalanceEvidence.mock.calls.at(-1)![0].state).toBe("unreadable");
+});
 it("logs before OCR, selects separate bot and preserves zero balances", async () => {
   expect((await handleBalanceWebhook(request())).status).toBe(200);
   expect(mock.logBalanceEvidence.mock.calls[0]![0].state).toBe("received");
@@ -46,7 +60,7 @@ it("logs before OCR, selects separate bot and preserves zero balances", async ()
   expect(mock.telegramCall).toHaveBeenCalledWith("sendMessage", expect.objectContaining({ chat_id: "-123", text: expect.stringContaining("🟢") }), "balance");
 });
 it("uses original Telegram send time before 01:00, even when processed later", async () => {
-  await handleBalanceWebhook(request({ ...message, caption: "", date: Date.parse("2026-11-03T00:59:59+07:00") / 1000 }));
+  await handleBalanceWebhook(request({ ...message, caption: "KKP", date: Date.parse("2026-11-03T00:59:59+07:00") / 1000 }));
   expect(mock.readBalanceImage).toHaveBeenCalledOnce();
   expect(mock.logBalanceEvidence.mock.calls[1]![0]).toMatchObject({ day: "02/11/69", state: "read" });
 });

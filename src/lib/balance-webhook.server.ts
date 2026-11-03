@@ -27,10 +27,12 @@ export async function handleBalanceWebhook(request: Request, album?: (message: B
   try { update = updateSchema.parse(JSON.parse(raw)); } catch { return new Response("Invalid update", { status: 400 }); }
   const msg = update.message;
   if (!msg || String(msg.chat.id) !== chat) return Response.json({ ok: true });
+  const liveFrom = Date.parse(process.env["BALANCE_LIVE_FROM"] ?? "");
+  if (!balanceTestMode() && Number.isFinite(liveFrom) && msg.date * 1000 < liveFrom)
+    return Response.json({ ok: true, skipped: "before-live-activation" });
   const file = msg.photo?.at(-1)?.file_id ?? (msg.document?.mime_type?.startsWith("image/") ? msg.document.file_id : undefined);
   if (!file) return Response.json({ ok: true });
   if (msg.media_group_id) {
-    if (!balanceTestMode()) return new Response("Albums available in test mode only", { status: 503 });
     return album ? album(msg) : new Response("Album coordinator unavailable", { status: 503 });
   }
   const message = String(msg.message_id), id = `${chat}:${message}`;
@@ -64,12 +66,14 @@ export async function handleBalanceWebhook(request: Request, album?: (message: B
       if (!report.tabs.some((t) => dg(t) === dg(day))) e = { ...e, state: "unreadable", note: "ยังไม่มีชีตของวันที่ระบุ กรุณาตรวจวันที่แล้วส่งรูปใหม่" };
       else {
         try {
+          const banks = captionBanks(msg.caption ?? "");
+          if (banks.length !== 1) throw new Error("Specify one bank");
           if ((msg.document?.file_size ?? 0) > 14_000_000) throw new Error("Too large");
-          const result = await readBalanceImage(await downloadAsDataUrl(file, "balance"));
+          const result = await readBalanceImage(await downloadAsDataUrl(file, "balance"), banks[0]);
           const account = matchBalanceAccount(result.bank, result.account, report.rows.map((r) => ({ name: r.values[0]!, bank: r.values[1]!, number: r.values[0]?.match(/(\d{6,20})\s*$/)?.[1] ?? "" })));
           const readable = result.is_balance && result.certain && result.balance !== null && account !== null;
           e = { ...e, account: account?.name ?? "", bank: result.bank ?? "", printed: result.account ?? "", balance: result.balance, state: readable ? "read" : "unreadable", note: readable ? "" : "อ่านค่าไม่ได้ หรือระบุบัญชี/ยอดคงเหลือไม่ชัดเจน กรุณาส่งรูปใหม่" };
-        } catch { e = { ...e, state: "unreadable", note: "อ่านค่าไม่ได้ กรุณาส่งรูปใหม่ให้ชัดเจน" }; }
+        } catch { e = { ...e, state: "unreadable", note: "อ่านค่าไม่ได้ กรุณาส่งรูปชัดเจนพร้อมระบุธนาคารเดียว เช่น SCB" }; }
       }
     }
     await logBalanceEvidence(e);
