@@ -10,6 +10,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 
 const items = [
   { to: "/", label: "หน้าหลัก", icon: LayoutDashboard },
+  { to: "/daily-closing", label: "ปิดยอดรายวัน", icon: Check },
   { to: "/accounts", label: "บัญชี", icon: Wallet },
   { to: "/monitor-bank", label: "Monitor Bank", icon: Activity },
   { to: "/monthly", label: "สรุปรายเดือน", icon: BarChart3 },
