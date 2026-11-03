@@ -23,6 +23,10 @@ export function retrySlipsOnWorker() {
   return callWorker<Awaited<ReturnType<typeof Ledger.retryUnreadSlips>>>({ action: "retry" });
 }
 
+export function balanceSetupOnWorker(connect = false) {
+  return callWorker<import("./balance-setup.server").BalanceBotSetup>({ action: connect ? "balance-connect" : "balance-status" });
+}
+
 export function repostOnWorker(data: { tab: string; msgId: string; from?: string | undefined; to?: string | undefined; chatId?: string | undefined }) {
   return callWorker<Awaited<ReturnType<typeof Ledger.repostSlip>>>({ action: "repost", ...data });
 }

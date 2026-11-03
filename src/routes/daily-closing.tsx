@@ -6,7 +6,8 @@ import { Nav } from "@/components/Nav";
 import { CarryButton } from "@/components/CarryButton";
 import { DepWdImport } from "@/components/DepWdImport";
 import { Button } from "@/components/ui/button";
-import { getClosingReport } from "@/lib/closing.functions";
+import { getClosingReport, inspectBalanceBot, connectBalanceBot } from "@/lib/closing.functions";
+import type { BalanceBotSetup } from "@/lib/balance-setup.server";
 import { getDashboard } from "@/lib/slip.functions";
 import { bankClass } from "@/lib/bankStyle";
 import { fmtBaht } from "@/lib/ledger";
@@ -49,6 +50,7 @@ function DailyClosing() {
         <Button variant="outline" onClick={refresh} disabled={report.isFetching} className="gap-2 disabled:bg-secondary disabled:text-muted-foreground"><RefreshCw size={16} />รีเฟรช</Button>
       </div>
     </header>
+    <BotSetup />
     <p className="mb-4 rounded-xl border border-border bg-card p-4 text-sm">ส่งรูปบัญชีละ 1 รูปในกลุ่มบอทตรวจยอด พร้อมคำบรรยาย “ปิดยอด {data?.tab || "02/11/69"}” ถ่ายหลังรายการสุดท้ายของวัน • ระบบใช้รูปล่าสุดของแต่ละบัญชีในวันนั้น และตรวจใหม่เมื่อยอดในชีตเปลี่ยน</p>
     {report.isPending && <p role="status">กำลังโหลดตาราง…</p>}
     {(report.error || dashboard.error) && <p role="alert" className="mb-4 text-destructive">โหลดข้อมูลไม่สำเร็จ กรุณากดรีเฟรช</p>}
@@ -72,4 +74,27 @@ function DailyClosing() {
       {!!data.unmatched.length && <section className="mt-6 rounded-xl border-2 border-yellow-600 bg-yellow-100 p-4 text-yellow-950"><h2 className="mb-2 font-semibold">🟡 รูปที่ยังเทียบยอดไม่ได้ ({data.unmatched.length})</h2><ul className="space-y-2">{data.unmatched.map((e) => <li key={`${e.chat}:${e.message}`}>ข้อความ {e.message} · {e.day || "ยังไม่ระบุวัน"} · {e.bank} {e.printed} · {e.state === "received" ? "กำลังอ่านรูป" : e.note || "ไม่พบบัญชีในตารางของวันนี้"}</li>)}</ul></section>}
     </>}
   </main>;
+}
+
+function BotSetup() {
+  const [status, setStatus] = useState<BalanceBotSetup | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const run = async (connect = false) => {
+    setBusy(true); setError("");
+    try { setStatus(await (connect ? connectBalanceBot() : inspectBalanceBot())); }
+    catch { setError("ตรวจบอทไม่สำเร็จ กรุณาตรวจ Token และการเชื่อมต่อ Worker"); }
+    finally { setBusy(false); }
+  };
+  return <details className="mb-4 rounded-xl border border-border bg-card p-4 text-sm"><summary className="cursor-pointer">การเชื่อมต่อบอทตรวจยอด</summary>
+    <Button variant="outline" className="mt-3" disabled={busy} onClick={() => run()}>ตรวจการเชื่อมต่อบอท</Button>
+    {error && <p role="alert" className="mt-2 text-destructive">{error}</p>}
+    {status && <div className="mt-3 space-y-2"><p>@{status.username} · {status.connected ? "เชื่อมต่อแล้ว" : "ยังไม่เชื่อมต่อ"}</p>
+      {status.groups.map((g) => <p key={g.id}>{g.title} · รหัสกลุ่ม <code>{g.id}</code></p>)}
+      {!status.groups.length && <p>ยังไม่พบกลุ่ม กรุณาเพิ่มบอทแล้วส่ง /start@Helpmeanythingbot ในกลุ่ม</p>}
+      {(!status.configuredChat || status.needsSecret) && <p>รอตั้งค่ารหัสกลุ่มและรหัสลับเชื่อมต่อบนเซิร์ฟเวอร์</p>}
+      {!status.readsPhotos && <p>ยังไม่ยืนยันสิทธิ์รับรูปในกลุ่ม กรุณาตั้งค่าบอทให้รับข้อความกลุ่ม</p>}
+      {!status.connected && status.configuredChat && !status.needsSecret && status.readsPhotos && <Button onClick={() => run(true)} disabled={busy}>เชื่อมบอทตรวจยอด</Button>}
+    </div>}
+  </details>;
 }
