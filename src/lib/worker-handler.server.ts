@@ -2,6 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
 const command = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("balance-status") }).strict(),
+  z.object({ action: z.literal("balance-connect") }).strict(),
   z.object({ action: z.literal("retry") }).strict(),
   z.object({ action: z.literal("repost"), tab: z.string().min(1).max(20), msgId: z.string().min(1).max(40),
     chatId: z.string().max(40).optional(), from: z.string().max(200).optional(), to: z.string().max(200).optional() }).strict(),
@@ -28,6 +30,10 @@ export async function handleWorkerRequest(request: Request): Promise<Response> {
   try { data = command.parse(JSON.parse(body)); }
   catch { return new Response("Invalid command", { status: 400 }); }
   try {
+    if (data.action === "balance-status" || data.action === "balance-connect") {
+      const setup = await import("./balance-setup.server");
+      return Response.json({ result: await setup.balanceBotSetup(data.action === "balance-connect") });
+    }
     const ledger = await import("./ledger.server");
     const result = data.action === "retry" ? await ledger.retryUnreadSlips(10)
       : await ledger.repostSlip(data.tab, data.msgId, data.from, data.to, data.chatId);
