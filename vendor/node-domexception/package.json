@@ -1,0 +1,8 @@
+{
+  "name": "node-domexception",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Native DOMException adapter for this application's supported runtimes",
+  "main": "index.cjs",
+  "engines": { "node": ">=22" }
+}

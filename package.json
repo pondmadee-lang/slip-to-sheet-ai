@@ -17,9 +17,11 @@
     "check:worker": "node scripts/check-worker-runtime.mjs"
   },
   "overrides": {
-    "rolldown": "1.2.1"
+    "rolldown": "1.2.1",
+    "node-domexception": "$node-domexception"
   },
   "dependencies": {
+    "node-domexception": "file:./vendor/node-domexception",
     "@hookform/resolvers": "^5.2.2",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
