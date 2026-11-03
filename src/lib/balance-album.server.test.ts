@@ -34,3 +34,14 @@ it("never guesses for missing or conflicting album labels", async () => {
   await album.fetch(request(50, "conflict", "SCB")); await album.fetch(request(51, "conflict", "UOB")); await flush();
   expect(mocks.readBalanceImage).not.toHaveBeenCalled(); expect(mocks.telegramCall).toHaveBeenCalledTimes(2);
 });
+it("processes live albums through evidence logging with the shared bank", async () => {
+  vi.stubEnv("BALANCE_MODE", "live");
+  mocks.readBalanceEvidence.mockResolvedValue([]);
+  mocks.closingReport.mockResolvedValue({ tabs: ["02/11/69"], headers: [{ column: "U" }, { column: "V" }, { column: "AF" }], rows: [{ values: ["A SCB 1852306624", "SCB", "500.00"] }] });
+  expect(await (await album.fetch(request(70, "live", "SCB ปิดยอด 02/11/69"))).json()).toMatchObject({ testOnly: false });
+  await album.fetch(request(71, "live")); await flush();
+  expect(mocks.readBalanceImage).toHaveBeenCalledTimes(2);
+  expect(mocks.readBalanceImage.mock.calls.every((c) => c[1] === "SCB")).toBe(true);
+  expect(mocks.logBalanceEvidence).toHaveBeenCalledTimes(4);
+  expect(mocks.logBalanceEvidence.mock.calls.at(-1)![0]).toMatchObject({ state: "read", balance: 500 });
+});
