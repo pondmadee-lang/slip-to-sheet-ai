@@ -27,9 +27,12 @@ function Badge({ status }: { status: keyof typeof statuses }) {
 }
 function DailyClosing() {
   const [tab, setTab] = useState("");
+  const [details, setDetails] = useState(false);
   const qc = useQueryClient();
   const report = useQuery(reportQuery(tab));
   const data = report.data;
+  const primaryColumns = data?.headers.map((h, i) => ({ ...h, i })).filter((h) => ["U", "V", "AF"].includes(h.column ?? "")) ?? [];
+  const movementColumns = data?.headers.map((h, i) => ({ ...h, i })).filter((h) => !["U", "V", "AF"].includes(h.column ?? "")) ?? [];
   const dashboard = useQuery({ queryKey: ["dashboard", data?.tab], queryFn: () => getDashboard({ data: { tab: data!.tab } }), enabled: !!data?.tabs.includes(data.tab), staleTime: 60000 });
   const refresh = () => { for (const key of ["daily-closing", "dashboard", "daySummary"]) void qc.invalidateQueries({ queryKey: [key] }); };
   return <main className="mx-auto w-full px-4 pb-16 pt-6 sm:px-6">
@@ -52,15 +55,18 @@ function DailyClosing() {
     {data && <>
       <div className="mb-4 flex flex-wrap gap-3">{(Object.keys(statuses) as (keyof typeof statuses)[]).map((status) => <div key={status} className="flex items-center gap-2"><Badge status={status} /><strong>{data.rows.filter((r) => r.status === status).length}</strong></div>)}</div>
       <p className="mb-3 text-sm text-muted-foreground">ส่วนต่าง = ยอดธนาคาร − ยอดสุทธิในชีต • ยอดตรงเมื่อส่วนต่าง 0.00 บาท • อัปเดตทุก 1 นาที</p>
+      <label className="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={details} onChange={(e) => setDetails(e.target.checked)} />แสดงรายละเอียดเงินเข้า–ออก ฝาก–ถอน และยอดยก</label>
       <div className="overflow-x-auto rounded-xl border border-border"><table className="w-full whitespace-nowrap text-sm"><thead className="bg-secondary"><tr>
-        {data.headers.map((h) => <th key={h.column} className="px-3 py-3 text-left">{h.label || h.column}</th>)}
+        {primaryColumns.map((h) => <th key={h.column} className="px-3 py-3 text-left">{h.label || h.column}</th>)}
         <th className="px-3 py-3">ยอดธนาคาร</th><th className="px-3 py-3">ส่วนต่าง</th><th className="px-3 py-3">ผลตรวจ</th><th className="px-3 py-3">เวลาส่งรูป</th>
+        {details && movementColumns.map((h) => <th key={h.column} className="px-3 py-3 text-left">{h.label || h.column}</th>)}
       </tr></thead><tbody>{data.rows.map((r) => <tr key={r.row} className="border-t border-border">
-        {r.values.map((v, i) => <td key={i} className={`px-3 py-3 ${i < 2 ? bankClass(r.values[1] ?? "") : "text-right font-mono"}`}>{v || "—"}</td>)}
+        {primaryColumns.map(({ i }) => <td key={i} className={`px-3 py-3 ${i < 2 ? bankClass(r.values[1] ?? "") : "text-right font-mono"}`}>{r.values[i] || "—"}</td>)}
         <td className="px-3 py-3 text-right font-mono">{r.evidence?.balance != null ? fmtBaht(r.evidence.balance) : "—"}</td>
         <td className={`px-3 py-3 text-right font-mono font-bold ${r.status === "mismatched" ? "bg-red-100 text-red-950" : ""}`}>{r.difference !== null ? fmtBaht(r.difference) : "—"}</td>
         <td className="px-3 py-3"><Badge status={r.status} /></td>
         <td className="px-3 py-3">{r.evidence ? new Date(r.evidence.sentAt).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" }) : "—"}</td>
+        {details && movementColumns.map(({ i }) => <td key={i} className="px-3 py-3 text-right font-mono">{r.values[i] || "—"}</td>)}
       </tr>)}</tbody></table></div>
       {!data.rows.length && <p className="p-6 text-center">ยังไม่มีบัญชีสำหรับวันที่เลือก</p>}
       {!!data.unmatched.length && <section className="mt-6 rounded-xl border-2 border-yellow-600 bg-yellow-100 p-4 text-yellow-950"><h2 className="mb-2 font-semibold">🟡 รูปที่ยังเทียบยอดไม่ได้ ({data.unmatched.length})</h2><ul className="space-y-2">{data.unmatched.map((e) => <li key={`${e.chat}:${e.message}`}>ข้อความ {e.message} · {e.day || "ยังไม่ระบุวัน"} · {e.bank} {e.printed} · {e.state === "received" ? "กำลังอ่านรูป" : e.note || "ไม่พบบัญชีในตารางของวันนี้"}</li>)}</ul></section>}
