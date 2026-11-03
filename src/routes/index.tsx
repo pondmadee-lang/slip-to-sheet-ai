@@ -4,12 +4,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Check, ChevronsLeft, ChevronsRight, Loader2, Pencil, RefreshCw, Trash2, AlertTriangle, Download } from "lucide-react";
-import { addNextDay, clearCarry, clearDepWd, getDaySummary, carryForward, deleteTx, updateTx, writeFloatingImport } from "@/lib/admin.functions";
+import { addNextDay, clearDepWd, getDaySummary, deleteTx, updateTx, writeFloatingImport } from "@/lib/admin.functions";
 import { LedgerWordmark, PageSticker } from "@/components/PageSticker";
 import { checkToday } from "@/lib/checks";
 import { combinedSummary } from "@/lib/summary-extras";
 import { Nav } from "@/components/Nav";
-import { DepWdImport } from "@/components/DepWdImport";
 import { ReceivedAudit } from "@/components/ReceivedAudit";
 import { bankClass } from "@/lib/bankStyle";
 import { Button } from "@/components/ui/button";
@@ -84,8 +83,6 @@ function Page() {
         <div className="flex flex-wrap items-center gap-2">
           <label className="text-xs text-muted-foreground">ผู้ทำรายการ</label>
           <input value={operator} onChange={(e) => setOperator(e.target.value)} className="h-9 w-28 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
-          <CarryButton tab={data.today} onDone={refresh} />
-          <DepWdImport accounts={data.accounts} tabs={data.tabs} today={data.today} onDone={refresh} />
           <ClearDepWd tab={data.today} />
           <Suspense fallback={null}><DailyExport tab={data.today} /></Suspense>
           <NextDayButton />
@@ -209,35 +206,6 @@ function TxEditor({ tab, t, onClose, onDone }: { tab: string; t: LedgerTx; onClo
         <Button variant="outline" onClick={save} disabled={busy || !from || toNum(amount) <= 0 || !/^\d{2}:\d{2}$/.test(time)} className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">{busy && <Loader2 size={12} className="animate-spin" />}บันทึก</Button>
       </div>
     </div>
-  );
-}
-
-function CarryButton({ tab, onDone }: { tab: string; onDone: () => void }) {
-  const run = useServerFn(carryForward);
-  const [busy, setBusy] = useState(false);
-  const go = async () => {
-    if (!confirm(`ดึงยอดสุทธิของวันก่อนหน้ามาใส่ยอดยก (คอลัมน์ W) ของแท็บ ${tab}? ค่าเดิมในยอดยกจะถูกแทนที่`)) return;
-    setBusy(true);
-    try {
-      const r = await run({ data: { tab } });
-      toast.success(`ดึงยอดจาก ${r.from} → ${r.to} สำเร็จ ${r.matched} บัญชี${r.missing.length ? ` · ไม่พบยอด ${r.missing.length} บัญชี` : ""}`);
-      onDone();
-    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
-  };
-  const clear = useServerFn(clearCarry);
-  const wipe = async () => {
-    if (!confirm(`ลบยอดยก (คอลัมน์ W) ทั้งหมดของแท็บ ${tab}?`)) return;
-    setBusy(true);
-    try { await clear({ data: { tab } }); toast.success(`ลบยอดยกของ ${tab} แล้ว`); onDone(); }
-    catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
-  };
-  return (
-    <>
-      <Button variant="outline" onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
-        {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}ดึงยอดยก
-      </Button>
-      <Button variant="outline" onClick={wipe} disabled={busy} className="h-9 rounded-lg bg-destructive-surface px-3 text-sm text-destructive-foreground hover:opacity-90 disabled:opacity-50">ลบยอดยก</Button>
-    </>
   );
 }
 

@@ -37,7 +37,13 @@ try {
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok || !(await response.json()).ok) throw new Error(`Worker receipt import check failed (HTTP ${response.status})`);
+  const balance = await fetch(`http://127.0.0.1:${port}/api/public/telegram/balance-webhook`, {
+    method: 'POST', body: '{}', signal: AbortSignal.timeout(15_000),
+  });
+  if (balance.status !== 503 || await balance.text() !== 'Not configured')
+    throw new Error('Worker balance route must load and fail closed without separate bot configuration');
   console.log('PASS: workerd loads receipt processing, ledger and Node dependencies without writes.');
+  console.log('PASS: workerd loads balance reconciliation and rejects unconfigured requests without writes.');
 } finally {
   if (process.platform === 'win32') spawnSync('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
   else child.kill('SIGTERM');

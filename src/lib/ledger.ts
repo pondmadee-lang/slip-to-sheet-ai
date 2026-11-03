@@ -92,6 +92,37 @@ export function normalizeBank(s: string | null | undefined): string {
   return u.trim();
 }
 
+/** Balance screenshots are not slips: match visible positions, never slip-specific offsets. */
+export function matchBalanceAccount(bank: string | null, printed: string | null, accounts: { name: string; bank: string; number: string }[]) {
+  const mask = (printed ?? "").replace(/[\s-]/g, "").replace(/[xX*•●]/g, "?");
+  if (!bank || !/^[\d?]+$/.test(mask) || mask.replace(/\?/g, "").length < 4) return null;
+  const matches = accounts.filter((a) => {
+    if (normalizeBank(a.bank) !== normalizeBank(bank)) return false;
+    if (!mask.includes("?")) return mask.length >= 6 ? a.number === mask : a.number.endsWith(mask);
+    return mask.length === a.number.length && [...mask].every((c, i) => c === "?" || c === a.number[i]);
+  });
+  return matches.length === 1 ? matches[0]! : null;
+}
+
+/** Explicit closing date only; never infer a ledger day from the upload clock. */
+export function closingDate(caption: string) {
+  const dates = [...caption.matchAll(/\b(\d{2})\/(\d{2})\/(\d{4}|\d{2})\b/g)];
+  if (dates.length !== 1) return null;
+  const [, dd, mm, yy] = dates[0]!;
+  const year = Number(yy) < 100 ? 1957 + Number(yy) : Number(yy) > 2400 ? Number(yy) - 543 : Number(yy);
+  const d = new Date(Date.UTC(year, Number(mm) - 1, Number(dd)));
+  if (year < 2000 || year > 2099 || d.getUTCMonth() !== Number(mm) - 1 || d.getUTCDate() !== Number(dd)) return null;
+  return `${dd}/${mm}/${String((year + 543) % 100).padStart(2, "0")}`;
+}
+
+export function balanceComparison(sheet: string, bank: number | null) {
+  const clean = sheet.replace(/[,\s฿]/g, "");
+  if (!clean || !/^-?\d+(\.\d+)?$/.test(clean) || bank === null || !Number.isFinite(bank))
+    return { status: "unreadable" as const, difference: null };
+  const difference = (Math.round(bank * 100) - Math.round(Number(clean) * 100)) / 100;
+  return { status: difference === 0 ? "matched" as const : "mismatched" as const, difference };
+}
+
 /**
  * The 4 digits shown on a slip for an account, taken from the account's LAST 5 digits.
  * Depends on the bank that ISSUED the slip (sender's bank), for both sender and receiver:

@@ -14,6 +14,8 @@ export async function handleWorkerRequest(request: Request): Promise<Response> {
   if (request.method !== "POST") return new Response("Not found", { status: 404 });
   if (path === "/api/public/telegram/webhook")
     return (await import("./telegram-webhook.server")).handleTelegramWebhook(request);
+  if (path === "/api/public/telegram/balance-webhook")
+    return (await import("./balance-webhook.server")).handleBalanceWebhook(request);
   if (path !== "/api/internal/slips") return new Response("Not found", { status: 404 });
   const secret = process.env["WORKER_RPC_SECRET"];
   if (!secret) return new Response("Not configured", { status: 503 });
