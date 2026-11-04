@@ -21,6 +21,8 @@ export async function handleBalanceWebhook(request: Request, album?: (message: B
   if (!secret || !chat || !process.env["BALANCE_TELEGRAM_BOT_TOKEN"]) return new Response("Not configured", { status: 503 });
   const actual = Buffer.from(request.headers.get("X-Telegram-Bot-Api-Secret-Token") ?? ""), expected = Buffer.from(secret);
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return new Response("Unauthorized", { status: 401 });
+  // Acknowledge authenticated updates while the balance bot is disabled, without OCR or sheet writes.
+  if (process.env["BALANCE_MODE"] === "disabled") return Response.json({ ok: true, disabled: true });
   const raw = await request.text();
   if (raw.length > 100_000) return new Response("Too large", { status: 413 });
   let update: z.infer<typeof updateSchema>;
