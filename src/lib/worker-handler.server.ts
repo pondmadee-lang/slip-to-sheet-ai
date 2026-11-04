@@ -24,6 +24,8 @@ export async function handleWorkerRequest(request: Request): Promise<Response> {
     return (await import("./balance-recheck.server")).handleBalanceRecheck(request);
   if (path === "/api/internal/somrak-correction")
     return (await import("./somrak-correction.server")).correctSomrak(request);
+  if (path === "/api/internal/closed-row-cleanup")
+    return (await import("./closed-row-cleanup.server")).cleanupClosedRows(request);
   if (path === "/api/public/telegram/webhook")
     return (await import("./telegram-webhook.server")).handleTelegramWebhook(request);
   if (path === "/api/public/telegram/balance-webhook")
