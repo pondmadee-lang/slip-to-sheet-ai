@@ -12,7 +12,7 @@ const command = z.discriminatedUnion("action", [
 export async function handleWorkerRequest(request: Request): Promise<Response> {
   const path = new URL(request.url).pathname;
   if (path === "/health" && request.method === "GET")
-    return Response.json({ ok: true, service: "telegram-gemini-worker", balanceMode: process.env["BALANCE_MODE"] === "live" ? "live" : "test" });
+    return Response.json({ ok: true, service: "telegram-gemini-worker", balanceMode: process.env["BALANCE_MODE"] === "disabled" ? "disabled" : process.env["BALANCE_MODE"] === "live" ? "live" : "test" });
   if (request.method !== "POST") return new Response("Not found", { status: 404 });
   if (path === "/api/internal/telegram-diagnostics")
     return (await import("./telegram-diagnostics.server")).handleTelegramDiagnostics(request);

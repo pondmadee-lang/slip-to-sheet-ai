@@ -4,6 +4,13 @@ vi.mock("./closing.server", () => mock);
 vi.mock("./telegram.server", () => mock);
 vi.mock("./balance-ai.server", () => mock);
 import { handleBalanceWebhook } from "./balance-webhook.server";
+it("acknowledges disabled bot photos without reading OCR or writing sheets", async () => {
+  vi.stubEnv("BALANCE_MODE", "disabled"); vi.stubEnv("BALANCE_TELEGRAM_WEBHOOK_SECRET", "test-secret");
+  vi.stubEnv("BALANCE_TELEGRAM_CHAT_ID", "-123"); vi.stubEnv("BALANCE_TELEGRAM_BOT_TOKEN", "fixture");
+  const response = await handleBalanceWebhook(request());
+  expect(await response.json()).toEqual({ ok: true, disabled: true });
+  expect(mock.readBalanceImage).not.toHaveBeenCalled(); expect(mock.logBalanceEvidence).not.toHaveBeenCalled();
+});
 const message = { message_id: 12, date: 1793638800, chat: { id: -123 }, caption: "KKP ปิดยอด 02/11/69", photo: [{ file_id: "photo" }] };
 const request = (msg = message, secret = "test-secret") => new Request("https://example.com/api/public/telegram/balance-webhook", { method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": secret }, body: JSON.stringify({ message: msg }) });
 beforeEach(() => {

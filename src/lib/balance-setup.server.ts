@@ -10,6 +10,7 @@ export type BalanceBotSetup = {
 };
 /** Authenticated Worker RPC only. Never returns tokens, message bodies or secret URLs. */
 export async function balanceBotSetup(connect = false): Promise<BalanceBotSetup> {
+  if (connect && process.env["BALANCE_MODE"] === "disabled") throw new Error("Balance bot disabled");
   const call = (method: string, body: object = {}) => telegramCall(method, body, "balance");
   const me = (await call("getMe")).result;
   if (String(me?.username).toLowerCase() !== USERNAME.toLowerCase()) throw new Error("Wrong balance bot");
