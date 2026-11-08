@@ -11,6 +11,8 @@ import { combinedSummary } from "@/lib/summary-extras";
 import { Nav } from "@/components/Nav";
 import { ReceivedAudit } from "@/components/ReceivedAudit";
 import { AccountTotalsEditor } from "@/components/AccountTotalsEditor";
+import { CarryButton } from "@/components/CarryButton";
+import { DepWdImport } from "@/components/DepWdImport";
 import { bankClass } from "@/lib/bankStyle";
 import { Button } from "@/components/ui/button";
 import type { SlipHistory } from "@/lib/daily-review";
@@ -84,6 +86,7 @@ function Page() {
         <div className="flex flex-wrap items-center gap-2">
           <label className="text-xs text-muted-foreground">ผู้ทำรายการ</label>
           <input value={operator} onChange={(e) => setOperator(e.target.value)} className="h-9 w-28 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
+          {data.hasToday && <><CarryButton key={`carry:${data.today}`} tab={data.today} onDone={refresh} /><DepWdImport key={`import:${data.today}`} accounts={data.accounts} tabs={[data.today]} today={data.today} onDone={refresh} /></>}
           <ClearDepWd tab={data.today} />
           <Suspense fallback={null}><DailyExport tab={data.today} /></Suspense>
           <NextDayButton />
