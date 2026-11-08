@@ -134,7 +134,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
               <label className="flex items-center gap-2 text-sm text-muted-foreground">
                 เลือกแท็บวันที่
                 <select value={tab} onChange={(e) => setTab(e.target.value)} disabled={running} className="h-9 rounded-lg border border-input bg-background px-3 font-mono text-sm">
-                  {(tabs.length ? tabs : [today]).map((t) => <option key={t} value={t}>{t}{t === today ? " (วันนี้)" : ""}</option>)}
+                  {(tabs.length ? tabs : [today]).map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
               </label>
               <button onClick={runAll} disabled={!anyData || running} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-medium text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">
