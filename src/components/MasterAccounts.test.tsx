@@ -24,6 +24,18 @@ const account: MasterAccount = {
 };
 afterEach(cleanup);
 describe("MasterAccounts limits", () => {
+  it.each([
+    [0, "bg-green-500"],
+    [60, "bg-green-500"],
+    [60.1, "bg-yellow-400"],
+    [90, "bg-yellow-400"],
+    [90.1, "bg-red-500"],
+    [100, "bg-red-500"],
+    [120, "bg-red-500"],
+  ])("colors the usage bar correctly at %s%%", (percent, color) => {
+    render(<MasterAccounts accounts={[{ ...account, limit: 10000, moved: -percent * 100, withdrawn: 0 }]} />);
+    expect(screen.getByRole("progressbar").firstElementChild).toHaveClass(color);
+  });
   it("shows the limit and remaining budget on the existing card", () => {
     render(<MasterAccounts accounts={[account]} />);
     expect(screen.getByText("50,000.00")).toBeInTheDocument();
