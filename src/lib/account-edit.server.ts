@@ -1,5 +1,5 @@
 import { accountEditInput } from "./account-input";
-import { renameAccount } from "./admin.server";
+import { renameAccountSafely } from "./account-mutations.server";
 import { importAccountLimits } from "./account-limits.server";
 
 export async function editAccount(input: unknown) {
@@ -8,7 +8,7 @@ export async function editAccount(input: unknown) {
   const name = [data.person.trim(), data.bank, number].filter(Boolean).join(" ");
   const renamed = name !== data.oldName;
   // Limit-only edits must not rewrite daily account names or balance cells.
-  if (renamed) await renameAccount(data.oldName, data);
+  await renameAccountSafely(data.oldName, data);
   if (data.dailyLimit !== undefined) {
     try {
       await importAccountLimits([
@@ -29,3 +29,4 @@ export async function editAccount(input: unknown) {
   }
   return { name };
 }
+

@@ -1,6 +1,7 @@
 // Pure, browser-safe helpers: date tab names, account matching, command parsing.
 
 export type MasterAccount = {
+  mutationSnapshot?: string; // Snapshot at display time; absent old clients must refresh.
   limit?: number | null; // Global daily outgoing limit in baht; null means unconfigured.
   row: number; // sheet row in column U
   name: string; // e.g. "สุกัญญา KBANK 2211233640"
@@ -67,7 +68,7 @@ export const toNum = (v: unknown) => {
   return Number.isFinite(n) ? n : 0;
 };
 
-const BANK_ALIASES: Record<string, string[]> = {
+export const BANK_ALIASES: Record<string, string[]> = {
   KBANK: ["KBANK", "กสิกร", "KASIKORN", "K PLUS", "K+"],
   SCB: ["SCB", "ไทยพาณิชย์", "SIAM COMMERCIAL"],
   KTB: ["KTB", "กรุงไทย", "KRUNGTHAI", "KRUNG THAI"],
@@ -331,3 +332,4 @@ export function nextDailyTab(tabs: string[], today: string): string {
   const d = new Date(Date.UTC(2000 + Number(latest.slice(4, 6)) - 543 + 500, Number(latest.slice(2, 4)) - 1, Number(latest.slice(0, 2)) + 1, 5));
   return tabNameFor(d);
 }
+

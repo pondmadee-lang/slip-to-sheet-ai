@@ -1,3 +1,4 @@
+import { transactionRef } from "./transaction-snapshot";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUnlocked } from "./gate.functions";
@@ -29,14 +30,14 @@ export const listManual = createServerFn({ method: "GET" }).middleware([requireU
 
 export const editManual = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({
-    ...rowRef, kind: z.enum(["transfer", "withdraw"]), from: z.string().min(1).max(200), to: z.string().max(200).optional(),
+    ...transactionRef, kind: z.enum(["transfer", "withdraw"]), from: z.string().min(1).max(200), to: z.string().max(200).optional(),
     amount: z.number().positive().max(100_000_000), fee: z.number().min(0).max(100_000).optional(),
     time: z.string().regex(/^\d{2}:\d{2}$/), author: z.string().min(1).max(60),
   }).parse(d))
   .handler(async ({ data }) => (await L()).editManualTx(data));
 
 export const deleteManual = createServerFn({ method: "POST" }).middleware([requireUnlocked])
-  .inputValidator((d: unknown) => z.object(rowRef).parse(d))
+  .inputValidator((d: unknown) => z.object(transactionRef).parse(d))
   .handler(async ({ data }) => (await L()).deleteManualTx(data.tab, data.row, data.expect));
 
 export const editPendingRow = createServerFn({ method: "POST" }).middleware([requireUnlocked])
@@ -85,3 +86,4 @@ export const addPending = createServerFn({ method: "POST" }).middleware([require
     amount: pendingAmountSchema, tab: z.string().max(20).optional(),
   }).parse(d))
   .handler(async ({ data }) => (await L()).addPending(data));
+

@@ -1,3 +1,5 @@
+import { accountMutationSnapshot } from "./account-mutation-snapshot";
+import { transactionRowSnapshot } from "./transaction-snapshot";
 import { z } from "zod";
 import { bangkokTime, matchAccount, normalizeBank, tabNameFor, toNum, type LedgerTx, type MasterAccount } from "./ledger";
 import * as sheets from "./sheets.server";
@@ -40,6 +42,7 @@ export async function loadState(view?: string, fresh = false) {
     const num = (name.match(/(\d{6,})\s*$/)?.[1] ?? "").trim();
     accounts.push({
       row: i + 2,
+      mutationSnapshot: accountMutationSnapshot(today, source, i + 2, r),
       name,
       bank: (r[1] ?? "").trim(),
       number: num,
@@ -351,7 +354,7 @@ async function writePending(tab: string, row: number, values: (string | number)[
 export async function listManual(tab?: string) {
   const st = await loadState(tab);
   const [rows = []] = await sheets.batchGet([sheets.rng(st.today, "A2:L800")], true);
-  const items = rows.map((r, i) => ({ row: i + 2, author: r[0] ?? "", time: r[1] ?? "", note: r[2] ?? "", from: r[3] ?? "", type: r[4] ?? "", out: r[6] ?? "", to: r[7] ?? "", fee: r[10] ?? "", status: r[11] ?? "" }))
+  const items = rows.map((r, i) => ({ snapshot: transactionRowSnapshot(r), row: i + 2, author: r[0] ?? "", time: r[1] ?? "", note: r[2] ?? "", from: r[3] ?? "", type: r[4] ?? "", out: r[6] ?? "", to: r[7] ?? "", fee: r[10] ?? "", status: r[11] ?? "" }))
     .filter((r) => (r.type === "กดเงิน" || r.type === "ย้ายเงิน") && r.author && r.author !== "บอท" && !/REF:/.test(r.note));
   return { tab: st.today, items };
 }
@@ -367,20 +370,14 @@ async function checkRow(tab: string, row: number, cols: [number, number, number]
   if (!same) throw new Error("ข้อมูลแถวนี้ถูกเปลี่ยนไปแล้ว — กรุณาโหลดหน้าใหม่ก่อนแก้ไข/ลบ");
 }
 
-export async function editManualTx(i: { tab: string; row: number; expect: Expect; kind: "transfer" | "withdraw"; from: string; to?: string | undefined; amount: number; fee?: number | undefined; time: string; author: string }) {
-  return sheets.serialize(async () => {
-    await checkRow(i.tab, i.row, [0, 3, 6], "A#:L#", i.expect);
-    const { updateTx } = await import("./admin.server");
-    return updateTx({ ...i });
-  });
+export async function editManualTx(i: { tab: string; row: number; expect: string; kind: "transfer" | "withdraw"; from: string; to?: string | undefined; amount: number; fee?: number | undefined; time: string; author: string }) {
+  const { updateTx } = await import("./admin.server");
+  return updateTx(i);
 }
 
-export async function deleteManualTx(tab: string, row: number, expect: Expect) {
-  return sheets.serialize(async () => {
-    await checkRow(tab, row, [0, 3, 6], "A#:L#", expect);
-    const { deleteTx } = await import("./admin.server");
-    return deleteTx(row, tab);
-  });
+export async function deleteManualTx(tab: string, row: number, expect: string) {
+  const { deleteTx } = await import("./admin.server");
+  return deleteTx(row, tab, expect);
 }
 
 export async function editPending(i: { tab: string; row: number; expect: Expect; author: string; time: string; account: string; type: string; detail: string; amount: number }) {
@@ -457,3 +454,4 @@ export async function addCrossDayPending(i: { tab: string; author: string; items
     return { added, skipped, missing: [...missing], unresolved: [...unresolved] };
   });
 }
+
