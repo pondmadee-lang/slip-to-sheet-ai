@@ -1,3 +1,4 @@
+import { accountMutationSnapshot } from "./account-mutation-snapshot";
 import { transactionRowSnapshot } from "./transaction-snapshot";
 import { z } from "zod";
 import { bangkokTime, matchAccount, normalizeBank, tabNameFor, toNum, type LedgerTx, type MasterAccount } from "./ledger";
@@ -41,6 +42,7 @@ export async function loadState(view?: string, fresh = false) {
     const num = (name.match(/(\d{6,})\s*$/)?.[1] ?? "").trim();
     accounts.push({
       row: i + 2,
+      mutationSnapshot: accountMutationSnapshot(today, source, i + 2, r),
       name,
       bank: (r[1] ?? "").trim(),
       number: num,

@@ -1,3 +1,4 @@
+import { accountMutationSnapshotSchema } from "./account-mutation-snapshot";
 import { z } from "zod";
 
 /** Shared by the account form and its server validators. */
@@ -45,9 +46,11 @@ export const deactivateAccountInput = z.object({
 export const accountEditInput = accountInput
   .extend({
     oldName: z.string().min(1).max(200),
+    snapshot: accountMutationSnapshotSchema,
     dailyLimit: z.number().finite().positive().max(1_000_000_000).optional(),
   })
   .refine((v) => v.dailyLimit === undefined || /^\d{6,20}$/.test(v.number.replace(/[\s-]/g, "")), {
     message: "กรุณาระบุเลขบัญชีก่อนกำหนดวงเงิน",
     path: ["number"],
   });
+

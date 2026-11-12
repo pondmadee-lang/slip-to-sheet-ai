@@ -137,6 +137,7 @@ function RestoreClosedButton({ account, onDone }: { account: ClosedAccount; onDo
 function AccountForm({ account, onClose, onDone }: { account: MasterAccount | null; onClose: () => void; onDone: () => void }) {
   const add = useServerFn(addAccount);
   const upd = useServerFn(updateAccount);
+  const [original] = useState(account);
   const [person, setPerson] = useState(account ? personOf(account) : "");
   const [bank, setBank] = useState<(typeof BANKS)[number]>((BANKS as readonly string[]).includes(account?.bank ?? "") ? (account?.bank as (typeof BANKS)[number]) : "KBANK");
   const [number, setNumber] = useState(account?.number ?? "");
@@ -148,7 +149,7 @@ function AccountForm({ account, onClose, onDone }: { account: MasterAccount | nu
     e.preventDefault();
     setBusy(true);
     try {
-      if (account) { await upd({ data: { oldName: account.name, person, bank, number, dailyLimit: dailyLimit.trim() ? Number(dailyLimit) : undefined } }); toast.success("แก้ไขบัญชีแล้ว", { description: preview }); }
+      if (account) { await upd({ data: { oldName: original!.name, snapshot: original!.mutationSnapshot ?? "", person, bank, number, dailyLimit: dailyLimit.trim() ? Number(dailyLimit) : undefined } }); toast.success("แก้ไขบัญชีแล้ว", { description: preview }); }
       else { const r = await add({ data: { person, bank, number, code: code || undefined } }); toast.success("เพิ่มบัญชีแล้ว", { description: `${r.name} · แถว U${r.row}` }); }
       onDone(); onClose();
     } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
@@ -177,8 +178,9 @@ function DeleteButton({ account, usedToday, onDone }: { account: MasterAccount; 
     const msg = `ลบบัญชี "${account.name}" ออกจากชีต?${usedToday ? "\n\n⚠️ บัญชีนี้มีรายการวันนี้อยู่ ยอดของรายการเหล่านั้นจะไม่ถูกนับในบัญชีใดเลย" : ""}`;
     if (!window.confirm(msg)) return;
     setBusy(true);
-    try { await del({ data: { name: account.name } }); toast.success("ลบบัญชีแล้ว", { description: account.name }); onDone(); }
+    try { await del({ data: { name: account.name, snapshot: account.mutationSnapshot ?? "" } }); toast.success("ลบบัญชีแล้ว", { description: account.name }); onDone(); }
     catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
   return <button onClick={run} disabled={busy} aria-label="ลบ" className="inline-flex items-center gap-1.5 rounded-lg border border-destructive bg-destructive-surface font-medium text-destructive-foreground shadow-sm hover:opacity-90 disabled:opacity-50 p-1.5">{busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}</button>;
 }
+

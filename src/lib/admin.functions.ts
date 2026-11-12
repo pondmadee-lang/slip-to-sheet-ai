@@ -1,3 +1,4 @@
+import { accountMutationSnapshotSchema } from "./account-mutation-snapshot";
 import { transactionRef } from "./transaction-snapshot";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -32,8 +33,8 @@ export const updateAccount = createServerFn({ method: "POST" }).middleware([requ
   .handler(async ({ data }) => (await import("./account-edit.server")).editAccount(data));
 
 export const deleteAccount = createServerFn({ method: "POST" }).middleware([requireUnlocked])
-  .inputValidator((d: unknown) => z.object({ name: z.string().min(1).max(200) }).parse(d))
-  .handler(async ({ data }) => (await A()).deleteAccount(data.name));
+  .inputValidator((d: unknown) => z.object({ name: z.string().min(1).max(200), snapshot: accountMutationSnapshotSchema }).parse(d))
+  .handler(async ({ data }) => (await import("./account-mutations.server")).deleteAccountSafely(data.name, data.snapshot));
 
 export const getMonthly = createServerFn({ method: "GET" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ month: z.string().regex(/^\d{4}$|^$/) }).parse(d))
