@@ -1,3 +1,4 @@
+import { transactionRef } from "./transaction-snapshot";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUnlocked } from "./gate.functions";
@@ -49,7 +50,7 @@ export const fixFormulas = createServerFn({ method: "POST" }).middleware([requir
 
 export const updateTx = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({
-    row: z.number().int().min(2).max(800), tab: z.string().max(20).optional(), kind: z.enum(["transfer", "withdraw"]),
+    ...transactionRef, kind: z.enum(["transfer", "withdraw"]),
     from: z.string().min(1).max(200), to: z.string().max(200).optional(),
     amount: z.number().positive().max(100_000_000), fee: z.number().min(0).max(100_000).optional(),
     time: z.string().regex(/^\d{2}:\d{2}$|^$/), author: z.string().min(1).max(60),
@@ -57,8 +58,8 @@ export const updateTx = createServerFn({ method: "POST" }).middleware([requireUn
   .handler(async ({ data }) => (await A()).updateTx(data));
 
 export const deleteTx = createServerFn({ method: "POST" }).middleware([requireUnlocked])
-  .inputValidator((d: unknown) => z.object({ row: z.number().int().min(2).max(800), tab: z.string().max(20).optional() }).parse(d))
-  .handler(async ({ data }) => (await A()).deleteTx(data.row, data.tab));
+  .inputValidator((d: unknown) => z.object(transactionRef).parse(d))
+  .handler(async ({ data }) => (await A()).deleteTx(data.row, data.tab, data.expect));
 
 export const carryForward = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ tab: z.string().max(20).optional() }).parse(d ?? {}))
@@ -99,3 +100,4 @@ export const writeFloatingImport = createServerFn({ method: "POST" }).middleware
 export const addCrossDayPending = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ tab: z.string().min(1).max(20), author: z.string().max(100), items: z.array(z.object({ xferDay: z.iso.date(), doneDay: z.iso.date().optional(), xferTime: z.string().regex(/^\d{2}:\d{2}$/).optional(), doneTime: z.string().regex(/^\d{2}:\d{2}$/).optional(), amount: z.number().positive().max(100_000_000), name: z.string().max(200), ref: z.string().max(100) })).max(200) }).parse(d))
   .handler(async ({ data }) => (await import("./ledger.server")).addCrossDayPending(data));
+

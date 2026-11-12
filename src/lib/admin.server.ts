@@ -1,3 +1,5 @@
+import { transactionRef, transactionRowSnapshot } from "./transaction-snapshot";
+import { z } from "zod";
 // Server-only sheet maintenance: account add/edit/delete, monthly summary, formula error scan/fix.
 import * as s from "./sheets.server";
 import { normalizeBank, slipKeyFor, tabNameFor } from "./ledger";
@@ -191,39 +193,44 @@ export async function fixFormulas(fixes: { tab: string; cell: string; formula: s
   return { fixed: fixes.length + clears.length };
 }
 
-// ---- Today's transactions -------------------------------------------------
-export async function updateTx(i: { row: number; tab?: string | undefined; kind: "transfer" | "withdraw"; from: string; to?: string | undefined; amount: number; fee?: number | undefined; time: string; author: string }) {
-  const tab = i.tab && isDateTab(i.tab) ? i.tab : tabNameFor();
-  if (i.row < 2) throw new Error("แถวไม่ถูกต้อง");
-  const [cur = []] = await s.batchGet([s.rng(tab, `B${i.row}:C${i.row}`)]);
-  const note = cur[0]?.[1] ?? "";
-  // Editing must never stamp the current time: keep the row's original time unless a valid new one is given.
-  const time = /^\d{2}:\d{2}$/.test(i.time) ? i.time : (cur[0]?.[0] ?? "");
-  const fee = i.fee ? -Math.abs(i.fee) : "-";
-  const values = i.kind === "withdraw"
-    ? [i.author, time, note, i.from, "กดเงิน", "", -i.amount, "", "", "", fee, "สำเร็จ"]
-    : [i.author, time, note, i.from, "ย้ายเงิน", "", -i.amount, i.to ?? "", "รับเงิน", "", fee, "สำเร็จ"];
-  await s.writeRow(tab, i.row, values);
-  return { tab, row: i.row };
+// ---- Guarded transaction mutations ----------------------------------------
+// Queue covers this instance only. Google Sheets has no compare-and-swap here;
+// another instance or direct editor can still race between the read and write.
+async function checkedTransaction(tab: string, row: number, expect: string) {
+  z.object(transactionRef).parse({ tab, row, expect });
+  const [rows = []] = await s.batchGet([s.rng(tab, `A${row}:L${row}`)], true);
+  const current = rows[0] ?? [];
+  // F is not represented in the transaction editor; never erase unreviewed data.
+  if (String(current[5] ?? "").trim()) throw new Error("พบข้อมูลเพิ่มเติมในคอลัมน์ F กรุณาตรวจชีตก่อนแก้ไข/ลบ");
+  if (!current.some(Boolean) || transactionRowSnapshot(current) !== expect)
+    throw new Error("ข้อมูลแถวนี้ถูกเปลี่ยนไปแล้ว — กรุณาโหลดหน้าใหม่ก่อนแก้ไข/ลบ");
+  return current;
 }
 
-/** Delete a transaction and move the rows below up by rewriting their values (A–I, K–L).
- * Never use deleteRange here: it shrinks the row-2 formula ranges (J, X, Z, AA, AB) and breaks the totals. */
-export async function deleteTx(row: number, view?: string) {
-  const tab = view && isDateTab(view) ? view : tabNameFor();
-  if (row < 2) throw new Error("แถวไม่ถูกต้อง");
-  const d = await s.sheetsFetch<any>(`/values/${s.rng(tab, `A${row + 1}:L534`)}?valueRenderOption=FORMULA`);
-  const below: any[][] = d.values ?? [];
-  const n = below.length;
-  const pad = (r: any[]) => Array.from({ length: 12 }, (_, k) => r[k] ?? "");
-  const data = n ? [
-    { range: a1(tab, `A${row}:I${row + n - 1}`), values: below.map((r) => pad(r).slice(0, 9)) },
-    { range: a1(tab, `K${row}:L${row + n - 1}`), values: below.map((r) => pad(r).slice(10, 12)) },
-  ] : [];
-  if (data.length) await s.sheetsFetch(`/values:batchUpdate`, { method: "POST", body: JSON.stringify({ valueInputOption: "USER_ENTERED", data }) });
-  const last = row + n;
-  await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [a1(tab, `A${last}:I${last}`), a1(tab, `K${last}:L${last}`)] }) });
-  return { tab, row };
+export async function updateTx(i: { row: number; tab: string; expect: string; kind: "transfer" | "withdraw"; from: string; to?: string | undefined; amount: number; fee?: number | undefined; time: string; author: string }) {
+  return s.serialize(async () => {
+    const cur = await checkedTransaction(i.tab, i.row, i.expect);
+    const note = cur[2] ?? "";
+    const time = /^\d{2}:\d{2}$/.test(i.time) ? i.time : (cur[1] ?? "");
+    const fee = i.fee ? -Math.abs(i.fee) : "-";
+    const values = i.kind === "withdraw"
+      ? [i.author, time, note, i.from, "กดเงิน", "", -i.amount, "", "", "", fee, "สำเร็จ"]
+      : [i.author, time, note, i.from, "ย้ายเงิน", "", -i.amount, i.to ?? "", "รับเงิน", "", fee, "สำเร็จ"];
+    await s.writeRow(i.tab, i.row, values);
+    return { tab: i.tab, row: i.row };
+  });
+}
+
+/** Clear only the selected transaction. Gaps are skipped by readers; never shift
+ * other operators' rows or touch J / account formulas / pending columns. */
+export async function deleteTx(row: number, tab: string, expect: string) {
+  return s.serialize(async () => {
+    await checkedTransaction(tab, row, expect);
+    await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({
+      ranges: [a1(tab, `A${row}:I${row}`), a1(tab, `K${row}:L${row}`)],
+    }) });
+    return { tab, row };
+  });
 }
 
 /** Copy previous day's net (AF) into today's opening balance (W), matched by account name. */
@@ -302,3 +309,4 @@ export async function clearDepWd(kind: "deposit" | "withdraw" | "both", tab: str
   await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: cols.map((c) => a1(tab, `${c}2:${c}${LAST}`)) }) });
   return { tab, cols };
 }
+

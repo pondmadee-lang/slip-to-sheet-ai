@@ -1,3 +1,4 @@
+import { transactionSnapshot } from "@/lib/transaction-snapshot";
 import { createFileRoute } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -97,7 +98,7 @@ function Page() {
       <Suspense fallback={null}><DaySummary tab={data.today} /></Suspense>
       <Suspense fallback={null}><Checks tab={data.today} accounts={data.accounts} items={data.transactions} /></Suspense>
       <ReceivedAudit tabs={data.tabs} current={data.today} />
-      <Transactions tab={data.today} items={data.transactions} accounts={data.accounts} onDone={refresh} />
+      <Transactions key={data.today} tab={data.today} items={data.transactions} accounts={data.accounts} onDone={refresh} />
       <SlipFailures tab={data.today} />
       <div className="mt-8 flex justify-end py-2 pr-4"><PageSticker name="shark" compact className="sticker-float sticker-float-delayed rotate-6" /></div>
     </div>
@@ -135,7 +136,7 @@ function Transactions({ tab, items, accounts, onDone }: { tab: string; items: Le
   const del = useServerFn(deleteTx);
   const remove = async (t: LedgerTx) => {
     if (!window.confirm(`ลบรายการแถว ${t.row} (${t.time} ${t.from}${t.to ? " → " + t.to : ""} ${t.out})?`)) return;
-    try { await del({ data: { row: t.row, tab } }); toast.success(`ลบรายการแถว ${t.row} แล้ว`); onDone(); } catch (e: any) { toast.error(e.message); }
+    try { await del({ data: { row: t.row, tab, expect: transactionSnapshot(t) } }); toast.success(`ลบรายการแถว ${t.row} แล้ว`); onDone(); } catch (e: any) { toast.error(e.message); }
   };
   return (
     <Panel title={`รายการ ${tab}`} icon={<Check size={18} />} right={<span className="text-xs text-muted-foreground">{items.length} รายการ</span>}>
@@ -179,6 +180,7 @@ function Transactions({ tab, items, accounts, onDone }: { tab: string; items: Le
 const inp = "h-9 w-full rounded-lg border border-input bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring";
 function TxEditor({ tab, t, onClose, onDone }: { tab: string; t: LedgerTx; onClose: () => void; onDone: () => void }) {
   const upd = useServerFn(updateTx);
+  const [original] = useState(() => ({ row: t.row, tab, expect: transactionSnapshot(t), author: t.author || "บอท" }));
   const [kind, setKind] = useState<"transfer" | "withdraw">(t.fromType === "กดเงิน" ? "withdraw" : "transfer");
   const [from, setFrom] = useState(t.from);
   const [to, setTo] = useState(t.to);
@@ -189,7 +191,7 @@ function TxEditor({ tab, t, onClose, onDone }: { tab: string; t: LedgerTx; onClo
   const save = async () => {
     setBusy(true);
     try {
-      await upd({ data: { row: t.row, tab, kind, from, to: kind === "transfer" ? to : undefined, amount: toNum(amount), fee: fee ? toNum(fee) : undefined, time, author: t.author || "บอท" } });
+      await upd({ data: { ...original, kind, from, to: kind === "transfer" ? to : undefined, amount: toNum(amount), fee: fee ? toNum(fee) : undefined, time } });
       toast.success(`แก้รายการแถว ${t.row} แล้ว`); onClose(); onDone();
     } catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
@@ -372,3 +374,4 @@ function SlipFailures({ tab }: { tab: string }) {
     </section>
   );
 }
+

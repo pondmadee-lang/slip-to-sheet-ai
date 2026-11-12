@@ -199,7 +199,7 @@ function MoveForm({ kind, accounts, day }: { kind: "withdraw" | "transfer"; acco
     try {
       const payload = { kind, from, to: kind === "transfer" ? to : undefined, amount: Number(amount), fee: fee ? Number(fee) : undefined, author };
       const r = editing
-        ? await edit({ data: { ...payload, tab: list.tab, row: editing.row, expect: expectOf(editing.author, editing.from, editing.out), time: time || editing.time } })
+        ? await edit({ data: { ...payload, tab: list.tab, row: editing.row, expect: editing.snapshot, time: time || editing.time } })
         : await save({ data: { ...payload, time: time || undefined, tab: day || undefined } });
       toast.success(editing ? "แก้ไขแล้ว" : kind === "withdraw" ? "บันทึกกดเงินแล้ว" : "บันทึกย้ายเงินแล้ว", { description: `${r.tab} แถว ${r.row}` });
       setAmount(""); setFee(""); setTime(""); setEditing(null);
@@ -239,7 +239,7 @@ function MoveForm({ kind, accounts, day }: { kind: "withdraw" | "transfer"; acco
                     onDelete={async () => {
                       if (!confirm(`ลบรายการแถว ${r.row} (${r.from} ${r.out})? แถวด้านล่างจะเลื่อนขึ้นมาแทน`)) return;
                       setBusy(true);
-                      try { await del({ data: { tab: list.tab, row: r.row, expect: expectOf(r.author, r.from, r.out) } }); toast.success("ลบแล้ว"); qc.invalidateQueries({ queryKey: ["manual"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); }
+                      try { await del({ data: { tab: list.tab, row: r.row, expect: r.snapshot } }); toast.success("ลบแล้ว"); qc.invalidateQueries({ queryKey: ["manual"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); }
                       catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
                     }} />
                 </td>
@@ -264,3 +264,4 @@ function RowActions({ onEdit, onDelete, disabled }: { onEdit: () => void; onDele
     </span>
   );
 }
+
