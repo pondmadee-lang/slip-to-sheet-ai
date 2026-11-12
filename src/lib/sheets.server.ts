@@ -6,7 +6,8 @@ const GATEWAY = "https://sheets.googleapis.com/v4";
 
 
 // Short read cache: Google allows ~60 reads/min, so repeated page loads reuse recent reads.
-// Writes clear the whole cache, so a longer TTL is safe against staleness.
+// Writes invalidate before and after completion: a concurrent read may refill the cache
+// while a write is in flight. Other instances still expire their own reads after the TTL.
 const READ_TTL_MS = 60_000;
 const cache = new Map<string, { at: number; data: Promise<unknown> }>();
 
@@ -36,13 +37,19 @@ export async function sheetsFetch<T = any>(path: string, init?: RequestInit): Pr
   const method = (init?.method ?? "GET").toUpperCase();
   if (method !== "GET") {
     cache.clear();
-    return rawFetch<T>(path, init);
+    try {
+      return await rawFetch<T>(path, init);
+    } finally {
+      // Even a failed response can follow a committed write. Never retain a read
+      // started during the mutation, including reads of account closure metadata.
+      cache.clear();
+    }
   }
   const hit = cache.get(path);
   if (hit && Date.now() - hit.at < READ_TTL_MS) return hit.data as Promise<T>;
   const data = rawFetch<T>(path, init);
   cache.set(path, { at: Date.now(), data });
-  data.catch(() => cache.delete(path));
+  data.catch(() => { if (cache.get(path)?.data === data) cache.delete(path); });
   return data;
 }
 
