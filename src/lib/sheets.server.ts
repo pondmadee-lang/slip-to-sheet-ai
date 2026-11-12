@@ -74,11 +74,17 @@ export async function ensureTab(title: string) {
   if (tabs.some((t) => t.title === title)) return false;
   const tpl = tabs.find((t) => t.title === "ต้นฉบับ");
   if (!tpl) throw new Error("ไม่พบแท็บ ต้นฉบับ");
+  // Validate the inherited helper columns before copying; install the new tab's
+  // immutable date and local dropdown references in the same atomic batch.
+  await (await import("./active-account-options.server")).prepareActiveOptions([tpl]);
+  const newSheetId = (crypto.getRandomValues(new Uint32Array(1))[0]! % 2_000_000_000) + 1;
+  const { activeOptionRequests } = await import("./active-account-options");
   await sheetsFetch(`:batchUpdate`, {
     method: "POST",
-    body: JSON.stringify({
-      requests: [{ duplicateSheet: { sourceSheetId: tpl.sheetId, newSheetName: title, insertSheetIndex: tabs.length } }],
-    }),
+    body: JSON.stringify({ requests: [
+      { duplicateSheet: { sourceSheetId: tpl.sheetId, newSheetName: title, newSheetId, insertSheetIndex: tabs.length } },
+      ...activeOptionRequests(newSheetId, title),
+    ] }),
   });
   return true;
 }

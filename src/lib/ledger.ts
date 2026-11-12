@@ -68,7 +68,7 @@ export const toNum = (v: unknown) => {
   return Number.isFinite(n) ? n : 0;
 };
 
-const BANK_ALIASES: Record<string, string[]> = {
+export const BANK_ALIASES: Record<string, string[]> = {
   KBANK: ["KBANK", "กสิกร", "KASIKORN", "K PLUS", "K+"],
   SCB: ["SCB", "ไทยพาณิชย์", "SIAM COMMERCIAL"],
   KTB: ["KTB", "กรุงไทย", "KRUNGTHAI", "KRUNG THAI"],

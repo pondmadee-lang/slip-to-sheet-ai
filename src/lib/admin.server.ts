@@ -83,19 +83,9 @@ export async function syncAccountToDailyTabs(name: string) {
     }
     if (tab === MASTER) masterRow = row;
   }
-  // AJ is reserved for this spill. D/H use each tab's U list; P includes special entries.
-  await batchWrite([{ range: a1(MASTER, "AJ2"), values: [[`={"ฝากลอย";"ตัดเครดิต";FILTER(U2:U${LAST},U2:U${LAST}<>"")}`]] }]);
-  const requests = titles.flatMap((tab) => {
-    const sheet = all.find((t) => t.title === tab);
-    if (!sheet) throw new Error(`ไม่พบแท็บ ${tab}`);
-    return [3, 7, 15, 16].map((col) => ({ setDataValidation: {
-      range: { sheetId: sheet.sheetId, startRowIndex: 1, endRowIndex: LAST, startColumnIndex: col, endColumnIndex: col + 1 },
-      rule: { strict: true, showCustomUi: true, condition: col === 16
-        ? { type: "ONE_OF_LIST", values: ["อื่นๆ", "ฝากลอย", "ตัดเครดิต"].map((userEnteredValue) => ({ userEnteredValue })) }
-        : { type: "ONE_OF_RANGE", values: [{ userEnteredValue: col === 15 ? `='ต้นฉบับ'!$AJ$2:$AJ$${LAST}` : `=${a1(tab, `$U$2:$U$${LAST}`)}` }] } },
-    } }));
-  });
-  await s.sheetsFetch(":batchUpdate", { method: "POST", body: JSON.stringify({ requests }) });
+  // Do not rewrite historical dropdowns. Each current tab owns its day-aware list.
+  const optionTabs = all.filter(t => t.title === MASTER || t.title === tabNameFor());
+  await (await import("./active-account-options.server")).installActiveOptions(optionTabs);
   const checks = await s.batchGet(titles.map((t) => s.rng(t, `U2:U${LAST}`)), true);
   for (const [i, tab] of titles.entries()) {
     if ((checks[i] ?? []).filter((r) => r[0] === name).length !== 1) throw new Error(`ตรวจสอบบัญชีหลังบันทึกไม่สำเร็จในแท็บ ${tab}`);
