@@ -25,7 +25,7 @@ export function DeactivateAccountButton({ name, net, disabled = false, onConfirm
         <AlertDialogDescription asChild><div className="space-y-2 text-left">
           <p className="break-words font-medium text-foreground">{name}</p>
           <p>ย้ายไป “บัญชีปิดใช้งาน” ตั้งแต่วันนี้ และเก็บยอดสุทธิ <strong className="font-mono text-foreground">{fmtBaht(net)} ฿</strong> รวมไว้ครั้งเดียว</p>
-          <p>ประวัติรายการและยอดเดิมยังอยู่ สามารถนำบัญชีกลับมาใช้งานภายหลังได้ หากยอดเปลี่ยน ระบบจะให้รีเฟรชก่อนยืนยันใหม่</p>
+          <p>ชื่อบัญชีจะถูกเอาออกจากตารางของวันนี้และต้นฉบับ วันถัดไปจึงไม่นำบัญชีนี้มาด้วย รายการที่บันทึกไว้แล้วยังอยู่ และนำกลับมาใช้งานได้ภายหลัง หากยอดเปลี่ยน ระบบจะให้รีเฟรชก่อนยืนยันใหม่</p>
           <p>เป็นการปิดใช้งานในตารางเทพเท่านั้น ไม่ใช่การปิดบัญชีกับธนาคาร</p>
         </div></AlertDialogDescription>
       </AlertDialogHeader>

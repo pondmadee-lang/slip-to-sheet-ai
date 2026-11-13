@@ -87,7 +87,7 @@ function AccountsPage() {
                     <button onClick={() => { setEditing(a); setAdding(false); }} aria-label="แก้ไข" className="rounded p-1.5 hover:bg-accent"><Pencil size={14} /></button>
                     <DeactivateAccountButton name={a.name} net={a.net} disabled={!data.hasToday} onConfirm={async () => {
                       await deactivate({ data: { name: a.name, bank: a.bank as (typeof BANKS)[number], day: data.today, expectedNet: a.net } });
-                      toast.success("ย้ายไปบัญชีปิดใช้งานแล้ว", { description: "เก็บประวัติและยอดสุทธิเดิมไว้" });
+                      toast.success("ย้ายไปบัญชีปิดใช้งานแล้ว", { description: "เก็บยอดสุทธิไว้ และเอาออกจากตารางวันนี้กับต้นฉบับแล้ว" });
                       refresh();
                     }} />
                     <DeleteButton account={a} usedToday={usedToday.has(a.name)} onDone={refresh} />
