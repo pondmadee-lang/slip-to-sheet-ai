@@ -217,17 +217,20 @@ function TxEditor({ tab, t, onClose, onDone }: { tab: string; t: LedgerTx; onClo
 
 function NextDayButton() {
   const run = useServerFn(addNextDay);
+  const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const go = async () => {
-    if (!confirm("สร้างแท็บรายวันถัดไปจากแท็บ ต้นฉบับ?")) return;
+    if (!confirm("สร้างแท็บรายวันถัดไปจากแท็บ ต้นฉบับ? ทำได้แม้วันนี้ยังไม่ปิดยอด ยอดยก (คอลัมน์ W) จะเว้นว่างไว้ และกดดึงยอดยกทีหลังได้")) return;
     setBusy(true);
     try {
       const r = await run();
-      r.created ? toast.success(`สร้างแท็บ ${r.name} แล้ว`) : toast.info(`มีแท็บ ${r.name} อยู่แล้ว`);
+      r.created ? toast.success(`สร้างแท็บ ${r.name} แล้ว · ยอดยกยังว่าง`) : toast.info(`มีแท็บ ${r.name} อยู่แล้ว`);
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+      qc.invalidateQueries({ queryKey: ["daySummary"] });
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
   return (
-    <Button variant="outline" onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:opacity-50">
+    <Button variant="outline" onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:bg-secondary disabled:text-muted-foreground">
       {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}เพิ่มวันถัดไป
     </Button>
   );
