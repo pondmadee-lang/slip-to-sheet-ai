@@ -6,6 +6,7 @@ it("requires an explicit confirmation and cancel sends nothing", () => {
   const save = vi.fn(); render(<DeactivateAccountButton name="บัญชีตัวอย่าง SCB 0123456789" net={-12.34} onConfirm={save} />);
   fireEvent.click(screen.getByText("ปิดใช้งาน"));
   expect(screen.getByRole("alertdialog")).toHaveTextContent("ไม่ใช่การปิดบัญชีกับธนาคาร");
+  expect(screen.getByRole("alertdialog")).toHaveTextContent("ตารางของวันนี้และต้นฉบับ");
   expect(screen.getByRole("alertdialog")).toHaveTextContent("-12.34");
   fireEvent.click(screen.getByText("ยกเลิก")); expect(save).not.toHaveBeenCalled();
 });

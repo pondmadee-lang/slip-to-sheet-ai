@@ -94,6 +94,18 @@ it("keeps the frozen contribution after a failed activation and safely reuses re
   expect(store.get(today)![1]![2]).toBe("12.34");
 });
 
+it("puts a cleared account back on today and the template and reuses its mapping row", async () => {
+  for (const tab of ["ต้นฉบับ", today]) store.get(tab)!.push(["", "SCB", "", "", "", "", "", "", "", "", "", "12.34"]);
+  store.get("Slip Account Mapping")!.push(["", "Alice SCB", "SCB", "", "", "", "9"]);
+  await restoreClosedAccount({ key: key(), number: "0123456789" });
+  for (const tab of ["ต้นฉบับ", today]) {
+    expect(store.get(tab)!.filter((r) => r[0] === "Alice SCB 0123456789")).toHaveLength(1);
+    expect(store.get(tab)!.some((r) => r[0] === "")).toBe(true);
+  }
+  expect(store.get("Slip Account Mapping")).toHaveLength(2);
+  expect(store.get("Slip Account Mapping")![1]!.slice(0, 4)).toEqual(["6789", "Alice SCB 0123456789", "SCB", "0123456789"]);
+  expect(store.get(today)!.at(-1)![2]).toBe("12.34");
+});
 it("restores only the selected current closure and retains earlier periods", async () => {
   const old = ["Alice SCB 0123456789", "SCB", "0123456789", "5", "29/10/69", "Alice SCB", "[]", "30/10/69", "Alice SCB 0123456789"];
   const current = ["Alice SCB 0123456789", "SCB", "0123456789", "12.34", "31/10/69", "Alice SCB", "[]"];
