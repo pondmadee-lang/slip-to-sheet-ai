@@ -270,12 +270,16 @@ export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: s
   return { tab: today, col, written, missing: totals.filter((t) => !u.includes(t.name)).map((t) => t.name) };
 }
 
-/** Create the next daily tab (after the latest existing one) from the ต้นฉบับ template. */
+/** Create the next daily tab (after the latest existing one) from the ต้นฉบับ template.
+ * Opening balances stay empty; carry-forward fills column W later as its own action.
+ * An existing tab is left untouched, including any balance already carried into it. */
 export async function addNextDay() {
   const { nextDailyTab } = await import("./ledger");
   const tabs = (await s.listTabs()).map((t) => t.title);
   const name = nextDailyTab(tabs, tabNameFor());
   const created = await s.ensureTab(name);
+  if (created)
+    await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [a1(name, `W2:W${LAST}`)] }) });
   return { name, created };
 }
 

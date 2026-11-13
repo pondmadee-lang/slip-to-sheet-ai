@@ -91,6 +91,11 @@ test("nextDailyTab rolls over month end", () => {
   expect(_next(["301069", "311069", "ต้นฉบับ"], "151069")).toBe("01/11/69");
   expect(_next(["151069"], "151069")).toBe("16/10/69");
 });
+test("nextDailyTab rolls over the Buddhist year from the latest tab, not from today", () => {
+  expect(_next(["31/12/69", "ต้นฉบับ"], "15/11/69")).toBe("01/01/70");
+  expect(_next(["311269"], "01/01/70")).toBe("01/01/70");
+  expect(_next(["14/11/69"], "14/11/69")).toBe("15/11/69");
+});
 
 describe("5-digit slip mapping + quick commands", () => {
   const banks = [acc(2, "สุกัญญา KBANK 2211233640"), acc(34, "ธเนศ SCB 1852306624"), acc(50, "ออม GSB 020123456789")];
