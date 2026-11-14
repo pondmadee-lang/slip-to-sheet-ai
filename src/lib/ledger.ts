@@ -316,6 +316,32 @@ export const amtTone = (n: number) => (n > 0 ? "text-success" : n < 0 ? "text-de
 export const amtOf = (v: string): number | null =>
   /^-?[\d,]+(\.\d+)?$/.test(v.trim()) ? toNum(v) : null;
 
+/**
+ * Home-page search over one ledger row already loaded for the selected day.
+ * A blank query matches every row. A row matches when any one field hits:
+ * the REF token, a [bank] tag, from/to text, HH:MM or HH, an amount/fee magnitude, or the sheet row.
+ */
+export function matchesSlipQuery(tx: LedgerTx, query: string): boolean {
+  const q = query.trim();
+  if (!q) return true;
+  const lower = q.toLowerCase();
+  const ref = tx.note.match(/REF:(\S+)/i)?.[1]?.toLowerCase() ?? "";
+  const refNeedle = lower.replace(/^ref:/, "");
+  if (refNeedle && ref.includes(refNeedle)) return true;
+  const bankNeedle = lower.replace(/^\[/, "").replace(/\]$/, "");
+  if (bankNeedle && [...tx.note.matchAll(/\[([^\]]+)\]/g)].some((m) => m[1]?.toLowerCase().includes(bankNeedle))) return true;
+  if (tx.from.toLowerCase().includes(lower) || tx.to.toLowerCase().includes(lower)) return true;
+  const time = tx.time.trim();
+  if (/^\d{2}:\d{2}$/.test(q) && time === q) return true;
+  if (/^\d{2}$/.test(q) && time.startsWith(`${q}:`)) return true;
+  const want = amtOf(q);
+  if (want !== null && [tx.out, tx.in, tx.fee].some((v) => {
+    const n = amtOf(v);
+    return n !== null && Math.abs(Math.abs(n) - Math.abs(want)) < 0.005;
+  })) return true;
+  return /^\d+$/.test(q) && Number(q) === tx.row;
+}
+
 /** Latest daily tab (ววดดปป) strictly before `today`, or null. */
 export function previousDailyTab(tabs: string[], today: string): string | null {
   const key = (x: string) => { const t = dg(x); return t.slice(4, 6) + t.slice(2, 4) + t.slice(0, 2); };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closingDate, matchAccount, parseCommand, resolveCode, tabNameFor, type MasterAccount } from "./ledger";
+import { closingDate, matchAccount, matchesSlipQuery, parseCommand, resolveCode, tabNameFor, type LedgerTx, type MasterAccount } from "./ledger";
 
 describe("closing day at 01:00 Bangkok", () => {
   it.each([
@@ -132,5 +132,80 @@ describe("bank filter splits colliding KBANK-slip keys", () => {
   });
   it("7864 both KTB stays unresolved (รอตรวจ)", () => {
     expect(matchAccount(banks, { number: "xxx-x-x7864-x", bank: "KTB", issuer: "KBANK" })).toBeNull();
+  });
+});
+
+const slip = (over: Partial<LedgerTx> = {}): LedgerTx => ({
+  row: 12,
+  author: "บอท",
+  time: "14:30",
+  note: "[KBANK] REF:AbC12345",
+  from: "สุกัญญา KBANK 2211233640",
+  fromType: "ย้ายเงิน",
+  out: "-1,500.00",
+  to: "ธเนศ SCB 1852306624",
+  toType: "รับเงิน",
+  in: "1,500.00",
+  fee: "-5",
+  status: "สำเร็จ",
+  ...over,
+});
+
+describe("home slip query", () => {
+  it("matches every row when the query is empty or blank", () => {
+    expect(matchesSlipQuery(slip(), "")).toBe(true);
+    expect(matchesSlipQuery(slip(), "   ")).toBe(true);
+  });
+
+  it("matches a reference token by substring, ignoring case and a pasted REF: prefix", () => {
+    expect(matchesSlipQuery(slip(), "abc123")).toBe(true);
+    expect(matchesSlipQuery(slip(), "REF:AbC12345")).toBe(true);
+    expect(matchesSlipQuery(slip(), "ref:")).toBe(false);
+    expect(matchesSlipQuery(slip({ note: "โอนมือ" }), "abc")).toBe(false);
+  });
+
+  it("matches the bank code in brackets", () => {
+    expect(matchesSlipQuery(slip({ note: "[KBANK] REF:AbC12345", from: "", to: "" }), "kbank")).toBe(true);
+    expect(matchesSlipQuery(slip({ note: "[KBANK] REF:AbC12345", from: "", to: "" }), "[KBANK]")).toBe(true);
+  });
+
+  it("matches amount and fee by exact magnitude and keeps 150 off 1,500", () => {
+    const row = slip({ out: "-1,500.00", in: "1500", fee: "-5.00" });
+    expect(matchesSlipQuery(row, "1,500")).toBe(true);
+    expect(matchesSlipQuery(row, "1500.00")).toBe(true);
+    expect(matchesSlipQuery(row, "-1500")).toBe(true);
+    expect(matchesSlipQuery(slip({ out: "1", in: "", fee: "-5.00", note: "", from: "", to: "", time: "08:00", row: 99 }), "5")).toBe(true);
+    expect(matchesSlipQuery(row, "150")).toBe(false);
+    expect(matchesSlipQuery(row, "15000")).toBe(false);
+    expect(matchesSlipQuery(slip({ out: "1,500.004", in: "", fee: "-" }), "1500")).toBe(true);
+    expect(matchesSlipQuery(slip({ out: "1,500.01", in: "", fee: "-" }), "1500")).toBe(false);
+  });
+
+  it("does not treat a dash or blank fee as zero", () => {
+    const bare = { note: "", from: "", to: "", time: "08:00", row: 99 };
+    expect(matchesSlipQuery(slip({ ...bare, out: "-1,500", in: "1,500", fee: "-" }), "0")).toBe(false);
+    expect(matchesSlipQuery(slip({ ...bare, out: "", in: "", fee: "" }), "0")).toBe(false);
+    expect(matchesSlipQuery(slip({ ...bare, out: "0", in: "", fee: "-" }), "0")).toBe(true);
+  });
+
+  it("matches from and to by name, bank, or account digits", () => {
+    expect(matchesSlipQuery(slip(), "สุกัญญา")).toBe(true);
+    expect(matchesSlipQuery(slip(), "scb")).toBe(true);
+    expect(matchesSlipQuery(slip(), "3364")).toBe(true);
+    expect(matchesSlipQuery(slip(), "1852306624")).toBe(true);
+    expect(matchesSlipQuery(slip({ from: "", to: "" }), "สุกัญญา")).toBe(false);
+  });
+
+  it("matches HH:MM exactly and HH as that hour", () => {
+    expect(matchesSlipQuery(slip({ time: "14:30" }), "14:30")).toBe(true);
+    expect(matchesSlipQuery(slip({ time: "14:30" }), "14")).toBe(true);
+    expect(matchesSlipQuery(slip({ time: "14:30", row: 99, out: "8", in: "", fee: "-", note: "", from: "", to: "" }), "14:31")).toBe(false);
+    expect(matchesSlipQuery(slip({ time: "09:05", row: 99, out: "8", in: "", fee: "-", note: "", from: "", to: "" }), "09")).toBe(true);
+    expect(matchesSlipQuery(slip({ time: "09:05", row: 99, out: "8", in: "", fee: "-", note: "", from: "", to: "" }), "9")).toBe(false);
+  });
+
+  it("matches a bare sheet row and ignores a comma-formatted amount as a row", () => {
+    expect(matchesSlipQuery(slip({ row: 12, time: "08:00", out: "9", in: "", fee: "-", note: "", from: "", to: "" }), "12")).toBe(true);
+    expect(matchesSlipQuery(slip({ row: 12, time: "08:00", out: "9", in: "", fee: "-", note: "", from: "", to: "" }), "1,500")).toBe(false);
   });
 });

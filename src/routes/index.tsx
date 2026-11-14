@@ -4,7 +4,7 @@ import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanst
 import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Check, ChevronsLeft, ChevronsRight, Loader2, Pencil, RefreshCw, Trash2, AlertTriangle, Download } from "lucide-react";
+import { Check, ChevronsLeft, ChevronsRight, Loader2, Pencil, RefreshCw, Search, Trash2, AlertTriangle, Download } from "lucide-react";
 import { addNextDay, clearDepWd, getDaySummary, deleteTx, updateTx, writeFloatingImport } from "@/lib/admin.functions";
 import { LedgerWordmark, PageSticker } from "@/components/PageSticker";
 import { checkToday } from "@/lib/checks";
@@ -18,7 +18,7 @@ import { bankClass } from "@/lib/bankStyle";
 import { Button } from "@/components/ui/button";
 import type { SlipHistory } from "@/lib/daily-review";
 import { getDashboard, getSlipReview, retryUnreadSlips } from "@/lib/slip.functions";
-import { amtOf, amtTone, fmtBaht, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
+import { amtOf, amtTone, fmtBaht, matchesSlipQuery, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
 
 const dashQuery = (tab = "") => queryOptions({ queryKey: ["dashboard", tab], queryFn: () => getDashboard({ data: { tab } }), staleTime: Infinity, retry: false });
 
@@ -108,7 +108,7 @@ function Page() {
 function Panel({ title, icon, children, right }: { title: string; icon: React.ReactNode; children: React.ReactNode; right?: React.ReactNode }) {
   return (
     <section className="py-4">
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-display text-lg font-semibold"><span className="text-primary-soft">{icon}</span>{title}</h2>
         {right}
       </div>
@@ -131,19 +131,30 @@ function Checks({ tab, accounts, items }: { tab: string; accounts: MasterAccount
 }
 
 function Transactions({ tab, items, accounts, onDone }: { tab: string; items: LedgerTx[]; accounts: MasterAccount[]; onDone: () => void }) {
+  const [q, setQ] = useState("");
   const [open, setOpen] = useState<number | null>(null);
   const [edit, setEdit] = useState<number | null>(null);
+  const shown = useMemo(() => items.filter((t) => matchesSlipQuery(t, q)), [items, q]);
   const del = useServerFn(deleteTx);
   const remove = async (t: LedgerTx) => {
     if (!window.confirm(`ลบรายการแถว ${t.row} (${t.time} ${t.from}${t.to ? " → " + t.to : ""} ${t.out})?`)) return;
     try { await del({ data: { row: t.row, tab, expect: transactionSnapshot(t) } }); toast.success(`ลบรายการแถว ${t.row} แล้ว`); onDone(); } catch (e: any) { toast.error(e.message); }
   };
   return (
-    <Panel title={`รายการ ${tab}`} icon={<Check size={18} />} right={<span className="text-xs text-muted-foreground">{items.length} รายการ</span>}>
+    <Panel title={`รายการ ${tab}`} icon={<Check size={18} />} right={
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <label className="flex items-center gap-2 rounded-lg border border-input bg-card px-2">
+          <Search size={14} className="text-muted-foreground" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="เลขอ้างอิง ยอด บัญชี เวลา หรือแถว" aria-label="ค้นหารายการ" className="h-8 w-64 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+        </label>
+        <span className="text-xs text-muted-foreground">{shown.length} จาก {items.length} รายการ</span>
+      </div>
+    }>
       <datalist id="acc">{accounts.map((a) => <option key={a.row} value={a.name} />)}</datalist>
-      {items.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">ยังไม่มีรายการวันนี้</p> : (
+      {items.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">ยังไม่มีรายการวันนี้</p>
+        : shown.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">ไม่พบรายการที่ตรงกับคำค้น</p> : (
         <ul className="max-h-[560px] space-y-2 overflow-y-auto pr-1">
-          {[...items].reverse().map((t) => (
+          {[...shown].reverse().map((t) => (
             <li key={t.row} className="rounded-xl border border-border bg-background/50 p-3">
               {checkToday(accounts, [t]).map((w, i) => <p key={i} className="mb-1 text-xs text-destructive">{w.text}</p>)}
               {edit === t.row ? <TxEditor tab={tab} t={t} onClose={() => setEdit(null)} onDone={onDone} /> : (<>
