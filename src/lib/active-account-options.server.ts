@@ -11,14 +11,17 @@ export async function prepareActiveOptions(tabs: { title: string; sheetId: numbe
   );
   if (metadata.properties.timeZone !== "Asia/Bangkok")
     throw new Error("กรุณาตรวจเขตเวลาชีตก่อนปรับตัวเลือกบัญชี");
-  const rows = await s.batchGet(
-    [s.rng("บัญชีปิดใช้งาน", "A2:I1000"), ...tabs.map((t) => s.rng(t.title, "AJ2:AK534"))],
+  // Dates are validated as displayed. A date-formatted cell's formula view is a
+  // serial (for example 25507 for 31/10/69) and is not a registry error.
+  const [registry = []] = await s.batchGet([s.rng("บัญชีปิดใช้งาน", "A2:I1000")], true);
+  const helpers = await s.batchGet(
+    tabs.map((t) => s.rng(t.title, "AJ2:AK534")),
     true,
     "FORMULA",
   );
-  readClosedAccounts(rows[0] ?? []);
+  readClosedAccounts(registry);
   for (const [i, t] of tabs.entries()) {
-    const grid = rows[i + 1] ?? [];
+    const grid = helpers[i] ?? [];
     const aj = String(grid[0]?.[0] ?? ""),
       ak = String(grid[0]?.[1] ?? "");
     const oldAj = '={"ฝากลอย";"ตัดเครดิต";FILTER(U2:U534,U2:U534<>"")}';

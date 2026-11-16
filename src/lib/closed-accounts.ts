@@ -11,14 +11,15 @@ const identityKey = (a: ClosedAccount) => `${a.bank}|${a.number || a.restoredNam
 /** Invalid or conflicting metadata must not silently alter financial totals. */
 export function readClosedAccounts(rows: string[][]): ClosedAccount[] {
   const found = new Map<string, ClosedAccount>();
-  for (const r of rows) {
+  for (const [i, r] of rows.entries()) {
     if (!r.some((v) => String(v).trim())) continue;
     let aliases: unknown;
-    try { aliases = r[6] ? JSON.parse(r[6]) : []; } catch { throw new Error("ชื่ออ้างอิงบัญชีปิดไม่ถูกต้อง"); }
+    try { aliases = r[6] ? JSON.parse(r[6]) : []; } catch { throw new Error(`ชื่ออ้างอิงบัญชีปิดไม่ถูกต้อง แถว ${i + 2}`); }
     const a = { name: String(r[0] ?? "").trim(), bank: normalizeBank(r[1] ?? ""), number: String(r[2] ?? "").trim(), net: toNum(r[3]), closedOn: String(r[4] ?? ""), displayName: String(r[5] || r[0] || ""), aliases };
-    if (!a.name || !a.bank || (a.number && !/^\d{6,20}$/.test(a.number)) || !/^\d{2}\/\d{2}\/\d{2}$/.test(a.closedOn) || !String(r[3] ?? "").trim() || !Number.isFinite(Number(String(r[3]).replace(/,/g, ""))) || !Array.isArray(aliases) || aliases.some((v) => typeof v !== "string")) throw new Error("ข้อมูลบัญชีปิดไม่ครบ กรุณาตรวจแท็บบัญชีปิดใช้งาน");
+    const place = `${i + 2}${a.name ? ` ${a.name}` : ""}`;
+    if (!a.name || !a.bank || (a.number && !/^\d{6,20}$/.test(a.number)) || !/^\d{2}\/\d{2}\/\d{2}$/.test(a.closedOn) || !String(r[3] ?? "").trim() || !Number.isFinite(Number(String(r[3]).replace(/,/g, ""))) || !Array.isArray(aliases) || aliases.some((v) => typeof v !== "string")) throw new Error(`ข้อมูลบัญชีปิดไม่ครบ แถว ${place} กรุณาตรวจแท็บบัญชีปิดใช้งาน`);
     const reopenedOn = String(r[7] ?? "").trim(), restoredName = String(r[8] ?? "").trim();
-    if ((reopenedOn || restoredName) && (!/^\d{2}\/\d{2}\/\d{2}$/.test(reopenedOn) || dateKey(reopenedOn) < dateKey(a.closedOn) || !/\d{6,20}$/.test(restoredName))) throw new Error("ข้อมูลวันที่นำบัญชีกลับไม่ถูกต้อง");
+    if ((reopenedOn || restoredName) && (!/^\d{2}\/\d{2}\/\d{2}$/.test(reopenedOn) || dateKey(reopenedOn) < dateKey(a.closedOn) || !/\d{6,20}$/.test(restoredName))) throw new Error(`ข้อมูลวันที่นำบัญชีกลับไม่ถูกต้อง แถว ${place}`);
     const account = { ...a, aliases: aliases as string[], ...(reopenedOn ? { reopenedOn, restoredName } : {}) };
     const key = closedPeriodKey(account);
     const previous = found.get(key);

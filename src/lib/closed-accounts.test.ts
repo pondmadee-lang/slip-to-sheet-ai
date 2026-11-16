@@ -29,6 +29,17 @@ describe("closed account daily totals", () => {
     const rows = registry("-12.34");
     expect(closedDailySummary(headers, [], readClosedAccounts([...rows, ...rows]), "31/10/69")).toMatchObject({ closedNet: -12.34, totalNet: -12.34 });
   });
+  it("names the registry row when a closure date is a serial instead of a displayed date", () => {
+    const pad = Array.from({ length: 25 }, () => []);
+    expect(() => readClosedAccounts([...pad, ["อรุณ ดวงจันทร์", "KBANK", "2363392000", "92.39", "25507", "อรุณ K+"]])).toThrow("แถว 27 อรุณ ดวงจันทร์");
+  });
+  it("accepts a displayed closure date and a same-day text reopen date", () => {
+    const restored = ["ณัฐการ KKP 2093360807", "KKP", "2093360807", "0", "14/11/69", "ณัฐการ KKP", "[]", "14/11/69", "ณัฐการ KKP 2093360807"];
+    expect(readClosedAccounts([["อรุณ ดวงจันทร์", "KBANK", "2363392000", "92.39", "31/10/69", "อรุณ K+"], restored])).toMatchObject([
+      { name: "อรุณ ดวงจันทร์", closedOn: "31/10/69" },
+      { name: "ณัฐการ KKP 2093360807", reopenedOn: "14/11/69", restoredName: "ณัฐการ KKP 2093360807" },
+    ]);
+  });
   it("rejects conflicting duplicates, invalid amounts, and ambiguous aliases", () => {
     expect(() => readClosedAccounts([...registry(), ...registry("15")])).toThrow();
     expect(() => readClosedAccounts(registry("#REF!"))).toThrow();
