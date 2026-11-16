@@ -39,18 +39,34 @@ describe("safe helper installation preflight", () => {
       ],
       [["user", ""]],
     ]) {
-      vi.mocked(s.batchGet).mockResolvedValue([[], cells]);
+      vi.mocked(s.batchGet).mockImplementation(async (_ranges, _fresh, render) =>
+        render === "FORMULA" ? [cells] : [[]],
+      );
       await expect(prepareActiveOptions([tabs[0]!])).rejects.toThrow();
     }
   });
+  it("checks closure dates as displayed text so a date-formatted cell is not a serial", async () => {
+    vi.mocked(s.batchGet).mockImplementation(async (ranges, _fresh, render) => {
+      if (ranges.join(" ").includes("บัญชีปิดใช้งาน")) {
+        if (render === "FORMULA")
+          return [[["อรุณ ดวงจันทร์", "KBANK", "2363392000", "92.39", "25507", "อรุณ K+", ""]]];
+        return [[["อรุณ ดวงจันทร์", "KBANK", "2363392000", "92.39", "31/10/69", "อรุณ K+", ""]]];
+      }
+      return [[[specialAccountFormula, activeAccountFormula("template")]]];
+    });
+    await expect(prepareActiveOptions([tabs[0]!])).resolves.toHaveLength(5);
+  });
   it("accepts owned spills and fails closed for invalid registry", async () => {
-    vi.mocked(s.batchGet).mockResolvedValue([
-      [],
-      [
-        [specialAccountFormula, activeAccountFormula("template")],
-        ["other spill", "spill"],
-      ],
-    ]);
+    vi.mocked(s.batchGet).mockImplementation(async (_ranges, _fresh, render) =>
+      render === "FORMULA"
+        ? [
+            [
+              [specialAccountFormula, activeAccountFormula("template")],
+              ["other spill", "spill"],
+            ],
+          ]
+        : [[]],
+    );
     await expect(prepareActiveOptions([tabs[0]!])).resolves.toHaveLength(5);
     vi.mocked(s.batchGet).mockResolvedValue([[["bad"]], []]);
     await expect(prepareActiveOptions([tabs[0]!])).rejects.toThrow();
