@@ -270,17 +270,28 @@ export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: s
   return { tab: today, col, written, missing: totals.filter((t) => !u.includes(t.name)).map((t) => t.name) };
 }
 
+const sheetNameTaken = (error: unknown) => /already exists/i.test(error instanceof Error ? error.message : String(error));
+
 /** Create the next daily tab (after the latest existing one) from the ต้นฉบับ template.
- * Opening balances stay empty; carry-forward fills column W later as its own action.
- * An existing tab is left untouched, including any balance already carried into it. */
+ * No closing step is required. Opening balances stay empty; carry-forward fills column W later.
+ * A second press, including one that loses a create race, leaves the existing tab and its W column alone. */
 export async function addNextDay() {
-  const { nextDailyTab } = await import("./ledger");
-  const tabs = (await s.listTabs()).map((t) => t.title);
-  const name = nextDailyTab(tabs, tabNameFor());
-  const created = await s.ensureTab(name);
-  if (created)
-    await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [a1(name, `W2:W${LAST}`)] }) });
-  return { name, created };
+  return s.serialize(async () => {
+    const { nextDailyTab } = await import("./ledger");
+    const tabs = (await s.listTabs()).map((t) => t.title);
+    const name = nextDailyTab(tabs, tabNameFor());
+    let created = false;
+    try {
+      created = await s.ensureTab(name);
+    } catch (error) {
+      const exists = (await s.listTabs()).some((t) => t.title === name);
+      if (!(exists && sheetNameTaken(error))) throw error;
+      return { name, created: false };
+    }
+    if (created)
+      await s.sheetsFetch(`/values:batchClear`, { method: "POST", body: JSON.stringify({ ranges: [a1(name, `W2:W${LAST}`)] }) });
+    return { name, created };
+  });
 }
 
 /** Display exactly the daily sheet's calculated U:AF values. */

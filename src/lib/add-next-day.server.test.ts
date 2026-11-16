@@ -35,6 +35,23 @@ describe("add next day without closing or carrying", () => {
     expect(mocks.ensureTab).toHaveBeenCalledWith("02/11/69");
     expect(mocks.sheetsFetch).not.toHaveBeenCalled();
   });
+
+  it("treats a second press that loses the create race as the existing tab", async () => {
+    mocks.listTabs
+      .mockResolvedValueOnce([{ title: "16/11/69" }])
+      .mockResolvedValueOnce([{ title: "16/11/69" }, { title: "17/11/69" }]);
+    mocks.ensureTab.mockRejectedValue(new Error('Google Sheets error [400]: A sheet with the name "17/11/69" already exists.'));
+    await expect(addNextDay()).resolves.toEqual({ name: "17/11/69", created: false });
+    expect(mocks.sheetsFetch).not.toHaveBeenCalled();
+    expect(mocks.batchGet).not.toHaveBeenCalled();
+  });
+
+  it("does not hide a real sheet failure as an existing tab", async () => {
+    mocks.listTabs.mockResolvedValue([{ title: "16/11/69" }]);
+    mocks.ensureTab.mockRejectedValue(new Error("ไม่พบแท็บ ต้นฉบับ"));
+    await expect(addNextDay()).rejects.toThrow("ต้นฉบับ");
+    expect(mocks.sheetsFetch).not.toHaveBeenCalled();
+  });
 });
 
 describe("carry forward onto a tab created with empty opening balances", () => {

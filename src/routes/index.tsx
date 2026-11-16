@@ -5,7 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Check, ChevronsLeft, ChevronsRight, Loader2, Pencil, RefreshCw, Search, Trash2, AlertTriangle, Download } from "lucide-react";
-import { addNextDay, clearDepWd, getDaySummary, deleteTx, updateTx, writeFloatingImport } from "@/lib/admin.functions";
+import { clearDepWd, getDaySummary, deleteTx, updateTx, writeFloatingImport } from "@/lib/admin.functions";
+import { NextDayButton } from "@/components/NextDayButton";
 import { LedgerWordmark, PageSticker } from "@/components/PageSticker";
 import { checkToday } from "@/lib/checks";
 import { combinedSummary } from "@/lib/summary-extras";
@@ -79,9 +80,10 @@ function Page() {
                 {data.tabs.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
               <Button variant="outline" aria-label="วันถัดไป" disabled={data.tabs.indexOf(data.today) < 0 || data.tabs.indexOf(data.today) >= data.tabs.length - 1} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) + 1] ?? "")} className="grid h-7 w-7 p-0 place-items-center rounded-md border border-border bg-card hover:bg-accent disabled:opacity-40"><ChevronsRight size={16} /></Button>
+              <NextDayButton onOpen={setView} />
               {data.today !== data.realToday && <Button variant="outline" onClick={() => setView("")} className="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary-soft">กลับวันนี้</Button>}
             </span>
-            {!data.hasToday && <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-xs">ยังไม่มี — จะสร้างจาก ต้นฉบับ เมื่อบันทึกครั้งแรก</span>}
+            {!data.hasToday && <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-xs">ยังไม่มีแท็บนี้ — กดเพิ่มหน้าได้เลยโดยไม่ต้องปิดยอดวันก่อน</span>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -90,7 +92,6 @@ function Page() {
           {data.hasToday && <><CarryButton key={`carry:${data.today}`} tab={data.today} onDone={refresh} /><DepWdImport key={`import:${data.today}`} accounts={data.accounts} tabs={[data.today]} today={data.today} onDone={refresh} /></>}
           <ClearDepWd tab={data.today} />
           <Suspense fallback={null}><DailyExport tab={data.today} /></Suspense>
-          <NextDayButton />
           <Button variant="outline" onClick={refresh} className="grid h-9 w-9 p-0 place-items-center rounded-lg border border-border bg-card hover:bg-accent" aria-label="รีเฟรช"><RefreshCw size={16} /></Button>
         </div>
       </header>
@@ -223,27 +224,6 @@ function TxEditor({ tab, t, onClose, onDone }: { tab: string; t: LedgerTx; onClo
         <Button variant="outline" onClick={save} disabled={busy || !from || toNum(amount) <= 0 || !/^\d{2}:\d{2}$/.test(time)} className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">{busy && <Loader2 size={12} className="animate-spin" />}บันทึก</Button>
       </div>
     </div>
-  );
-}
-
-function NextDayButton() {
-  const run = useServerFn(addNextDay);
-  const qc = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  const go = async () => {
-    if (!confirm("สร้างแท็บรายวันถัดไปจากแท็บ ต้นฉบับ? ทำได้แม้วันนี้ยังไม่ปิดยอด ยอดยก (คอลัมน์ W) จะเว้นว่างไว้ และกดดึงยอดยกทีหลังได้")) return;
-    setBusy(true);
-    try {
-      const r = await run();
-      r.created ? toast.success(`สร้างแท็บ ${r.name} แล้ว · ยอดยกยังว่าง`) : toast.info(`มีแท็บ ${r.name} อยู่แล้ว`);
-      qc.invalidateQueries({ queryKey: ["dashboard"] });
-      qc.invalidateQueries({ queryKey: ["daySummary"] });
-    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
-  };
-  return (
-    <Button variant="outline" onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:bg-secondary disabled:text-muted-foreground">
-      {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}เพิ่มวันถัดไป
-    </Button>
   );
 }
 
