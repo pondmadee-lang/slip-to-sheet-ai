@@ -44,19 +44,23 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
   const running = status.deposit.s === "saving" || status.withdraw.s === "saving";
   const anyData = ok(parsed.deposit) || ok(parsed.withdraw);
 
-  const readWithdrawalClipboard = async (dayTab: string, reportFailure = false) => {
+  const readBookmarkletClipboard = async (dayTab: string, requestedKind?: BoKind) => {
     try {
       const value = await navigator.clipboard.readText();
       const payload = JSON.parse(value) as BoPayload;
-      if (payload?.summed !== true || !payload.creditCut || payload.depositFilter ||
+      const kind = payload?.depositFilter && !payload.creditCut ? "deposit"
+        : payload?.creditCut && !payload.depositFilter ? "withdraw" : null;
+      if (!kind || (requestedKind && requestedKind !== kind) || payload.summed !== true ||
         !Array.isArray(payload.headers) || !payload.headers.every((header) => typeof header === "string") ||
         !Array.isArray(payload.rows) || !payload.rows.every((row) => Array.isArray(row) && row.every((cell) => typeof cell === "string")) ||
-        !ok(parseBox(value, accounts, "withdraw", dayTab))) {
+        !ok(parseBox(value, accounts, kind, dayTab))) {
         throw new Error();
       }
-      setText((current) => current.withdraw.trim() && !reportFailure ? current : { ...current, withdraw: value });
+      setText((current) => current[kind].trim() && !requestedKind ? current : { ...current, [kind]: value });
     } catch {
-      if (reportFailure) toast.error("ไม่พบยอดถอนจากบุ๊กมาร์ก หรือเบราว์เซอร์ยังไม่ได้อนุญาตให้อ่านคลิปบอร์ด");
+      if (requestedKind) toast.error(requestedKind === "deposit"
+        ? "รับยอดฝากไม่ได้ ตรวจวันที่ยอดฝากและสิทธิ์อ่านคลิปบอร์ด"
+        : "ไม่พบยอดถอนจากบุ๊กมาร์ก หรือเบราว์เซอร์ยังไม่ได้อนุญาตให้อ่านคลิปบอร์ด");
     }
   };
 
@@ -64,7 +68,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
     setStatus({ deposit: { s: "idle" }, withdraw: { s: "idle" } });
     setTab(today);
     setOpen(true);
-    if (!text.withdraw.trim()) void readWithdrawalClipboard(today);
+    if (!text.deposit.trim() || !text.withdraw.trim()) void readBookmarkletClipboard(today);
   };
 
   const onPaste = (box: BoKind, v: string) => {
@@ -134,15 +138,19 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
               <p className="mt-2 text-xs text-muted-foreground">ถ้าลากไม่ได้: คลิกขวาที่แถบบุ๊กมาร์ก → เพิ่มหน้า → ตั้งชื่อ "ดึงไปตารางเทพ" แล้ววางโค้ดนี้ในช่อง URL</p>
               <div className="mt-2 flex flex-wrap gap-2">{(["deposit", "withdraw"] as const).map((kind) => <Button key={kind} variant="outline" size="sm" onClick={() => navigator.clipboard.writeText(kind === "deposit" ? DEPOSIT_BOOKMARKLET : BOOKMARKLET).then(() => toast.success("คัดลอกโค้ดบุ๊กมาร์กแล้ว"))}>คัดลอกโค้ด{kind === "deposit" ? "ฝาก" : "ถอน"}</Button>)}</div>
               <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
-                <li>เปิดหน้า "รายการเติมเงิน" เลือกวันที่ กด GO แล้วกดบุ๊กมาร์กฝากปกติ → ระบุวันตามเวลาเติม → วางในช่องรายการฝาก</li>
+                <li>เปิดหน้า "รายการเติมเงิน" เลือกวันที่ กด GO แล้วกดบุ๊กมาร์กฝากปกติ → ระบุวันตามเวลาเติม → เปิดหน้าต่างนี้เพื่อตรวจยอดที่นำเข้า</li>
                 <li>เปิดหน้า "รายการถอน" เลือกวันที่ กด GO แล้วกดบุ๊กมาร์กถอน จากนั้นเปิดหน้าต่างนี้เพื่อตรวจยอดที่นำเข้า</li>
                 <li>กด "บันทึกฝาก+ถอนพร้อมกัน" แล้วเลือกวันที่</li>
               </ol>
             </section>
 
-            <Button className="mt-4" variant="outline" size="sm" disabled={running} onClick={() => void readWithdrawalClipboard(tab, true)}>
-              รับยอดถอนที่ดึงแล้ว
-            </Button>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {(["deposit", "withdraw"] as const).map((kind) => (
+                <Button key={kind} variant="outline" size="sm" disabled={running} onClick={() => void readBookmarkletClipboard(tab, kind)}>
+                  {kind === "deposit" ? "รับยอดฝากที่ดึงแล้ว" : "รับยอดถอนที่ดึงแล้ว"}
+                </Button>
+              ))}
+            </div>
             <div className="mt-4 grid gap-4 md:grid-cols-2">
               {(["deposit", "withdraw"] as const).map((k) => (
                 <Box key={k} kind={k} text={text[k]} parsed={parsed[k]} onChange={(v) => onPaste(k, v)} onClear={() => setText((t) => ({ ...t, [k]: "" }))} />
