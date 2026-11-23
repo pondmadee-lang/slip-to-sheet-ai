@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Check, ChevronsLeft, ChevronsRight, Loader2, Pencil, RefreshCw, Search, Trash2, AlertTriangle, Download } from "lucide-react";
 import { clearDepWd, getDaySummary, deleteTx, updateTx, writeFloatingImport } from "@/lib/admin.functions";
 import { NextDayButton } from "@/components/NextDayButton";
+import { WithdrawalSyncButton } from "@/components/WithdrawalSyncButton";
 import { LedgerWordmark, PageSticker } from "@/components/PageSticker";
 import { checkToday } from "@/lib/checks";
 import { combinedSummary } from "@/lib/summary-extras";
@@ -91,6 +92,7 @@ function Page() {
           <input value={operator} onChange={(e) => setOperator(e.target.value)} className="h-9 w-28 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
           {data.hasToday && <><CarryButton key={`carry:${data.today}`} tab={data.today} onDone={refresh} /><DepWdImport key={`import:${data.today}`} accounts={data.accounts} tabs={[data.today]} today={data.today} onDone={refresh} /></>}
           <ClearDepWd tab={data.today} />
+          <WithdrawalSyncButton tab={data.today} onDone={refresh} />
           <Suspense fallback={null}><DailyExport tab={data.today} /></Suspense>
           <Button variant="outline" onClick={refresh} className="grid h-9 w-9 p-0 place-items-center rounded-lg border border-border bg-card hover:bg-accent" aria-label="รีเฟรช"><RefreshCw size={16} /></Button>
         </div>

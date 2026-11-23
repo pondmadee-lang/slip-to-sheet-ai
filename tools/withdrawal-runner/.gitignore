@@ -1,0 +1,7 @@
+node_modules/
+.auth/
+.logs/
+.playwright-mcp/
+*.log
+.env.runner
+!.env.runner.example

@@ -1,0 +1,44 @@
+import { z } from "zod";
+
+export function bangkokDay(now = new Date()): string {
+  return new Date(now.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+export function validDay(day: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const date = new Date(`${day}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === day;
+}
+
+/** Runner writes slash-form tabs only; never silently map a legacy tab to another sheet. */
+export function withdrawalDay(tab: string, now = new Date()): string {
+  const match = /^(\d{2})\/(\d{2})\/(\d{2})$/.exec(tab);
+  if (!match) throw new Error("ชื่อแท็บวันที่ไม่ถูกต้อง");
+  const day = `${2500 + Number(match[3]) - 543}-${match[2]}-${match[1]}`;
+  if (!validDay(day) || day < "2000-01-01" || day > bangkokDay(now)) throw new Error("วันที่ไม่ถูกต้อง หรือเป็นวันอนาคต (กรุงเทพฯ)");
+  return day;
+}
+
+export const withdrawalInput = z.object({ tab: z.string().max(8).refine((tab) => {
+  try { withdrawalDay(tab); return true; } catch { return false; }
+}, "วันที่ไม่ถูกต้อง หรือเป็นวันอนาคต") });
+export const withdrawalStatusInput = withdrawalInput.extend({ id: z.string().uuid() });
+const daySchema = z.string().refine(validDay);
+const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+export const withdrawalResult = z.object({
+  matchedAccounts: count,
+  changedAccounts: count,
+  totalAmount: z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  otherSheetAccountsNotInCcpay: count,
+  tabName: z.string().max(8),
+}).refine((r) => r.changedAccounts <= r.matchedAccounts);
+const identity = { id: z.string().uuid(), day: daySchema };
+export const withdrawalStarted = z.object({ ...identity, status: z.literal("running") });
+export const withdrawalJob = z.discriminatedUnion("status", [
+  withdrawalStarted,
+  z.object({ ...identity, status: z.literal("success"), result: withdrawalResult }),
+  // Deliberately discard upstream error strings: even a purported safe message may contain credentials.
+  z.object({ ...identity, status: z.literal("error") }),
+]);
+export type WithdrawalJob = z.infer<typeof withdrawalJob>;
+export const WITHDRAWAL_UNCERTAIN = "ยังยืนยันผลไม่ได้ งานอาจยังทำงานอยู่ กรุณาตรวจ runner และชีตก่อนเริ่มใหม่ ระบบจะไม่ลองซ้ำอัตโนมัติ";
