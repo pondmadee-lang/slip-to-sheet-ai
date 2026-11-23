@@ -8,6 +8,7 @@
     "sync": "node src/sync.mjs",
     "dry-run": "node src/sync.mjs --dry-run",
     "login": "node src/login.mjs",
+    "login:wingclub": "node src/login-wingclub.mjs",
     "runner": "node --env-file=.env.runner src/runner.mjs",
     "test": "node --test tests/*.test.mjs"
   },

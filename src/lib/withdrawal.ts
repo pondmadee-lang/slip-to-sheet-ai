@@ -25,7 +25,8 @@ export const withdrawalInput = z.object({ tab: z.string().max(8).refine((tab) =>
 export const withdrawalStatusInput = withdrawalInput.extend({ id: z.string().uuid() });
 const daySchema = z.string().refine(validDay);
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
-export const DEPOSIT_PENDING_MESSAGE = "ยังไม่ได้รับข้อมูลเว็บหลังบ้านสำหรับรายการเติมเงิน จึงยังไม่ดึงและไม่เขียนยอดฝากในคอลัมน์ AD";
+export const DEPOSIT_PENDING_MESSAGE = "ยังตรวจสอบยอดฝากจาก WingClub ไม่สำเร็จ จึงไม่เขียนคอลัมน์ AD กรุณาตรวจ session และ log ในเครื่อง";
+export const DEPOSIT_VERIFIED_MESSAGE = "ดึงและตรวจสอบยอดฝากจาก WingClub แล้ว แต่ยังไม่เขียนคอลัมน์ AD จนกว่าจะยืนยันผล dry-run";
 export const withdrawalResult = z.object({
   matchedAccounts: count,
   changedAccounts: count,
@@ -36,6 +37,17 @@ export const withdrawalResult = z.object({
 const identity = { id: z.string().uuid(), day: daySchema };
 const kind = z.enum(["withdraw", "both"]);
 const pendingDeposit = z.object({ status: z.literal("pending"), message: z.literal(DEPOSIT_PENDING_MESSAGE) });
+const verifiedDeposit = z.object({
+  status: z.literal("verified"), message: z.literal(DEPOSIT_VERIFIED_MESSAGE),
+  matchedAccounts: count, changedAccounts: count,
+  totalAmount: z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  matchedAmount: z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  normalTransactionCount: count, unmatchedSourceAccounts: count,
+  otherSheetAccountsWithoutDeposits: count, nameMismatchAccounts: count,
+  unmappedBankDirectoryAccounts: count, floatingCount: count,
+  floatingAmount: z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER),
+  anomalousRows: count, excludedBonusRows: count, excludedOutsideDayRows: count,
+}).refine((r) => r.changedAccounts <= r.matchedAccounts && r.nameMismatchAccounts <= r.matchedAccounts && r.matchedAmount <= r.totalAmount + 0.001);
 const successfulDeposit = z.object({ status: z.literal("success") });
 const combinedResult = z.object({
   kind: z.literal("both"),
@@ -60,7 +72,7 @@ export const withdrawalJob = z.discriminatedUnion("status", [
     ...identity,
     kind: z.literal("both"),
     status: z.literal("partial"),
-    result: combinedResult.extend({ deposit: pendingDeposit }),
+    result: combinedResult.extend({ deposit: z.union([pendingDeposit, verifiedDeposit]) }),
   }),
   // Deliberately discard upstream error strings: even a purported safe message may contain credentials.
   z.object({ ...identity, kind, status: z.literal("error") }),

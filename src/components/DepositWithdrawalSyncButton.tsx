@@ -43,7 +43,7 @@ export function DepositWithdrawalSyncButton({ tab, onDone }: { tab: string; onDo
     let day: string;
     try { day = withdrawalDay(tab); }
     catch { setMessage("วันที่ไม่ถูกต้อง หรือเป็นวันอนาคต (กรุงเทพฯ)"); return; }
-    if (!window.confirm(`ซิงค์ฝาก-ถอนของแท็บ ${tab} (${day})?\nขอบเขตการซิงค์คือเขียนทับยอดถอนคอลัมน์ AE และยอดฝากคอลัมน์ AD ของบัญชีที่ตรงกัน บัญชีอื่นคงยอดเดิม\nขณะนี้ยังไม่ได้ตั้งค่าเว็บหลังบ้านสำหรับรายการเติมเงิน จึงยังไม่ดึงและไม่เขียนยอดฝากใน AD ระบบจะซิงค์เฉพาะ AE ก่อน\nกรุณาตรวจวันที่ก่อนยืนยัน`)) return;
+    if (!window.confirm(`ซิงค์ฝาก-ถอนของแท็บ ${tab} (${day})?\nระบบจะเขียนยอดถอนลงคอลัมน์ AE และอ่านยอดฝากจาก WingClub เพื่อเทียบคอลัมน์ AD\nช่วงตรวจสอบนี้ยังไม่เขียน AD แม้ตรวจยอดฝากสำเร็จ บัญชีอื่นคงยอดเดิม\nกรุณาตรวจวันที่ก่อนยืนยัน`)) return;
     active.current = true;
     const token = ++generation.current;
     const current = () => generation.current === token;
@@ -61,7 +61,9 @@ export function DepositWithdrawalSyncButton({ tab, onDone }: { tab: string; onDo
           if (next.status === "success" || next.status === "partial") {
             active.current = false;
             if (next.status === "partial") {
-              setMessage(`ซิงค์ยอดถอนสำเร็จ แต่ยอดฝากยังไม่ได้ซิงค์ · ${tab} (${day})`);
+              setMessage(next.result.deposit.status === "verified"
+                ? `ซิงค์ยอดถอนสำเร็จ และตรวจสอบยอดฝากแล้ว แต่ยังไม่เขียน AD · ${tab} (${day})`
+                : `ซิงค์ยอดถอนสำเร็จ แต่ตรวจสอบยอดฝากไม่สำเร็จ · ${tab} (${day})`);
             } else {
               setMessage(next.kind === "both" ? `ซิงค์ฝาก-ถอนสำเร็จ · ${tab} (${day})` : `ซิงค์ยอดถอนสำเร็จ · ${tab} (${day})`);
             }
@@ -92,8 +94,12 @@ export function DepositWithdrawalSyncButton({ tab, onDone }: { tab: string; onDo
       {job && <p className="break-all font-mono text-xs text-muted-foreground">{jobTab} · Job {job.id}</p>}
       {job && (() => { const result = withdrawalCounts(job); return result ? <WithdrawalCounts result={result} /> : null; })()}
       {job?.status === "partial" && <>
-        <p className="mt-1 font-medium text-destructive-foreground">ยอดฝากไม่ได้ซิงค์: {job.result.deposit.message}</p>
-        <p className="mt-2 border-t border-destructive/40 pt-2 text-xs">ปลดล็อกปุ่มแล้วเพราะงานถอนเสร็จและไม่มีความไม่แน่นอน แต่อย่ากดซ้ำโดยไม่ตรวจ AE, AD และ runner ก่อน เพราะจะเริ่มเขียนยอดถอนอีกครั้ง ส่วน AD ยังไม่ถูกเขียนจนกว่าจะตั้งค่าเว็บหลังบ้าน</p>
+        <p className="mt-1 font-medium text-destructive-foreground">ยอดฝากยังไม่ถูกเขียน: {job.result.deposit.message}</p>
+        {job.result.deposit.status === "verified" && <>
+          <p>ฝาก: {job.result.deposit.normalTransactionCount.toLocaleString("th-TH")} รายการ · ตรงชีต {job.result.deposit.matchedAccounts} บัญชี · ต่างจาก AD {job.result.deposit.changedAccounts} บัญชี · รวม {job.result.deposit.totalAmount.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ฿</p>
+          <p className="text-xs text-muted-foreground">ยอดที่จับคู่ชีต {job.result.deposit.matchedAmount.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ฿ · บัญชีต้นทางไม่อยู่ในชีต {job.result.deposit.unmatchedSourceAccounts} · ชื่อไม่ตรง {job.result.deposit.nameMismatchAccounts} · ฝากลอย {job.result.deposit.floatingCount} รายการ / {job.result.deposit.floatingAmount.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ฿</p>
+        </>}
+        <p className="mt-2 border-t border-destructive/40 pt-2 text-xs">ปลดล็อกปุ่มแล้วเพราะงานถอนเสร็จ แต่อย่ากดซ้ำโดยไม่ตรวจ AE, AD และ runner ก่อน เพราะจะเริ่มเขียนยอดถอนอีกครั้ง ส่วน AD ยังไม่ถูกเขียนในช่วงตรวจสอบนี้</p>
       </>}
       {job?.status === "success" && job.kind === "both" && <p>ฝาก: ซิงค์สำเร็จ</p>}
     </div>}

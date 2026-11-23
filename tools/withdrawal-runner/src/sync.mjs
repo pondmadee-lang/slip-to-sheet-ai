@@ -6,7 +6,7 @@ import { fetchDailyClose } from './ccpay.mjs';
 import { buildPlan, previousBangkokDay, sheetTabName } from './lib.mjs';
 import { fetchSheetRows, writeAndVerifyUpdates } from './sheets.mjs';
 import { acquireLock } from './lock.mjs';
-import { runDepositSync } from './deposits.mjs';
+import { DEPOSIT_PENDING_MESSAGE, runDepositSync } from './deposits.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export async function runSync({ day = previousBangkokDay(), dryRun = false, kind = 'withdraw' } = {}) {
@@ -70,7 +70,14 @@ try {
     totalAmount: report.totalAmount,
   };
   if (kind === 'both') {
-    report.deposit = await runDepositSync({ day, dryRun, config });
+    try {
+      report.deposit = await runDepositSync({ browser, day, rows, config });
+      console.log(`Deposit verification: ${report.deposit.matchedAccounts} accounts | Changed: ${report.deposit.changedAccounts} | Total: ${report.deposit.totalAmount.toFixed(2)} THB | AD not written`);
+    } catch (error) {
+      report.deposit = { status: 'pending', message: DEPOSIT_PENDING_MESSAGE };
+      report.depositError = error.stack || String(error);
+      console.error('Deposit verification unavailable; AD was not written. See latest-combined.json.');
+    }
     report.combinedStatus = report.deposit.status === 'success' ? report.status : 'partial';
     await writeFile(resolve(root, '.logs/latest-combined.json'), JSON.stringify(report, null, 2));
     return { kind, withdrawal, deposit: report.deposit, tabName };

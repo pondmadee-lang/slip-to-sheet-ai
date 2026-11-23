@@ -1,12 +1,15 @@
 {
   "ccpayBaseUrl": "https://ccpay.dev",
+  "wingclubBaseUrl": "https://wingclub.center789.com",
   "teamId": "f4707456-1ff0-49fd-b359-edd226881893",
   "teamName": "ถอน AUTO",
   "spreadsheetId": "1ZmPRwVJA_G_XgIYHXZkO86mWIrjcsTNc0v2nX60qAKI",
   "accountColumn": "U",
   "targetColumn": "AE",
+  "depositTargetColumn": "AD",
   "expectedAccountHeader": "ชื่อบัญชี",
   "expectedTargetHeader": "รายการถอน",
+  "expectedDepositHeader": "รายการฝาก",
   "timezone": "Asia/Bangkok",
   "headless": true
 }

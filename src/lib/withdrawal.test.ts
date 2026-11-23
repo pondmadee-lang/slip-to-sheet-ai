@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { withdrawalDay, WITHDRAWAL_UNCERTAIN, DEPOSIT_PENDING_MESSAGE } from "./withdrawal";
+import { withdrawalDay, WITHDRAWAL_UNCERTAIN, DEPOSIT_PENDING_MESSAGE, DEPOSIT_VERIFIED_MESSAGE } from "./withdrawal";
 import { readWithdrawal, startWithdrawal } from "./withdrawal.server";
 
 const id = "a0f50b45-593b-43aa-b795-90952b83b233";
@@ -109,6 +109,25 @@ describe("withdrawal proxy", () => {
     expect(await readWithdrawal({ tab: "29/02/67", id })).toEqual({
       ...running, status: "success", result: { ...result, deposit: { status: "success" } },
     });
+    const verified = {
+      status: "verified", message: DEPOSIT_VERIFIED_MESSAGE,
+      matchedAccounts: 2, changedAccounts: 1, totalAmount: 1234.5, matchedAmount: 1200,
+      normalTransactionCount: 7, unmatchedSourceAccounts: 1, otherSheetAccountsWithoutDeposits: 3,
+      nameMismatchAccounts: 1, unmappedBankDirectoryAccounts: 0, floatingCount: 2,
+      floatingAmount: 34.5, anomalousRows: 0, excludedBonusRows: 4, excludedOutsideDayRows: 2,
+    };
+    setup({ ...running, status: "partial", result: { ...result, deposit: { ...verified, private: "secret" } } });
+    expect(await readWithdrawal({ tab: "29/02/67", id })).toEqual({
+      ...running, status: "partial", result: { ...result, deposit: verified },
+    });
+    for (const deposit of [
+      { ...verified, message: "private" }, { ...verified, totalAmount: -1 },
+      { ...verified, changedAccounts: 3 }, { ...verified, normalTransactionCount: 1.5 },
+      { ...verified, nameMismatchAccounts: 3 }, { ...verified, matchedAmount: 1234.51 },
+    ]) {
+      setup({ ...running, status: "partial", result: { ...result, deposit } });
+      await expect(readWithdrawal({ tab: "29/02/67", id })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
+    }
   });
   it("sanitizes network errors and aborts timed-out requests without retry", async () => {
     vi.useFakeTimers(); const fetcher = setup();

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DepositWithdrawalSyncButton } from "./DepositWithdrawalSyncButton";
-import { DEPOSIT_PENDING_MESSAGE } from "@/lib/withdrawal";
+import { DEPOSIT_PENDING_MESSAGE, DEPOSIT_VERIFIED_MESSAGE } from "@/lib/withdrawal";
 
 const api = vi.hoisted(() => ({ start: vi.fn(), read: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -12,6 +12,17 @@ const partial = {
   ...running,
   status: "partial",
   result: { kind: "both", tabName: "29/02/67", withdrawal, deposit: { status: "pending", message: DEPOSIT_PENDING_MESSAGE } },
+};
+const verified = {
+  ...running,
+  status: "partial",
+  result: { kind: "both", tabName: "29/02/67", withdrawal, deposit: {
+    status: "verified", message: DEPOSIT_VERIFIED_MESSAGE,
+    matchedAccounts: 2, changedAccounts: 1, totalAmount: 1234.5, matchedAmount: 1200,
+    normalTransactionCount: 7, unmatchedSourceAccounts: 1, otherSheetAccountsWithoutDeposits: 3,
+    nameMismatchAccounts: 1, unmappedBankDirectoryAccounts: 0, floatingCount: 2,
+    floatingAmount: 34.5, anomalousRows: 0, excludedBonusRows: 4, excludedOutsideDayRows: 2,
+  } },
 };
 beforeEach(() => {
   vi.useFakeTimers(); api.start.mockReset(); api.read.mockReset();
@@ -27,7 +38,7 @@ it("confirms selected date/AE/AD, prevents duplicates, polls legacy success and 
   api.read.mockResolvedValue({ ...running, kind: "withdraw", status: "success", result: withdrawal });
   render(<DepositWithdrawalSyncButton tab="29/02/67" onDone={done} />);
   await clickStart(); await clickStart();
-  expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/29\/02\/67.*2024-02-29[\s\S]*AE[\s\S]*AD[\s\S]*ยังไม่ดึงและไม่เขียนยอดฝาก/));
+  expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/29\/02\/67.*2024-02-29[\s\S]*AE[\s\S]*WingClub[\s\S]*ยังไม่เขียน AD/));
   expect(api.start).toHaveBeenCalledTimes(1);
   expect(api.start).toHaveBeenCalledWith({ data: { tab: "29/02/67" } });
   await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
@@ -41,12 +52,24 @@ it("refreshes and unlocks after partial, showing withdrawal counts and the exact
   await clickStart();
   await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
   const status = screen.getByRole("status");
-  expect(status.textContent).toContain("ซิงค์ยอดถอนสำเร็จ แต่ยอดฝากยังไม่ได้ซิงค์");
+  expect(status.textContent).toContain("ซิงค์ยอดถอนสำเร็จ แต่ตรวจสอบยอดฝากไม่สำเร็จ");
   expect(status.textContent).toContain("ตรงกัน 2 บัญชี · เปลี่ยนแปลง 1 บัญชี · รวม 500.00 ฿");
   expect(status.textContent).toContain(DEPOSIT_PENDING_MESSAGE);
   expect(status.textContent).toContain("อย่ากดซ้ำโดยไม่ตรวจ AE, AD และ runner ก่อน");
   expect(done).toHaveBeenCalledTimes(1);
   expect(screen.getByRole("button", { name: "ซิงค์ฝาก-ถอน" })).toBeEnabled();
+});
+it("shows verified WingClub deposit totals while making clear that AD was not written", async () => {
+  api.read.mockResolvedValue(verified);
+  render(<DepositWithdrawalSyncButton tab="29/02/67" onDone={vi.fn()} />);
+  await clickStart();
+  await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+  const status = screen.getByRole("status").textContent ?? "";
+  expect(status).toContain("ตรวจสอบยอดฝากแล้ว แต่ยังไม่เขียน AD");
+  expect(status).toContain("7 รายการ · ตรงชีต 2 บัญชี · ต่างจาก AD 1 บัญชี · รวม 1,234.50 ฿");
+  expect(status).toContain("ยอดที่จับคู่ชีต 1,200.00 ฿");
+  expect(status).toContain("ฝากลอย 2 รายการ / 34.50 ฿");
+  expect(status).toContain(DEPOSIT_VERIFIED_MESSAGE);
 });
 it("does not submit a declined confirmation", async () => {
   vi.mocked(window.confirm).mockReturnValue(false);

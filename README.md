@@ -3,11 +3,12 @@
 The home page **ซิงค์ฝาก-ถอน** control submits the selected daily tab, not today's date.
 It accepts DD/MM/YY Buddhist years (2500–2599), validates real Gregorian dates,
 and rejects dates before 2000 or after today in Bangkok. Legacy DDMMYY tabs are
-rejected because the runner writes slash-form tabs only. Confirmation warns that
-matched accounts' AE withdrawals and AD deposits are sync targets and other accounts
-retain their amounts. **Deposits do not currently sync:** until the backoffice URL,
-authentication and bill schema are configured, the runner neither fetches deposits
-nor writes AD. The confirmation states this before starting.
+rejected because the runner writes slash-form tabs only. Confirmation warns that AE
+withdrawals are written while WingClub deposits are read and compared with AD.
+**AD is still read-only:** a verified deposit result reports counts/totals/differences,
+but the runner does not write AD until the dry-run findings have been reviewed.
+WingClub's `/amb/summary/withdraw` page is deliberately not used; CCPay
+`daily-close → botOut.amount` remains the withdrawal source of truth.
 
 Configure these **server-only** environment variables on the website host (never
 prefix with `VITE_`):
@@ -24,13 +25,12 @@ tunnel or website. Both endpoints require `Authorization: Bearer <secret>`:
 - The website always starts `POST /jobs` with `{ "day": "YYYY-MM-DD", "kind": "both" }`.
   Started and running responses are `{ id, day, kind: "both", status: "running" }`.
 - `GET /jobs/{uuid}` returns `running`, `partial`, `success` or `error`. A partial
-  result is `{ id, day, kind: "both", status: "partial", result: { kind: "both",
-  tabName, withdrawal, deposit: { status: "pending", message } } }`; `withdrawal`
-  contains `matchedAccounts`, `changedAccounts`, `totalAmount`,
-  `otherSheetAccountsNotInCcpay` and `tabName`. The only accepted pending message is
-  `ยังไม่ได้รับข้อมูลเว็บหลังบ้านสำหรับรายการเติมเงิน จึงยังไม่ดึงและไม่เขียนยอดฝากในคอลัมน์ AD`.
+  result includes the bounded withdrawal summary plus either `deposit.status:
+  "pending"` when WingClub could not be read, or `deposit.status: "verified"` with
+  safe aggregate counts and amounts when WingClub was filtered and compared with AD.
+  Raw rows, names, account numbers, sessions and upstream errors never cross the API.
   A future fully successful combined job keeps that result shape with
-  `deposit.status: "success"`; this is not currently available.
+  `deposit.status: "success"`; this is reserved for verified AD writes.
 - For backward compatibility, the runner accepts legacy `{ "day" }` requests as
   `kind: "withdraw"`. Their running response includes that kind and their old success
   result remains the flat withdrawal object. The new website never starts these jobs.
@@ -42,8 +42,9 @@ must match the requested day. Upstream error text is deliberately replaced with 
 generic message to avoid leaking credentials. Polling runs every 3 seconds for at
 most 10 minutes, with no automatic retries. Partial completion refreshes dashboard
 and daily summary queries and unlocks the start button because withdrawal completion
-is known, but the UI warns not to click again blindly: inspect AE, AD and the runner
-first. Stopping observation/unmounting does **not** cancel the runner. On failure,
+is known. A verified deposit displays aggregate comparison results but still warns
+that AD was not written; inspect AE, AD and the runner before starting again.
+Stopping observation/unmounting does **not** cancel the runner. On failure,
 cancellation or timeout, the start control remains locked for that mounted page:
 inspect the job on the runner and AE/AD in the sheet before reloading and explicitly
 starting again. The ref guard prevents duplicate clicks in this page only; the bridge

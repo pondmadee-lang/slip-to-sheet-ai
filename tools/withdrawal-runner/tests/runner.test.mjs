@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createRunner } from '../src/runner.mjs';
 import { acquireLock } from '../src/lock.mjs';
 import { sheetTabName } from '../src/lib.mjs';
-import { DEPOSIT_PENDING_MESSAGE } from '../src/deposits.mjs';
+import { DEPOSIT_PENDING_MESSAGE, DEPOSIT_VERIFIED_MESSAGE } from '../src/deposits.mjs';
 
 const secret = 'test-only-secret-with-at-least-32-characters';
 async function fixture(t, run) {
@@ -92,6 +92,41 @@ test('both job can represent a future successful deposit without changing the re
   const result = await (await request(`/jobs/${job.id}`)).json();
   assert.equal(result.status, 'success');
   assert.deepEqual(result.result, { kind: 'both', tabName: '22/11/69', withdrawal, deposit: { status: 'success' } });
+});
+test('both job returns only safe verified deposit totals and remains partial while AD is not written', async (t) => {
+  const withdrawal = { matchedAccounts: 1, changedAccounts: 1, totalAmount: 100, otherSheetAccountsNotInCcpay: 0, tabName: '22/11/69' };
+  const deposit = {
+    status: 'verified', message: 'PRIVATE', matchedAccounts: 2, changedAccounts: 1,
+    totalAmount: 1234.5, matchedAmount: 1200, normalTransactionCount: 7,
+    unmatchedSourceAccounts: 1, otherSheetAccountsWithoutDeposits: 3,
+    nameMismatchAccounts: 1, unmappedBankDirectoryAccounts: 0, floatingCount: 2,
+    floatingAmount: 34.5, anomalousRows: 0, excludedBonusRows: 4,
+    excludedOutsideDayRows: 2, updates: ['PRIVATE ACCOUNT'],
+  };
+  const request = await fixture(t, async () => ({ kind: 'both', tabName: '22/11/69', withdrawal, deposit }));
+  const job = await (await request('/jobs', { day: '2026-11-22', kind: 'both' })).json();
+  const result = await (await request(`/jobs/${job.id}`)).json();
+  assert.equal(result.status, 'partial');
+  const { updates: _updates, ...safeDeposit } = deposit;
+  assert.deepEqual(result.result.deposit, { ...safeDeposit, message: DEPOSIT_VERIFIED_MESSAGE });
+  assert.equal('updates' in result.result.deposit, false);
+  assert.equal(JSON.stringify(result).includes('PRIVATE'), false);
+});
+test('verified deposit summary rejects inconsistent counts and amounts', async (t) => {
+  const withdrawal = { matchedAccounts: 1, changedAccounts: 0, totalAmount: 100, otherSheetAccountsNotInCcpay: 0, tabName: '22/11/69' };
+  const base = {
+    status: 'verified', matchedAccounts: 2, changedAccounts: 1, totalAmount: 100,
+    matchedAmount: 100, normalTransactionCount: 2, unmatchedSourceAccounts: 0,
+    otherSheetAccountsWithoutDeposits: 0, nameMismatchAccounts: 0,
+    unmappedBankDirectoryAccounts: 0, floatingCount: 0, floatingAmount: 0,
+    anomalousRows: 0, excludedBonusRows: 0, excludedOutsideDayRows: 0,
+  };
+  for (const deposit of [{ ...base, nameMismatchAccounts: 3 }, { ...base, matchedAmount: 100.01 }]) {
+    const request = await fixture(t, async () => ({ kind: 'both', tabName: '22/11/69', withdrawal, deposit }));
+    const job = await (await request('/jobs', { day: '2026-11-22', kind: 'both' })).json();
+    const result = await (await request(`/jobs/${job.id}`)).json();
+    assert.equal(result.status, 'error');
+  }
 });
 test('failure is safe and does not leak source errors', async (t) => {
   const request = await fixture(t, async () => { throw new Error('PRIVATE SESSION'); });
