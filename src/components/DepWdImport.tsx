@@ -42,7 +42,8 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
   };
   const [status, setStatus] = useState<Record<BoKind, { s: Status; msg?: string }>>({ deposit: { s: "idle" }, withdraw: { s: "idle" } });
   const running = status.deposit.s === "saving" || status.withdraw.s === "saving";
-  const anyData = ok(parsed.deposit) || ok(parsed.withdraw);
+  const anyData = (status.deposit.s !== "done" && ok(parsed.deposit)) || (status.withdraw.s !== "done" && ok(parsed.withdraw));
+  const saving = useRef(false);
 
   const readBookmarkletClipboard = async (dayTab: string, requestedKind?: BoKind) => {
     try {
@@ -56,7 +57,26 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
         !ok(parseBox(value, accounts, kind, dayTab))) {
         throw new Error();
       }
-      setText((current) => current[kind].trim() && !requestedKind ? current : { ...current, [kind]: value });
+      const capturedAt = payload.capturedAt;
+      const captureDay = kind === "deposit" ? payload.depositFilter?.day : payload.withdrawalDay;
+      const receipt = `depwd-import:${kind}:${dayTab}`;
+      const fresh = typeof capturedAt === "number" && Number.isSafeInteger(capturedAt) &&
+        capturedAt <= Date.now() && Date.now() - capturedAt <= 10 * 60_000;
+      const previousCapture = Number(localStorage.getItem(receipt) ?? 0);
+      if (fresh && captureDay === importDay(dayTab) && capturedAt > previousCapture && !saving.current) {
+        saving.current = true;
+        try {
+          setText((current) => ({ ...current, [kind]: value }));
+          if (await saveImport(kind, parseBox(value, accounts, kind, dayTab), dayTab, true)) {
+            localStorage.setItem(receipt, String(capturedAt));
+          }
+          refreshImports();
+        } finally {
+          saving.current = false;
+        }
+      } else if (!fresh || captureDay !== importDay(dayTab)) {
+        setText((current) => current[kind].trim() && !requestedKind ? current : { ...current, [kind]: value });
+      }
     } catch {
       if (requestedKind) toast.error(requestedKind === "deposit"
         ? "รับยอดฝากไม่ได้ ตรวจวันที่ยอดฝากและสิทธิ์อ่านคลิปบอร์ด"
@@ -65,10 +85,9 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
   };
 
   const show = () => {
-    setStatus({ deposit: { s: "idle" }, withdraw: { s: "idle" } });
     setTab(today);
     setOpen(true);
-    if (!text.deposit.trim() || !text.withdraw.trim()) void readBookmarkletClipboard(today);
+    void readBookmarkletClipboard(today);
   };
 
   const onPaste = (box: BoKind, v: string) => {
@@ -77,16 +96,15 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
       const g = guessKind((JSON.parse(v) as BoPayload).title ?? "");
       if (g && !text[g].trim()) k = g;
     } catch { /* ignore */ }
+    setStatus((current) => ({ ...current, [k]: { s: "idle" } }));
     setText((t) => ({ ...t, [k]: v }));
   };
 
-  const runAll = async () => {
-    for (const k of ["deposit", "withdraw"] as const) {
-      const p = parsed[k];
-      if (!ok(p) || !p || !("totals" in p)) { setStatus((s) => ({ ...s, [k]: { s: "skip", msg: "ไม่มีข้อมูล — ข้าม" } })); continue; }
+  const saveImport = async (k: BoKind, p: Parsed, tab: string, matchedOnly = false) => {
+      if (!ok(p) || !p || !("totals" in p)) { setStatus((s) => ({ ...s, [k]: { s: "skip", msg: "ไม่มีข้อมูล — ข้าม" } })); return false; }
       setStatus((s) => ({ ...s, [k]: { s: "saving" } }));
       try {
-        const r = p.cols.accCol >= 0 && p.cols.amtCol >= 0 ? await save({ data: { kind: k, tab, totals: p.totals.map(({ name, amount }) => ({ name, amount })) } }) : { col: k === "deposit" ? "AD" : "AE", written: 0 };
+        const r = p.cols.accCol >= 0 && p.cols.amtCol >= 0 ? await save({ data: { kind: k, tab, matchedOnly, totals: p.totals.map(({ name, amount }) => ({ name, amount })) } }) : { col: k === "deposit" ? "AD" : "AE", written: 0 };
         const cut = k === "withdraw" ? p.p.creditCut : undefined;
         let cutMsg = "";
         if (cut) {
@@ -104,8 +122,27 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
           cutMsg += ` · คงค้างข้ามวัน ลงใหม่ ${xr.added} แถว${xr.skipped ? ` (มีแล้ว ${xr.skipped})` : ""}${xr.missing.length ? ` · แท็บ ${xr.missing.join(", ")} ยังไม่มี — สร้างแท็บแล้วนำเข้าอีกครั้ง` : ""}${xr.unresolved.length ? ` · ยังไม่ลง ${xr.unresolved.join(", ")}` : ""}`;
         }
         setStatus((s) => ({ ...s, [k]: { s: "done", msg: `คอลัมน์ ${r.col} · ${r.written} บัญชี${cutMsg}` } }));
-      } catch (e) { setStatus((s) => ({ ...s, [k]: { s: "error", msg: (e as Error).message } })); }
+        return true;
+      } catch (e) {
+        setStatus((s) => ({ ...s, [k]: { s: "error", msg: (e as Error).message } }));
+        return false;
+      }
+  };
+
+  const runAll = async () => {
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      for (const kind of ["deposit", "withdraw"] as const) {
+        if (status[kind].s !== "done") await saveImport(kind, parsed[kind], tab);
+      }
+      refreshImports();
+    } finally {
+      saving.current = false;
     }
+  };
+
+  const refreshImports = () => {
     qc.invalidateQueries({ queryKey: ["dashboard"] });
     qc.invalidateQueries({ queryKey: ["daySummary"] });
     qc.invalidateQueries({ queryKey: ["monthly"] });
@@ -140,7 +177,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
               <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
                 <li>เปิดหน้า "รายการเติมเงิน" เลือกวันที่ กด GO แล้วกดบุ๊กมาร์กฝากปกติ → ระบุวันตามเวลาเติม → เปิดหน้าต่างนี้เพื่อตรวจยอดที่นำเข้า</li>
                 <li>เปิดหน้า "รายการถอน" เลือกวันที่ กด GO แล้วกดบุ๊กมาร์กถอน จากนั้นเปิดหน้าต่างนี้เพื่อตรวจยอดที่นำเข้า</li>
-                <li>กด "บันทึกฝาก+ถอนพร้อมกัน" แล้วเลือกวันที่</li>
+                <li>บุ๊กมาร์กรุ่นล่าสุดจะบันทึกอัตโนมัติเมื่อวันที่ตรงกับแท็บที่เลือก</li>
               </ol>
             </section>
 
@@ -169,7 +206,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
                 {running ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}บันทึกฝาก+ถอนพร้อมกัน
               </button>
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">ค่าเดิมในคอลัมน์ AD / AE ของแท็บ {tab} จะถูกแทนที่</p>
+            <p className="mt-2 text-xs text-muted-foreground">บันทึกอัตโนมัติจะแทนเฉพาะยอดของบัญชีที่จับคู่ได้ในแท็บ {tab}</p>
 
             {(status.deposit.s !== "idle" || status.withdraw.s !== "idle") && (
               <ul className="mt-3 space-y-2">

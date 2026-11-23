@@ -256,7 +256,7 @@ export async function clearCarry(view?: string) {
 }
 
 /** Write per-account totals into today's AD (deposits, +) or AE (withdrawals, −); replaces the whole column. */
-export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: string; amount: number }[], tab?: string) {
+export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: string; amount: number }[], tab?: string, matchedOnly = false) {
   const today = tab && isDateTab(tab) ? tab : tabNameFor();
   const tabs = (await s.listTabs()).map((t) => t.title);
   if (!tabs.includes(today)) throw new Error(`ยังไม่มีแท็บ ${today}`);
@@ -266,7 +266,10 @@ export async function writeDepWd(kind: "deposit" | "withdraw", totals: { name: s
   const u = await readU(today);
   let written = 0;
   const values = u.map((n) => { const v = by.get(n); if (v === undefined) return [""]; written++; return [sign * v]; });
-  if (values.length) await batchWrite([{ range: a1(today, `${col}2:${col}${values.length + 1}`), values }]);
+  const writes = matchedOnly
+    ? values.flatMap((value, index) => value[0] === "" ? [] : [{ range: a1(today, `${col}${index + 2}`), values: [value] }])
+    : values.length ? [{ range: a1(today, `${col}2:${col}${values.length + 1}`), values }] : [];
+  if (writes.length) await batchWrite(writes);
   return { tab: today, col, written, missing: totals.filter((t) => !u.includes(t.name)).map((t) => t.name) };
 }
 
