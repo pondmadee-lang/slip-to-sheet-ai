@@ -7,10 +7,13 @@ import { buildPlan, previousBangkokDay, sheetTabName } from './lib.mjs';
 import { fetchSheetRows, writeAndVerifyUpdates } from './sheets.mjs';
 import { acquireLock } from './lock.mjs';
 import { DEPOSIT_PENDING_MESSAGE, runDepositSync } from './deposits.mjs';
+import { CCPAY_WITHDRAWAL_ACCOUNTS } from './ccpay-csv.mjs';
+import { writeAndVerifyCsvUpdates } from './ccpay-csv-sheet.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export async function runSync({ day = previousBangkokDay(), dryRun = false, kind = 'withdraw' } = {}) {
+export async function runSync({ day = previousBangkokDay(), dryRun = false, kind = 'withdraw', csvReport } = {}) {
 if (kind !== 'withdraw' && kind !== 'both') throw new Error('Invalid sync kind');
+if (csvReport && (kind !== 'withdraw' || csvReport.day !== day || csvReport.accounts.length !== CCPAY_WITHDRAWAL_ACCOUNTS)) throw new Error('Invalid CSV withdrawal report');
 const config = JSON.parse(await readFile(resolve(root, 'config.json'), 'utf8'));
 if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('--day must use YYYY-MM-DD');
 const tabName = sheetTabName(day);
@@ -20,12 +23,27 @@ try {
 await mkdir(resolve(root, '.logs'), { recursive: true });
 
 const report = {
-  status: 'started', mode: dryRun ? 'dry-run' : 'write', day, tabName,
+  status: 'started', mode: dryRun ? 'dry-run' : 'write', source: csvReport ? 'ccpay-csv' : 'ccpay', day, tabName,
   startedAt: new Date().toISOString(), teamName: config.teamName,
 };
 let browser;
 try {
-  const state = JSON.parse(await readFile(statePath, 'utf8'));
+  let state;
+  if (!csvReport || !dryRun) {
+    state = JSON.parse(await readFile(statePath, 'utf8'));
+    if (csvReport) {
+      const isGoogle = (host) => host === 'google.com' || host.endsWith('.google.com');
+      state = {
+        cookies: state.cookies.filter(cookie => isGoogle(cookie.domain.replace(/^\./, ''))),
+        origins: state.origins.filter(entry => isGoogle(new URL(entry.origin).hostname)),
+      };
+    }
+  }
+  if (csvReport && dryRun) {
+    const rows = await fetchSheetRows(config, tabName);
+    const plan = buildPlan(csvReport.accounts, rows, config);
+    return { status: 'dry-run-ok', day, tabName, matchedAccounts: plan.updates.length, changedAccounts: plan.updates.filter(u => u.changed).length, totalAmount: plan.total, otherSheetAccountsNotInCcpay: plan.missingInCcpay.length };
+  }
   browser = await chromium.launch({ channel: 'chrome', headless: config.headless });
   const context = await browser.newContext({
     storageState: state,
@@ -33,8 +51,7 @@ try {
     locale: 'th-TH',
     viewport: { width: 1440, height: 1000 },
   });
-  const ccpayPage = await context.newPage();
-  const dailyClose = await fetchDailyClose(ccpayPage, config, day);
+  const dailyClose = csvReport ?? await fetchDailyClose(await context.newPage(), config, day);
   const rows = await fetchSheetRows(config, tabName);
   const plan = buildPlan(dailyClose.accounts, rows, config);
   Object.assign(report, {
@@ -55,11 +72,12 @@ try {
 
   if (!dryRun) {
     const sheetPage = await context.newPage();
-    report.verifiedUpdates = await writeAndVerifyUpdates(sheetPage, config, tabName, plan.updates);
+    const write = csvReport ? writeAndVerifyCsvUpdates : writeAndVerifyUpdates;
+    report.verifiedUpdates = await write(sheetPage, config, tabName, plan.updates);
     console.log(`Verified ${report.verifiedUpdates.length} cells in ${tabName}.`);
   }
 
-  await context.storageState({ path: statePath });
+  if (!csvReport) await context.storageState({ path: statePath });
   report.status = dryRun ? 'dry-run-ok' : 'success';
   report.finishedAt = new Date().toISOString();
   const withdrawal = {

@@ -1,6 +1,12 @@
 # Combined deposit-withdrawal sync (website integration)
 
-The home page **ซิงค์ฝาก-ถอน** control submits the selected daily tab, not today's date.
+Use the existing **ดึงยอดรายการฝาก - ถอน** control for the usual workflow. The
+automatic runner button **ซิงค์ฝาก-ถอน** is no longer shown on the home page.
+To import just CCPay withdrawals from a file, select the daily tab, click **นำเข้ายอดถอน CCPay**,
+choose the UTF-8 daily-close CSV (up to 128 KiB), and confirm the date. This
+separate action validates all 28 withdrawal accounts and writes their `บอทโอน`
+amounts only in AE. It does not contact CCPay or WingClub and does not write AD or
+change accounts outside the file.
 It accepts DD/MM/YY Buddhist years (2500–2599), validates real Gregorian dates,
 and rejects dates before 2000 or after today in Bangkok. Legacy DDMMYY tabs are
 rejected because the runner writes slash-form tabs only. Confirmation warns that AE
@@ -22,20 +28,24 @@ The separately managed Node runner must stay on. Configure its HTTPS tunnel
 separately; this repository change does not install, start or deploy the bridge,
 tunnel or website. Both endpoints require `Authorization: Bearer <secret>`:
 
-- The website always starts `POST /jobs` with `{ "day": "YYYY-MM-DD", "kind": "both" }`.
-  Started and running responses are `{ id, day, kind: "both", status: "running" }`.
+- The legacy combined runner API still accepts `POST /jobs` with `{ "day": "YYYY-MM-DD", "kind": "both" }`.
+  The CSV-only button uses `{ "day": "YYYY-MM-DD", "kind": "withdraw", "csv": "<UTF-8 report text>" }`.
+  Combined jobs cannot accept a CSV. Update the standalone runner before deploying
+  the CSV button. A malformed CSV returns `422` before starting a job.
+  Started and running responses are `{ id, day, kind, status: "running" }`.
 - `GET /jobs/{uuid}` returns `running`, `partial`, `success` or `error`. A partial
   result includes the bounded withdrawal summary plus either `deposit.status:
   "pending"` when WingClub could not be read, or `deposit.status: "verified"` with
   safe aggregate counts and amounts when WingClub was filtered and compared with AD.
-  Raw rows, names, account numbers, sessions and upstream errors never cross the API.
+  The upload is sent over the gated server-side runner connection. Job responses
+  never include raw rows, names, account numbers, sessions or upstream errors.
   A future fully successful combined job keeps that result shape with
   `deposit.status: "success"`; this is reserved for verified AD writes.
 - For backward compatibility, the runner accepts legacy `{ "day" }` requests as
   `kind: "withdraw"`. Their running response includes that kind and their old success
-  result remains the flat withdrawal object. The new website never starts these jobs.
+  result remains the flat withdrawal object, also used by the CSV import on success.
 
-Both website functions require an unlocked session, validate input, reject redirects,
+All three website functions require an unlocked session, validate input, reject redirects,
 and use a 15-second upstream timeout. Responses use strict discriminated Zod parsing;
 only validated fields are returned. Both combined and nested withdrawal tab names
 must match the requested day. Upstream error text is deliberately replaced with a

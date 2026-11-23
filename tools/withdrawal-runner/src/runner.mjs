@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bangkokDay, sheetTabName } from './lib.mjs';
 import { DEPOSIT_PENDING_MESSAGE, DEPOSIT_VERIFIED_MESSAGE } from './deposits.mjs';
+import { CCPAY_WITHDRAWAL_ACCOUNTS, MAX_CCPAY_CSV_BYTES, parseCcpayDailyCloseCsv } from './ccpay-csv.mjs';
 
 const digest = (value) => createHash('sha256').update(value).digest();
 const reply = (res, status, body) => {
@@ -34,21 +35,31 @@ export function createRunner({ secret, run, now = () => new Date() }) {
       }
       if (req.method !== 'POST' || req.url !== '/jobs') { req.resume(); return reply(res, 404, { error: 'Not found' }); }
       if (!req.headers['content-type']?.startsWith('application/json')) { req.resume(); return reply(res, 415, { error: 'JSON required' }); }
-      let body = '';
+      const chunks = [];
+      let bytes = 0;
       for await (const chunk of req) {
-        body += chunk.toString('utf8');
-        if (Buffer.byteLength(body) > 1024) return reply(res, 413, { error: 'Request too large' });
+        bytes += chunk.length;
+        if (bytes > MAX_CCPAY_CSV_BYTES * 6 + 1024) return reply(res, 413, { error: 'Request too large' });
+        chunks.push(chunk);
       }
-      let day, kind;
+      let day, kind, input, csvReport;
       try {
-        const input = JSON.parse(body);
-        if (!input || typeof input !== 'object' || !Object.keys(input).every((key) => key === 'day' || key === 'kind') || typeof input.day !== 'string') throw new Error();
+        input = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, bytes)));
+        if (!input || typeof input !== 'object' || !Object.keys(input).every((key) => key === 'day' || key === 'kind' || key === 'csv') || typeof input.day !== 'string') throw new Error();
         day = input.day;
         kind = input.kind ?? 'withdraw';
         if (kind !== 'withdraw' && kind !== 'both') throw new Error();
         sheetTabName(day);
         if (day < '2000-01-01' || day > bangkokDay(now())) throw new Error();
       } catch { return reply(res, 400, { error: 'Invalid day or kind' }); }
+      if (Object.hasOwn(input, 'csv')) {
+        if (input.kind !== 'withdraw') return reply(res, 400, { error: 'CSV requires a withdrawal-only job' });
+        try {
+          csvReport = parseCcpayDailyCloseCsv(input.csv, day);
+          if (csvReport.accounts.length !== CCPAY_WITHDRAWAL_ACCOUNTS) throw new Error('Unexpected number of CCPay withdrawal accounts');
+        }
+        catch { return reply(res, 422, { error: 'Invalid CCPay CSV' }); }
+      } else if (bytes > 1024) { return reply(res, 413, { error: 'Request too large' }); }
       if (active) return reply(res, 409, { error: 'Sync already running; wait for completion.' });
       // Keep a bounded recent history; jobs contain counts, never account/session data.
       while (jobs.size >= 100) jobs.delete(jobs.keys().next().value);
@@ -56,7 +67,7 @@ export function createRunner({ secret, run, now = () => new Date() }) {
       jobs.set(job.id, job);
       active = true;
       reply(res, 202, job);
-      Promise.resolve().then(() => run({ day, kind })).then((report) => {
+      Promise.resolve().then(() => run(csvReport ? { day, kind, csvReport } : { day, kind })).then((report) => {
         if (kind === 'both') {
           if (!report.deposit || !['pending', 'verified', 'success'].includes(report.deposit.status)) throw new Error('Invalid deposit result');
           const withdrawal = Object.fromEntries(['matchedAccounts', 'changedAccounts', 'totalAmount', 'otherSheetAccountsNotInCcpay', 'tabName'].map((key) => [key, report.withdrawal[key]]));

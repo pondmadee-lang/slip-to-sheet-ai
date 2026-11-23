@@ -1,8 +1,8 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ gate: vi.fn(), start: vi.fn(), read: vi.fn() }));
+const mocks = vi.hoisted(() => ({ gate: vi.fn(), start: vi.fn(), read: vi.fn(), csv: vi.fn() }));
 vi.mock("./gate.functions", () => ({ requireUnlocked: mocks.gate }));
-vi.mock("./withdrawal.server", () => ({ startWithdrawal: mocks.start, readWithdrawal: mocks.read }));
+vi.mock("./withdrawal.server", () => ({ startWithdrawal: mocks.start, readWithdrawal: mocks.read, startCcpayImport: mocks.csv }));
 // Execute the attached middleware chain, rather than merely inspecting its source.
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -19,14 +19,16 @@ vi.mock("@tanstack/react-start", () => ({
     return builder;
   },
 }));
-import { getWithdrawalSync, startWithdrawalSync } from "./withdrawal.functions";
+import { getWithdrawalSync, startCcpayCsvImport, startWithdrawalSync } from "./withdrawal.functions";
 
 beforeEach(() => { vi.clearAllMocks(); mocks.gate.mockResolvedValue(undefined); });
-it("rejects locked sessions for both endpoints before calling the proxy", async () => {
+it("rejects locked sessions for all endpoints before calling the proxy", async () => {
   mocks.gate.mockRejectedValue(new Error("locked"));
   await expect(startWithdrawalSync({ data: { tab: "29/02/67" } })).rejects.toThrow("locked");
   await expect(getWithdrawalSync({ data: { tab: "29/02/67", id: "a0f50b45-593b-43aa-b795-90952b83b233" } })).rejects.toThrow("locked");
-  expect(mocks.gate).toHaveBeenCalledTimes(2);
+  await expect(startCcpayCsvImport({ data: { tab: "29/02/67", csv: "file" } })).rejects.toThrow("locked");
+  expect(mocks.gate).toHaveBeenCalledTimes(3);
+  expect(mocks.csv).not.toHaveBeenCalled();
   expect(mocks.start).not.toHaveBeenCalled();
   expect(mocks.read).not.toHaveBeenCalled();
 });

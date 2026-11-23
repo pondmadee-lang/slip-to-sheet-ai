@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { withdrawalDay, WITHDRAWAL_UNCERTAIN, DEPOSIT_PENDING_MESSAGE, DEPOSIT_VERIFIED_MESSAGE } from "./withdrawal";
-import { readWithdrawal, startWithdrawal } from "./withdrawal.server";
+import { readWithdrawal, startCcpayImport, startWithdrawal } from "./withdrawal.server";
 
 const id = "a0f50b45-593b-43aa-b795-90952b83b233";
 const running = { id, day: "2024-02-29", kind: "both", status: "running" };
@@ -54,6 +54,23 @@ describe("withdrawal proxy", () => {
       headers: { Authorization: `Bearer ${"x".repeat(32)}`, "Content-Type": "application/json" },
       signal: expect.any(AbortSignal),
     }));
+  });
+  it("forwards a bounded CSV to the runner and handles rejection without echoing data", async () => {
+    const fetcher = setup();
+    const csv = 'สรุปวัน,2024-02-29\n';
+    const json = vi.fn().mockResolvedValue({ private: csv });
+    fetcher.mockResolvedValue({ ok: false, status: 422, json });
+    await expect(startCcpayImport({ tab: "29/02/67", csv })).resolves.toEqual({ status: "invalid-csv" });
+    expect(fetcher).toHaveBeenCalledWith("https://runner.example.com/jobs", expect.objectContaining({ body: JSON.stringify({ day: "2024-02-29", kind: "withdraw", csv }) }));
+    expect(json).not.toHaveBeenCalled();
+    fetcher.mockClear();
+    await expect(startCcpayImport({ tab: "29/02/67", csv: "ก".repeat(50_000) })).rejects.toThrow();
+    expect(fetcher).not.toHaveBeenCalled();
+    fetcher.mockResolvedValue({ ok: true, json: async () => running });
+    await expect(startCcpayImport({ tab: "29/02/67", csv })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
+    const withdrawalOnly = { ...running, kind: "withdraw" };
+    fetcher.mockResolvedValue({ ok: true, json: async () => withdrawalOnly });
+    await expect(startCcpayImport({ tab: "29/02/67", csv })).resolves.toEqual(withdrawalOnly);
   });
   it.each(["http://runner.test", "https://u:p@runner.test", "https://runner.test/jobs", "https://runner.test/?x=1", "https://runner.test/#x", "https://runner.test/a/..", "https://runner.test/?", "https://runner.test/#"])("rejects non-origin URL %s before fetch", async (url) => {
     const fetcher = setup(); vi.stubEnv("WITHDRAWAL_RUNNER_URL", url);
@@ -138,9 +155,9 @@ describe("withdrawal proxy", () => {
     await vi.advanceTimersByTimeAsync(15_000); await promise;
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
-  it("attaches requireUnlocked to both server functions", () => {
+  it("attaches requireUnlocked to all server functions", () => {
     const source = readFileSync("src/lib/withdrawal.functions.ts", "utf8");
-    expect(source.match(/\.middleware\(\[requireUnlocked\]\)/g)).toHaveLength(2);
-    expect(source.match(/\.inputValidator\(/g)).toHaveLength(2);
+    expect(source.match(/\.middleware\(\[requireUnlocked\]\)/g)).toHaveLength(3);
+    expect(source.match(/\.inputValidator\(/g)).toHaveLength(3);
   });
 });

@@ -23,6 +23,10 @@ export const withdrawalInput = z.object({ tab: z.string().max(8).refine((tab) =>
   try { withdrawalDay(tab); return true; } catch { return false; }
 }, "วันที่ไม่ถูกต้อง หรือเป็นวันอนาคต") });
 export const withdrawalStatusInput = withdrawalInput.extend({ id: z.string().uuid() });
+export const MAX_CCPAY_CSV_BYTES = 128 * 1024;
+export const ccpayCsvImportInput = withdrawalInput.extend({
+  csv: z.string().min(1).max(MAX_CCPAY_CSV_BYTES).refine((csv) => new TextEncoder().encode(csv).length <= MAX_CCPAY_CSV_BYTES),
+});
 const daySchema = z.string().refine(validDay);
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 export const DEPOSIT_PENDING_MESSAGE = "ยังตรวจสอบยอดฝากจาก WingClub ไม่สำเร็จ จึงไม่เขียนคอลัมน์ AD กรุณาตรวจ session และ log ในเครื่อง";
