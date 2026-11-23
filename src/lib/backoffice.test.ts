@@ -118,3 +118,29 @@ describe("withdraw bookmark credit cut", () => {
     expect(aggregate(r, accounts).totals).toEqual([expect.objectContaining({ amount: 200 })]);
   });
 });
+
+describe("withdrawal bookmarklet capture date", () => {
+  it.each([
+    [["2026-10-16", "2026-10-16"], "2026-10-16"],
+    [["2026-10-16", "2026-10-17"], undefined],
+  ] as const)("only marks a single-day report for auto-save (%j)", (days, expected) => {
+    const headers = ["Datetime", "โอนจากธนาคาร", "ยอดโอนได้"];
+    const rows = days.map((day) => [day + " 10:00:00", "BBL/Example/1234567890", "200"]);
+    const table = {
+      rows,
+      querySelectorAll: (selector: string) => selector === "thead th"
+        ? headers.map((innerText) => ({ innerText }))
+        : rows.map((row) => ({ cells: row.map((innerText) => ({ innerText })) })),
+    };
+    const document = { title: "รายการถอน", querySelectorAll: () => [table], querySelector: () => null };
+    let copied = "";
+    const run = new Function("document", "window", "navigator", "alert", WB.replace(/^javascript:/, ""));
+    run(document, { isSecureContext: true }, { clipboard: { writeText: (value: string) => {
+      copied = value;
+      return Promise.resolve();
+    } } }, () => {});
+    const result = JSON.parse(copied);
+    expect(result.withdrawalDay).toBe(expected);
+    expect(result.capturedAt).toBeGreaterThan(0);
+  });
+});
