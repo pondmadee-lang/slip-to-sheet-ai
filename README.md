@@ -1,12 +1,14 @@
-# Withdrawal sync (website integration)
+# Combined deposit-withdrawal sync (website integration)
 
-The home page **ซิงค์รายการถอน** control submits the selected daily tab, not today's date.
+The home page **ซิงค์ฝาก-ถอน** control submits the selected daily tab, not today's date.
 It accepts DD/MM/YY Buddhist years (2500–2599), validates real Gregorian dates,
 and rejects dates before 2000 or after today in Bangkok. Legacy DDMMYY tabs are
-rejected because the runner writes slash-form tabs only. Confirmation warns
-that matching accounts' AE withdrawal amounts will be overwritten; other accounts
-retain their amounts. Success reports matched/changed counts, total amount and
-retained account count, then refreshes dashboard and daily summary queries.
+rejected because the runner writes slash-form tabs only. Confirmation warns that AE
+withdrawals are written while WingClub deposits are read and compared with AD.
+**AD is still read-only:** a verified deposit result reports counts/totals/differences,
+but the runner does not write AD until the dry-run findings have been reviewed.
+WingClub's `/amb/summary/withdraw` page is deliberately not used; CCPay
+`daily-close → botOut.amount` remains the withdrawal source of truth.
 
 Configure these **server-only** environment variables on the website host (never
 prefix with `VITE_`):
@@ -20,22 +22,33 @@ The separately managed Node runner must stay on. Configure its HTTPS tunnel
 separately; this repository change does not install, start or deploy the bridge,
 tunnel or website. Both endpoints require `Authorization: Bearer <secret>`:
 
-- `POST /jobs` with `{ "day": "YYYY-MM-DD" }` returns `{ id, day, status: "running" }`.
-- `GET /jobs/{uuid}` returns `{ id, day, status: "running" | "success" | "error" }`.
-  Success includes `result: { matchedAccounts, changedAccounts, totalAmount,
-  otherSheetAccountsNotInCcpay, tabName }`. Counts are nonnegative integers,
-  `otherSheetAccountsNotInCcpay` is the retained-account **count**, totalAmount is a
-  nonnegative finite number, and tabName must represent the requested day.
+- The website always starts `POST /jobs` with `{ "day": "YYYY-MM-DD", "kind": "both" }`.
+  Started and running responses are `{ id, day, kind: "both", status: "running" }`.
+- `GET /jobs/{uuid}` returns `running`, `partial`, `success` or `error`. A partial
+  result includes the bounded withdrawal summary plus either `deposit.status:
+  "pending"` when WingClub could not be read, or `deposit.status: "verified"` with
+  safe aggregate counts and amounts when WingClub was filtered and compared with AD.
+  Raw rows, names, account numbers, sessions and upstream errors never cross the API.
+  A future fully successful combined job keeps that result shape with
+  `deposit.status: "success"`; this is reserved for verified AD writes.
+- For backward compatibility, the runner accepts legacy `{ "day" }` requests as
+  `kind: "withdraw"`. Their running response includes that kind and their old success
+  result remains the flat withdrawal object. The new website never starts these jobs.
 
-Both website functions require an unlocked session, validate input, reject
-redirects, and use a 15-second upstream timeout. Only validated response fields
-are returned; upstream error text is deliberately replaced with a generic message
-to avoid leaking credentials. Polling runs every 3 seconds for at most 10 minutes,
-with no automatic retries. Stopping observation/unmounting does **not** cancel the
-runner. On failure, cancellation or timeout, the start control remains locked for
-that mounted page: inspect the job on the runner and AE in the sheet before
-reloading and explicitly starting again. The ref guard prevents duplicate clicks
-in this page only; the bridge must enforce concurrency safety across tabs/users.
+Both website functions require an unlocked session, validate input, reject redirects,
+and use a 15-second upstream timeout. Responses use strict discriminated Zod parsing;
+only validated fields are returned. Both combined and nested withdrawal tab names
+must match the requested day. Upstream error text is deliberately replaced with a
+generic message to avoid leaking credentials. Polling runs every 3 seconds for at
+most 10 minutes, with no automatic retries. Partial completion refreshes dashboard
+and daily summary queries and unlocks the start button because withdrawal completion
+is known. A verified deposit displays aggregate comparison results but still warns
+that AD was not written; inspect AE, AD and the runner before starting again.
+Stopping observation/unmounting does **not** cancel the runner. On failure,
+cancellation or timeout, the start control remains locked for that mounted page:
+inspect the job on the runner and AE/AD in the sheet before reloading and explicitly
+starting again. The ref guard prevents duplicate clicks in this page only; the bridge
+must enforce concurrency safety across tabs/users.
 
 # Slip To Sheet AI
 

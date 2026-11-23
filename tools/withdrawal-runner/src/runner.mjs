@@ -3,11 +3,20 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bangkokDay, sheetTabName } from './lib.mjs';
+import { DEPOSIT_PENDING_MESSAGE, DEPOSIT_VERIFIED_MESSAGE } from './deposits.mjs';
 
 const digest = (value) => createHash('sha256').update(value).digest();
 const reply = (res, status, body) => {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   res.end(JSON.stringify(body));
+};
+const count = (value) => {
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error('Invalid deposit count');
+  return value;
+};
+const amount = (value) => {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > Number.MAX_SAFE_INTEGER) throw new Error('Invalid deposit amount');
+  return value;
 };
 
 export function createRunner({ secret, run, now = () => new Date() }) {
@@ -30,24 +39,63 @@ export function createRunner({ secret, run, now = () => new Date() }) {
         body += chunk.toString('utf8');
         if (Buffer.byteLength(body) > 1024) return reply(res, 413, { error: 'Request too large' });
       }
-      let day;
+      let day, kind;
       try {
         const input = JSON.parse(body);
-        if (!input || typeof input !== 'object' || Object.keys(input).length !== 1 || typeof input.day !== 'string') throw new Error();
+        if (!input || typeof input !== 'object' || !Object.keys(input).every((key) => key === 'day' || key === 'kind') || typeof input.day !== 'string') throw new Error();
         day = input.day;
+        kind = input.kind ?? 'withdraw';
+        if (kind !== 'withdraw' && kind !== 'both') throw new Error();
         sheetTabName(day);
         if (day < '2000-01-01' || day > bangkokDay(now())) throw new Error();
-      } catch { return reply(res, 400, { error: 'Invalid day' }); }
+      } catch { return reply(res, 400, { error: 'Invalid day or kind' }); }
       if (active) return reply(res, 409, { error: 'Sync already running; wait for completion.' });
       // Keep a bounded recent history; jobs contain counts, never account/session data.
       while (jobs.size >= 100) jobs.delete(jobs.keys().next().value);
-      const job = { id: randomUUID(), day, status: 'running' };
+      const job = { id: randomUUID(), day, kind, status: 'running' };
       jobs.set(job.id, job);
       active = true;
       reply(res, 202, job);
-      Promise.resolve().then(() => run({ day })).then((report) => {
-        job.result = Object.fromEntries(['matchedAccounts', 'changedAccounts', 'totalAmount', 'otherSheetAccountsNotInCcpay', 'tabName'].map((key) => [key, report[key]]));
-        job.status = 'success';
+      Promise.resolve().then(() => run({ day, kind })).then((report) => {
+        if (kind === 'both') {
+          if (!report.deposit || !['pending', 'verified', 'success'].includes(report.deposit.status)) throw new Error('Invalid deposit result');
+          const withdrawal = Object.fromEntries(['matchedAccounts', 'changedAccounts', 'totalAmount', 'otherSheetAccountsNotInCcpay', 'tabName'].map((key) => [key, report.withdrawal[key]]));
+          let deposit;
+          if (report.deposit.status === 'pending') {
+            deposit = { status: 'pending', message: DEPOSIT_PENDING_MESSAGE };
+          } else if (report.deposit.status === 'verified') {
+            deposit = {
+              status: 'verified', message: DEPOSIT_VERIFIED_MESSAGE,
+              matchedAccounts: count(report.deposit.matchedAccounts),
+              changedAccounts: count(report.deposit.changedAccounts),
+              totalAmount: amount(report.deposit.totalAmount),
+              matchedAmount: amount(report.deposit.matchedAmount),
+              normalTransactionCount: count(report.deposit.normalTransactionCount),
+              unmatchedSourceAccounts: count(report.deposit.unmatchedSourceAccounts),
+              otherSheetAccountsWithoutDeposits: count(report.deposit.otherSheetAccountsWithoutDeposits),
+              nameMismatchAccounts: count(report.deposit.nameMismatchAccounts),
+              unmappedBankDirectoryAccounts: count(report.deposit.unmappedBankDirectoryAccounts),
+              floatingCount: count(report.deposit.floatingCount),
+              floatingAmount: amount(report.deposit.floatingAmount),
+              anomalousRows: count(report.deposit.anomalousRows),
+              excludedBonusRows: count(report.deposit.excludedBonusRows),
+              excludedOutsideDayRows: count(report.deposit.excludedOutsideDayRows),
+            };
+            if (deposit.changedAccounts > deposit.matchedAccounts || deposit.nameMismatchAccounts > deposit.matchedAccounts || deposit.matchedAmount > deposit.totalAmount + 0.001) {
+              throw new Error('Invalid verified deposit summary');
+            }
+          } else {
+            deposit = { status: 'success' };
+          }
+          job.result = {
+            kind: 'both', tabName: report.tabName, withdrawal,
+            deposit,
+          };
+          job.status = report.deposit.status === 'success' ? 'success' : 'partial';
+        } else {
+          job.result = Object.fromEntries(['matchedAccounts', 'changedAccounts', 'totalAmount', 'otherSheetAccountsNotInCcpay', 'tabName'].map((key) => [key, report[key]]));
+          job.status = 'success';
+        }
       }).catch(() => {
         job.status = 'error';
         job.error = 'ซิงค์ไม่สำเร็จ อาจมีการเขียนบางส่วนแล้ว โปรดตรวจ .logs/latest.json และ .auth/sync.lock ในเครื่องก่อนลองใหม่';
