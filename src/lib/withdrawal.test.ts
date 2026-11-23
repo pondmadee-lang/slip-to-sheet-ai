@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { withdrawalDay, WITHDRAWAL_UNCERTAIN } from "./withdrawal";
+import { withdrawalDay, WITHDRAWAL_UNCERTAIN, DEPOSIT_PENDING_MESSAGE } from "./withdrawal";
 import { readWithdrawal, startWithdrawal } from "./withdrawal.server";
 
 const id = "a0f50b45-593b-43aa-b795-90952b83b233";
-const running = { id, day: "2024-02-29", status: "running" };
+const running = { id, day: "2024-02-29", kind: "both", status: "running" };
 function setup(body: unknown = running) {
   vi.stubEnv("WITHDRAWAL_RUNNER_URL", "https://runner.example.com/");
   vi.stubEnv("WITHDRAWAL_RUNNER_SECRET", "x".repeat(32));
@@ -46,11 +46,11 @@ describe("withdrawal proxy", () => {
     setup({ ...running, id: "b0f50b45-593b-43aa-b795-90952b83b233" });
     await expect(readWithdrawal({ tab: "29/02/67", id })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
   });
-  it("posts only selected day and keeps authorization server-side", async () => {
+  it("posts only the selected day with kind both and keeps authorization server-side", async () => {
     const fetcher = setup({ ...running, secret: "private" });
     expect(await startWithdrawal({ tab: "29/02/67" })).toEqual(running);
     expect(fetcher).toHaveBeenCalledWith("https://runner.example.com/jobs", expect.objectContaining({
-      method: "POST", redirect: "error", body: '{"day":"2024-02-29"}',
+      method: "POST", redirect: "error", body: '{"day":"2024-02-29","kind":"both"}',
       headers: { Authorization: `Bearer ${"x".repeat(32)}`, "Content-Type": "application/json" },
       signal: expect.any(AbortSignal),
     }));
@@ -67,20 +67,48 @@ describe("withdrawal proxy", () => {
     await expect(startWithdrawal({ tab: "31/02/67" })).rejects.toThrow();
     expect(fetcher).not.toHaveBeenCalled();
   });
-  it("validates status identity and result, strips upstream error text", async () => {
+  it("validates legacy status identity and result, strips upstream error text", async () => {
     setup({ ...running, status: "error", error: "Bearer private", secret: "private" });
     expect(await readWithdrawal({ tab: "29/02/67", id })).toEqual({ ...running, status: "error" });
-    for (const body of [{ ...running, day: "2024-03-01" }, { ...running, id: "bad" }, { ...running, status: "success" }]) {
+    for (const body of [{ ...running, day: "2024-03-01" }, { ...running, id: "bad" }, { ...running, status: "success" }, { ...running, kind: "withdraw" }]) {
+      setup(body);
+      if (body.kind === "withdraw") await expect(startWithdrawal({ tab: "29/02/67" })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
+      else await expect(readWithdrawal({ tab: "29/02/67", id })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
+    }
+    const result = { matchedAccounts: 2, changedAccounts: 1, totalAmount: 500, otherSheetAccountsNotInCcpay: 3, tabName: "29/02/67" };
+    const legacy = { ...running, kind: "withdraw" };
+    setup({ ...legacy, status: "success", result: { ...result, secret: "private" } });
+    expect(await readWithdrawal({ tab: "29/02/67", id })).toEqual({ ...legacy, status: "success", result });
+    for (const override of [{ totalAmount: -1 }, { changedAccounts: 3 }, { tabName: "28/02/67" }, { matchedAccounts: 1.5 }]) {
+      setup({ ...legacy, status: "success", result: { ...result, ...override } });
+      await expect(readWithdrawal({ tab: "29/02/67", id })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
+    }
+  });
+  it("accepts only a consistent partial both result with the exact safe pending message", async () => {
+    const withdrawal = { matchedAccounts: 2, changedAccounts: 1, totalAmount: 500, otherSheetAccountsNotInCcpay: 3, tabName: "29/02/67" };
+    const result = {
+      kind: "both", tabName: "29/02/67", withdrawal,
+      deposit: { status: "pending", message: DEPOSIT_PENDING_MESSAGE },
+    };
+    setup({ ...running, status: "partial", result: { ...result, secret: "private" } });
+    expect(await readWithdrawal({ tab: "29/02/67", id })).toEqual({ ...running, status: "partial", result });
+    const invalid = [
+      { ...running, kind: "withdraw", status: "partial", result },
+      { ...running, status: "success", result },
+      { ...running, status: "partial", result: { ...result, kind: "withdraw" } },
+      { ...running, status: "partial", result: { ...result, tabName: "28/02/67" } },
+      { ...running, status: "partial", result: { ...result, withdrawal: { ...withdrawal, tabName: "28/02/67" } } },
+      { ...running, status: "partial", result: { ...result, deposit: { status: "pending", message: "private" } } },
+      { ...running, status: "partial", result: { ...result, deposit: { status: "success" } } },
+    ];
+    for (const body of invalid) {
       setup(body);
       await expect(readWithdrawal({ tab: "29/02/67", id })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
     }
-    const result = { matchedAccounts: 2, changedAccounts: 1, totalAmount: 500, otherSheetAccountsNotInCcpay: 3, tabName: "29/02/67" };
-    setup({ ...running, status: "success", result: { ...result, secret: "private" } });
-    expect(await readWithdrawal({ tab: "29/02/67", id })).toEqual({ ...running, status: "success", result });
-    for (const override of [{ totalAmount: -1 }, { changedAccounts: 3 }, { tabName: "28/02/67" }, { matchedAccounts: 1.5 }]) {
-      setup({ ...running, status: "success", result: { ...result, ...override } });
-      await expect(readWithdrawal({ tab: "29/02/67", id })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
-    }
+    setup({ ...running, status: "success", result: { ...result, deposit: { status: "success" } } });
+    expect(await readWithdrawal({ tab: "29/02/67", id })).toEqual({
+      ...running, status: "success", result: { ...result, deposit: { status: "success" } },
+    });
   });
   it("sanitizes network errors and aborts timed-out requests without retry", async () => {
     vi.useFakeTimers(); const fetcher = setup();

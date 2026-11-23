@@ -6,9 +6,11 @@ import { fetchDailyClose } from './ccpay.mjs';
 import { buildPlan, previousBangkokDay, sheetTabName } from './lib.mjs';
 import { fetchSheetRows, writeAndVerifyUpdates } from './sheets.mjs';
 import { acquireLock } from './lock.mjs';
+import { runDepositSync } from './deposits.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export async function runSync({ day = previousBangkokDay(), dryRun = false } = {}) {
+export async function runSync({ day = previousBangkokDay(), dryRun = false, kind = 'withdraw' } = {}) {
+if (kind !== 'withdraw' && kind !== 'both') throw new Error('Invalid sync kind');
 const config = JSON.parse(await readFile(resolve(root, 'config.json'), 'utf8'));
 if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('--day must use YYYY-MM-DD');
 const tabName = sheetTabName(day);
@@ -60,6 +62,19 @@ try {
   await context.storageState({ path: statePath });
   report.status = dryRun ? 'dry-run-ok' : 'success';
   report.finishedAt = new Date().toISOString();
+  const withdrawal = {
+    tabName,
+    matchedAccounts: report.matchedAccounts,
+    changedAccounts: report.changedAccounts,
+    otherSheetAccountsNotInCcpay: report.otherSheetAccountsNotInCcpay,
+    totalAmount: report.totalAmount,
+  };
+  if (kind === 'both') {
+    report.deposit = await runDepositSync({ day, dryRun, config });
+    report.combinedStatus = report.deposit.status === 'success' ? report.status : 'partial';
+    await writeFile(resolve(root, '.logs/latest-combined.json'), JSON.stringify(report, null, 2));
+    return { kind, withdrawal, deposit: report.deposit, tabName };
+  }
   await writeFile(resolve(root, '.logs/latest.json'), JSON.stringify(report, null, 2));
   await writeFile(resolve(root, `.logs/${report.status}-${day}.json`), JSON.stringify(report, null, 2));
   return report;

@@ -11,15 +11,15 @@ function config() {
   } catch { throw new Error("ยังไม่ได้ตั้งค่าการเชื่อมต่อ withdrawal runner อย่างถูกต้อง"); }
 }
 
-async function request(path: string, day?: string): Promise<unknown> {
+async function request(path: string, start?: { day: string; kind: "both" }): Promise<unknown> {
   const { origin, secret } = config();
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15_000);
   try {
     const response = await fetch(`${origin}${path}`, {
-      method: day ? "POST" : "GET", redirect: "error", signal: controller.signal,
+      method: start ? "POST" : "GET", redirect: "error", signal: controller.signal,
       headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
-      ...(day ? { body: JSON.stringify({ day }) } : {}),
+      ...(start ? { body: JSON.stringify(start) } : {}),
       cache: "no-store",
     });
     if (!response.ok) throw new Error();
@@ -31,9 +31,9 @@ async function request(path: string, day?: string): Promise<unknown> {
 export async function startWithdrawal(input: unknown) {
   const { tab } = withdrawalInput.parse(input);
   const day = withdrawalDay(tab);
-  const raw = await request("/jobs", day);
+  const raw = await request("/jobs", { day, kind: "both" });
   const parsed = withdrawalStarted.safeParse(raw);
-  if (!parsed.success || parsed.data.day !== day) throw new Error(WITHDRAWAL_UNCERTAIN);
+  if (!parsed.success || parsed.data.day !== day || parsed.data.kind !== "both") throw new Error(WITHDRAWAL_UNCERTAIN);
   return parsed.data;
 }
 
@@ -44,9 +44,12 @@ export async function readWithdrawal(input: unknown) {
   const parsed = withdrawalJob.safeParse(raw);
   if (!parsed.success || parsed.data.id !== id || parsed.data.day !== day) throw new Error(WITHDRAWAL_UNCERTAIN);
   const job = parsed.data;
-  if (job.status === "success") {
-    try { if (withdrawalDay(job.result.tabName) !== day) throw new Error(); }
-    catch { throw new Error(WITHDRAWAL_UNCERTAIN); }
+  if (job.status === "success" || job.status === "partial") {
+    try {
+      const result = "withdrawal" in job.result ? job.result : null;
+      const tabNames = result ? [result.tabName, result.withdrawal.tabName] : [job.result.tabName];
+      if (tabNames.some((tabName) => withdrawalDay(tabName) !== day)) throw new Error();
+    } catch { throw new Error(WITHDRAWAL_UNCERTAIN); }
   }
   return job;
 }
