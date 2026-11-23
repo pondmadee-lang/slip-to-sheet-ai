@@ -1,0 +1,99 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { withdrawalDay, WITHDRAWAL_UNCERTAIN } from "./withdrawal";
+import { readWithdrawal, startWithdrawal } from "./withdrawal.server";
+
+const id = "a0f50b45-593b-43aa-b795-90952b83b233";
+const running = { id, day: "2024-02-29", status: "running" };
+function setup(body: unknown = running) {
+  vi.stubEnv("WITHDRAWAL_RUNNER_URL", "https://runner.example.com/");
+  vi.stubEnv("WITHDRAWAL_RUNNER_SECRET", "x".repeat(32));
+  const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => body });
+  vi.stubGlobal("fetch", fetcher);
+  return fetcher;
+}
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+describe("withdrawal date", () => {
+  it("converts BE tabs, rejecting legacy tabs and invalid or pre-2000 dates", () => {
+    expect(withdrawalDay("29/02/67")).toBe("2024-02-29");
+    expect(withdrawalDay("01/01/43")).toBe("2000-01-01");
+    for (const tab of ["290267", "31/12/42", "29/02/66", "31/04/67", "00/01/67", "01/13/67", "1/2/67", "summary"]) expect(() => withdrawalDay(tab)).toThrow();
+  });
+  it("uses Bangkok midnight for future rejection", () => {
+    expect(() => withdrawalDay("01/03/67", new Date("2024-02-29T16:59:59Z"))).toThrow();
+    expect(withdrawalDay("01/03/67", new Date("2024-02-29T17:00:00Z"))).toBe("2024-03-01");
+  });
+});
+
+describe("withdrawal proxy", () => {
+  it.each(["WITHDRAWAL_RUNNER_URL", "WITHDRAWAL_RUNNER_SECRET"])("rejects missing %s before fetch", async (key) => {
+    const fetcher = setup(); vi.stubEnv(key, undefined);
+    await expect(startWithdrawal({ tab: "29/02/67" })).rejects.toThrow();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("rejects HTTP redirects without returning their body", async () => {
+    const fetcher = setup();
+    const json = vi.fn().mockResolvedValue({ secret: "private" });
+    fetcher.mockResolvedValue({ ok: false, status: 302, json });
+    await expect(startWithdrawal({ tab: "29/02/67" })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
+    expect(json).not.toHaveBeenCalled(); expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ redirect: "error" }));
+  });
+  it("rejects mismatched start days and valid but mismatched status UUIDs", async () => {
+    setup({ ...running, day: "2024-02-28" });
+    await expect(startWithdrawal({ tab: "29/02/67" })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
+    setup({ ...running, id: "b0f50b45-593b-43aa-b795-90952b83b233" });
+    await expect(readWithdrawal({ tab: "29/02/67", id })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
+  });
+  it("posts only selected day and keeps authorization server-side", async () => {
+    const fetcher = setup({ ...running, secret: "private" });
+    expect(await startWithdrawal({ tab: "29/02/67" })).toEqual(running);
+    expect(fetcher).toHaveBeenCalledWith("https://runner.example.com/jobs", expect.objectContaining({
+      method: "POST", redirect: "error", body: '{"day":"2024-02-29"}',
+      headers: { Authorization: `Bearer ${"x".repeat(32)}`, "Content-Type": "application/json" },
+      signal: expect.any(AbortSignal),
+    }));
+  });
+  it.each(["http://runner.test", "https://u:p@runner.test", "https://runner.test/jobs", "https://runner.test/?x=1", "https://runner.test/#x", "https://runner.test/a/..", "https://runner.test/?", "https://runner.test/#"])("rejects non-origin URL %s before fetch", async (url) => {
+    const fetcher = setup(); vi.stubEnv("WITHDRAWAL_RUNNER_URL", url);
+    await expect(startWithdrawal({ tab: "29/02/67" })).rejects.toThrow();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("rejects short secrets and invalid inputs before fetch", async () => {
+    const fetcher = setup(); vi.stubEnv("WITHDRAWAL_RUNNER_SECRET", "short");
+    await expect(startWithdrawal({ tab: "29/02/67" })).rejects.toThrow();
+    await expect(readWithdrawal({ tab: "29/02/67", id: "../secrets" })).rejects.toThrow();
+    await expect(startWithdrawal({ tab: "31/02/67" })).rejects.toThrow();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("validates status identity and result, strips upstream error text", async () => {
+    setup({ ...running, status: "error", error: "Bearer private", secret: "private" });
+    expect(await readWithdrawal({ tab: "29/02/67", id })).toEqual({ ...running, status: "error" });
+    for (const body of [{ ...running, day: "2024-03-01" }, { ...running, id: "bad" }, { ...running, status: "success" }]) {
+      setup(body);
+      await expect(readWithdrawal({ tab: "29/02/67", id })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
+    }
+    const result = { matchedAccounts: 2, changedAccounts: 1, totalAmount: 500, otherSheetAccountsNotInCcpay: 3, tabName: "29/02/67" };
+    setup({ ...running, status: "success", result: { ...result, secret: "private" } });
+    expect(await readWithdrawal({ tab: "29/02/67", id })).toEqual({ ...running, status: "success", result });
+    for (const override of [{ totalAmount: -1 }, { changedAccounts: 3 }, { tabName: "28/02/67" }, { matchedAccounts: 1.5 }]) {
+      setup({ ...running, status: "success", result: { ...result, ...override } });
+      await expect(readWithdrawal({ tab: "29/02/67", id })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
+    }
+  });
+  it("sanitizes network errors and aborts timed-out requests without retry", async () => {
+    vi.useFakeTimers(); const fetcher = setup();
+    fetcher.mockImplementation((_url, init) => new Promise((_resolve, reject) => {
+      init.signal.addEventListener("abort", () => reject(new Error("secret URL")));
+    }));
+    const promise = expect(startWithdrawal({ tab: "29/02/67" })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
+    await vi.advanceTimersByTimeAsync(15_000); await promise;
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+  it("attaches requireUnlocked to both server functions", () => {
+    const source = readFileSync("src/lib/withdrawal.functions.ts", "utf8");
+    expect(source.match(/\.middleware\(\[requireUnlocked\]\)/g)).toHaveLength(2);
+    expect(source.match(/\.inputValidator\(/g)).toHaveLength(2);
+  });
+});

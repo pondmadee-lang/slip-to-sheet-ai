@@ -1,0 +1,20 @@
+{
+  "name": "ccpay-withdrawal-sheet-sync",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sync CCPay daily bot withdrawal totals to the matching Google Sheets accounts.",
+  "scripts": {
+    "sync": "node src/sync.mjs",
+    "dry-run": "node src/sync.mjs --dry-run",
+    "login": "node src/login.mjs",
+    "runner": "node --env-file=.env.runner src/runner.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "playwright": "^1.56.1"
+  }
+}
