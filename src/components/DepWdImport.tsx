@@ -8,6 +8,7 @@ import { Bookmark, CheckCircle2, Circle, Download, Loader2, Save, XCircle } from
 import { addCrossDayPending, writeDepWd, writeFloatingImport } from "@/lib/admin.functions";
 import { amtTone, fmtBaht, type MasterAccount } from "@/lib/ledger";
 import { aggregate, BOOKMARKLET, crossDayEntries, DEPOSIT_BOOKMARKLET, filterCrossDay, filterDeposits, importDay, guessKind, type BoKind, type BoPayload } from "@/lib/backoffice";
+import { directBookmarklet } from "@/lib/bo-push";
 import { Button } from "@/components/ui/button";
 
 type Status = "idle" | "saving" | "done" | "error" | "skip";
@@ -168,8 +169,10 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
               <button onClick={() => !running && setOpen(false)} className="rounded-lg border border-border px-3 py-1 text-sm text-muted-foreground hover:bg-accent disabled:opacity-50" disabled={running}>ปิด</button>
             </div>
 
+            <DirectInstall />
+
             <section className="mt-4 rounded-xl border border-border bg-background/50 p-3">
-              <h4 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Bookmark size={15} className="text-primary-soft" />ขั้นที่ 1 · ติดตั้งบุ๊กมาร์ก (ครั้งเดียว)</h4>
+              <h4 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Bookmark size={15} className="text-primary-soft" />วิธีเดิม · คัดลอกแล้วกลับมากดบันทึก</h4>
               <p className="mb-2 text-xs text-muted-foreground">ลากปุ่มด้านล่างไปวางที่แถบบุ๊กมาร์กของเบราว์เซอร์</p>
               <div className="flex flex-wrap gap-2"><BookmarkletLink kind="deposit" /><BookmarkletLink kind="withdraw" /></div>
               <p className="mt-2 text-xs text-muted-foreground">ถ้าลากไม่ได้: คลิกขวาที่แถบบุ๊กมาร์ก → เพิ่มหน้า → ตั้งชื่อ "ดึงไปตารางเทพ" แล้ววางโค้ดนี้ในช่อง URL</p>
@@ -264,7 +267,37 @@ function Box({ kind, text, parsed, onChange, onClear }: { kind: BoKind; text: st
   );
 }
 
+function DirectInstall() {
+  const [origin, setOrigin] = useState("");
+  useEffect(() => setOrigin(window.location.origin), []);
+  return (
+    <section className="mt-4 rounded-xl border border-border bg-background/50 p-3">
+      <h4 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Bookmark size={15} className="text-primary-soft" />บันทึกตรงจากเว็บหลังบ้าน (คลิกเดียว)</h4>
+      <p className="mb-2 text-xs text-muted-foreground">ลากปุ่ม ฝาก และ ถอน ไปไว้ที่แถบบุ๊กมาร์ก เข้าสู่ระบบตารางเทพไว้ แล้วกดปุ่มนั้นบนหน้า WingClub ได้เลย ไม่ต้องกลับมากดบันทึก</p>
+      <div className="flex flex-wrap gap-2">
+        <DirectBookmarkletLink kind="deposit" origin={origin} />
+        <DirectBookmarkletLink kind="withdraw" origin={origin} />
+      </div>
+      <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
+        <li>ลาก "ฝาก" และ "ถอน" ไปที่แถบบุ๊กมาร์กครั้งเดียว ถ้าลากไม่ได้ ให้คัดลอกโค้ดแล้วสร้างบุ๊กมาร์กเอง</li>
+        <li>เปิดหน้ารายการเติมเงิน เลือกวันเดียว กด GO แล้วกดบุ๊กมาร์ก ฝาก — ยอดเข้าคอลัมน์ AD ของแท็บวันนั้นทันที</li>
+        <li>เปิดหน้ารายการถอน เลือกวันเดียว กด GO แล้วกดบุ๊กมาร์ก ถอน — ยอดติดลบเข้าคอลัมน์ AE ของแท็บวันนั้นทันที</li>
+        <li>ผลขึ้นบนหน้า WingClub ถ้ายังไม่เข้าสู่ระบบ ให้ใส่รหัสในหน้าต่างตารางเทพ แล้วกดบุ๊กมาร์กอีกครั้ง</li>
+      </ol>
+      <div className="mt-2 flex flex-wrap gap-2">{(["deposit", "withdraw"] as const).map((kind) => <Button key={kind} variant="outline" size="sm" onClick={() => navigator.clipboard.writeText(directBookmarklet(kind, origin)).then(() => toast.success(kind === "deposit" ? "คัดลอกบุ๊กมาร์กฝากแล้ว" : "คัดลอกบุ๊กมาร์กถอนแล้ว"))}>คัดลอกบุ๊กมาร์ก{kind === "deposit" ? "ฝาก" : "ถอน"}</Button>)}</div>
+    </section>
+  );
+}
+
 // React blocks javascript: hrefs in JSX, so the bookmarklet URL is set directly on the element.
+function DirectBookmarkletLink({ kind, origin }: { kind: BoKind; origin: string }) {
+  const code = directBookmarklet(kind, origin);
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => { ref.current?.setAttribute("href", code); }, [code]);
+  const label = kind === "deposit" ? "ฝาก" : "ถอน";
+  return <a ref={ref} draggable onClick={(e) => { e.preventDefault(); toast.info("ให้ลากปุ่มนี้ไปไว้ที่แถบบุ๊กมาร์ก"); }} className="inline-flex rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">{label}</a>;
+}
+
 function BookmarkletLink({ kind }: { kind: BoKind }) {
   const code = kind === "deposit" ? DEPOSIT_BOOKMARKLET : BOOKMARKLET;
   const ref = useRef<HTMLAnchorElement>(null);
