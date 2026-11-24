@@ -3,9 +3,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Loader2, Lock } from "lucide-react";
 import { unlockSite } from "@/lib/gate.functions";
+import { unlockSearch } from "@/lib/bo-push-route";
 import { LedgerWordmark, PageSticker } from "@/components/PageSticker";
 
 export const Route = createFileRoute("/unlock")({
+  validateSearch: (search: Record<string, unknown>) => unlockSearch(search),
   head: () => ({
     meta: [
       { title: "เข้าสู่ระบบ — ตารางเทพ" },
@@ -22,6 +24,7 @@ export const Route = createFileRoute("/unlock")({
 
 function Unlock() {
   const router = useRouter();
+  const { next } = Route.useSearch();
   const unlock = useServerFn(unlockSite);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -31,7 +34,11 @@ function Unlock() {
     const password = String(new FormData(e.currentTarget).get("password") ?? "");
     try {
       const r = await unlock({ data: { password } });
-      if (r.ok) { await router.invalidate(); await router.navigate({ to: "/" }); }
+      if (r.ok) {
+        await router.invalidate();
+        if (next) window.location.assign(next);
+        else await router.navigate({ to: "/" });
+      }
       else setError(true);
     } finally { setBusy(false); }
   };

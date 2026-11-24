@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountsRouteImport } from './routes/accounts'
+import { Route as BoPushRouteImport } from './routes/bo-push'
 import { Route as ManualRouteImport } from './routes/manual'
 import { Route as MappingRouteImport } from './routes/mapping'
 import { Route as MonitorBankRouteImport } from './routes/monitor-bank'
@@ -26,6 +27,11 @@ const IndexRoute = IndexRouteImport.update({
 const AccountsRoute = AccountsRouteImport.update({
   id: '/accounts',
   path: '/accounts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BoPushRoute = BoPushRouteImport.update({
+  id: '/bo-push',
+  path: '/bo-push',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ManualRoute = ManualRouteImport.update({
@@ -63,6 +69,7 @@ const ApiPublicTelegramWebhookRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
+  '/bo-push': typeof BoPushRoute
   '/manual': typeof ManualRoute
   '/mapping': typeof MappingRoute
   '/monitor-bank': typeof MonitorBankRoute
@@ -73,6 +80,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
+  '/bo-push': typeof BoPushRoute
   '/manual': typeof ManualRoute
   '/mapping': typeof MappingRoute
   '/monitor-bank': typeof MonitorBankRoute
@@ -84,6 +92,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/accounts': typeof AccountsRoute
+  '/bo-push': typeof BoPushRoute
   '/manual': typeof ManualRoute
   '/mapping': typeof MappingRoute
   '/monitor-bank': typeof MonitorBankRoute
@@ -96,6 +105,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/accounts'
+    | '/bo-push'
     | '/manual'
     | '/mapping'
     | '/monitor-bank'
@@ -106,6 +116,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/accounts'
+    | '/bo-push'
     | '/manual'
     | '/mapping'
     | '/monitor-bank'
@@ -116,6 +127,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/accounts'
+    | '/bo-push'
     | '/manual'
     | '/mapping'
     | '/monitor-bank'
@@ -127,6 +139,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountsRoute: typeof AccountsRoute
+  BoPushRoute: typeof BoPushRoute
   ManualRoute: typeof ManualRoute
   MappingRoute: typeof MappingRoute
   MonitorBankRoute: typeof MonitorBankRoute
@@ -149,6 +162,13 @@ declare module '@tanstack/react-router' {
       path: '/accounts'
       fullPath: '/accounts'
       preLoaderRoute: typeof AccountsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bo-push': {
+      id: '/bo-push'
+      path: '/bo-push'
+      fullPath: '/bo-push'
+      preLoaderRoute: typeof BoPushRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/manual': {
@@ -199,6 +219,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountsRoute: AccountsRoute,
+  BoPushRoute: BoPushRoute,
   ManualRoute: ManualRoute,
   MappingRoute: MappingRoute,
   MonitorBankRoute: MonitorBankRoute,

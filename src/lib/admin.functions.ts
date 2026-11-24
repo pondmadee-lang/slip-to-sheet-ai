@@ -3,6 +3,7 @@ import { transactionRef } from "./transaction-snapshot";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUnlocked } from "./gate.functions";
+import { pushInput } from "./bo-push";
 import { accountInput as Acc, accountEditInput } from "./account-input";
 import { restoreClosedInput, deactivateAccountInput } from "./account-input";
 
@@ -69,6 +70,14 @@ export const carryForward = createServerFn({ method: "POST" }).middleware([requi
 export const clearCarry = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({ tab: z.string().max(20).optional() }).parse(d ?? {}))
   .handler(async ({ data }) => (await A()).clearCarry(data.tab));
+
+export const pushDirectImport = createServerFn({ method: "POST" }).middleware([requireUnlocked])
+  .inputValidator((d: unknown) => {
+    const parsed = pushInput.safeParse(d);
+    if (!parsed.success) throw new Error("ข้อมูลจากหน้าเว็บไม่ถูกต้อง — กดบุ๊กมาร์กอีกครั้ง");
+    return parsed.data;
+  })
+  .handler(async ({ data }) => (await import("./bo-push.server")).pushDirectImport(data.kind, data.payload));
 
 export const writeDepWd = createServerFn({ method: "POST" }).middleware([requireUnlocked])
   .inputValidator((d: unknown) => z.object({

@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { isUnlocked } from "@/lib/gate.functions";
+import { boPushNext } from "@/lib/bo-push-route";
 import appCss from "../styles.css?url";
 
 function NotFoundComponent() {
@@ -76,7 +77,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   beforeLoad: async ({ location }) => {
     if (location.pathname === "/unlock") return;
     const { unlocked } = await isUnlocked();
-    if (!unlocked) throw redirect({ to: "/unlock" });
+    if (!unlocked) {
+      const next = boPushNext(location.pathname, location.searchStr);
+      throw next ? redirect({ to: "/unlock", search: { next } }) : redirect({ to: "/unlock" });
+    }
   },
   head: () => ({
     meta: [
