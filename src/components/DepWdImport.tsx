@@ -281,7 +281,7 @@ function DirectInstall() {
       <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
         <li>ลาก "ฝาก" และ "ถอน" ไปที่แถบบุ๊กมาร์กครั้งเดียว ถ้าลากไม่ได้ ให้คัดลอกโค้ดแล้วสร้างบุ๊กมาร์กเอง</li>
         <li>เปิดหน้ารายการเติมเงิน เลือกวันเดียว กด GO แล้วกดบุ๊กมาร์ก ฝาก — ยอดเข้าคอลัมน์ AD ของแท็บวันนั้นทันที</li>
-        <li>เปิดหน้ารายการถอน เลือกวันเดียว กด GO แล้วกดบุ๊กมาร์ก ถอน — ยอดติดลบเข้าคอลัมน์ AE ของแท็บวันนั้นทันที</li>
+        <li>เปิดหน้ารายการถอน เลือกวันเดียว กด GO แล้วกดบุ๊กมาร์ก ถอน — ยอดถอนติดลบเข้าคอลัมน์ AE ของแท็บวันนั้น แถว CC2PAY ไม่ถูกเขียนเพราะนำเข้าจาก CSV แล้ว</li>
         <li>ผลขึ้นบนหน้า WingClub ถ้ายังไม่เข้าสู่ระบบ ให้ใส่รหัสในหน้าต่างตารางเทพ แล้วกดบุ๊กมาร์กอีกครั้ง</li>
       </ol>
       <div className="mt-2 flex flex-wrap gap-2">{(["deposit", "withdraw"] as const).map((kind) => <Button key={kind} variant="outline" size="sm" onClick={() => navigator.clipboard.writeText(directBookmarklet(kind, origin)).then(() => toast.success(kind === "deposit" ? "คัดลอกบุ๊กมาร์กฝากแล้ว" : "คัดลอกบุ๊กมาร์กถอนแล้ว"))}>คัดลอกบุ๊กมาร์ก{kind === "deposit" ? "ฝาก" : "ถอน"}</Button>)}</div>

@@ -1,5 +1,5 @@
 // Pure parsing of rows copied from the back-office site (bookmarklet) into per-account deposit/withdraw totals.
-import { normalizeBank, toNum, type MasterAccount } from "./ledger";
+import { BANK_ALIASES, normalizeBank, toNum, type MasterAccount } from "./ledger";
 
 export type CrossDayItem = { xferDay: string; doneDay?: string | undefined; xferTime?: string | undefined; doneTime?: string | undefined; amount: number; acc: string; ref: string };
 export type BoPayload = { capturedAt?: number; withdrawalDay?: string; title: string; headers: string[]; rows: string[][]; crossDay?: { total: number; count: number; items?: CrossDayItem[] }; summed?: boolean; creditCut?: { total: number; count: number }; floating?: { total: number; count: number }; depositFilter?: { version: 1; day: string; included: number; excluded: number } };
@@ -25,13 +25,16 @@ export function guessKind(title: string): BoKind {
 }
 
 function findAccount(accounts: MasterAccount[], cell: string) {
+  if (/cc2pay/i.test(cell)) return null;
   const m = cell.match(ACC_RE);
   const num = (m?.[1] ?? m?.[2] ?? "").replace(/\D/g, "");
   const bank = normalizeBank(cell.split("/")[0] ?? "");
   if (!num) return null;
   const exact = accounts.filter((a) => a.number === num);
-  if (exact.length === 1) return exact[0] ?? null;
-  const tail = accounts.filter((a) => a.number.endsWith(num.slice(-4)) && (!bank || a.bank === bank));
+  // A full account number identifies one account. Last-4 must not attach a different number.
+  if (num.length >= 6) return exact.length === 1 ? (exact[0] ?? null) : null;
+  if (!(bank in BANK_ALIASES)) return null;
+  const tail = accounts.filter((a) => a.number.endsWith(num) && normalizeBank(a.bank) === bank);
   return tail.length === 1 ? (tail[0] ?? null) : null;
 }
 

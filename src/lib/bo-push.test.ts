@@ -8,6 +8,8 @@ import {
   directPageProblem,
   pageDepositDay,
   planDirectImport,
+  pushFieldError,
+  pushInput,
   pushPayload,
   tabForIso,
   type DirectPlan,
@@ -110,30 +112,63 @@ describe("day tab of the transactions", () => {
     expect(importDay("16/10/69")).toBe("2026-10-16");
     expect(tabForIso("2026-02-31")).toBe("");
   });
-  it("uses one page date, otherwise the only fill day", () => {
+  it("uses the from-date of a datetime range and ignores cross-midnight fills", () => {
     expect(pageDepositDay(["2026-10-16", "2026-10-16"], depositHeaders, depositRows)).toBe(
       "2026-10-16",
     );
+    expect(
+      pageDepositDay(["2026-11-25 00:00", "2026-11-26 00:00"], depositHeaders, depositRows),
+    ).toBe("2026-11-25");
     expect(pageDepositDay([], depositHeaders, [depositRows[0]!])).toBe("2026-10-16");
-    const nextDay = depositRows.map((row, index) =>
-      index ? row : row.map((cell, column) => (column === 1 ? "2026-10-17 05:00:00" : cell)),
+    const crossed = depositRows.map((row, index) =>
+      index ? row : row.map((cell, column) => (column === 1 ? "2026-10-17 00:10:00" : cell)),
     );
-    expect(() => pageDepositDay(["2026-10-16", "2026-10-17"], depositHeaders, depositRows)).toThrow(
-      "หลายวัน",
+    expect(pageDepositDay(["2026-10-16 00:00", "2026-10-17 00:00"], depositHeaders, crossed)).toBe(
+      "2026-10-16",
     );
-    expect(() => pageDepositDay([], depositHeaders, nextDay)).toThrow("หลายวัน");
-    expect(() => pageDepositDay(["2026-10-17"], depositHeaders, [depositRows[0]!])).toThrow(
-      "เวลาเติม",
+    expect(pageDepositDay([], depositHeaders, crossed)).toBe("2026-10-16");
+    expect(pageDepositDay(["2026-10-16", "2026-10-17"], depositHeaders, depositRows)).toBe(
+      "2026-10-16",
     );
+    const mixed = [
+      depositRows[0]!,
+      depositRows[0]!.map((cell, column) => (column === 0 ? "2026-10-17 01:00:00" : cell)),
+    ];
+    expect(pageDepositDay([], depositHeaders, mixed)).toBe("");
   });
-  it("rejects the wrong WingClub page", () => {
-    expect(directPageProblem("deposit", WINGCLUB_ORIGIN, "ระบบ รายการเติมเงิน")).toBeNull();
-    expect(directPageProblem("withdraw", WINGCLUB_ORIGIN, "รายการถอน")).toBeNull();
-    expect(directPageProblem("deposit", "https://evil.example", "รายการเติมเงิน")).toMatch(
-      /WingClub/,
+  it("identifies the WingClub page from table headers", () => {
+    expect(directPageProblem("deposit", WINGCLUB_ORIGIN, ["เวลาเติม", "To", "ยอดเงิน"])).toBeNull();
+    expect(
+      directPageProblem(
+        "deposit",
+        WINGCLUB_ORIGIN,
+        ["เวลาเติม", "To", "ยอดเงิน"],
+        "รายการเติมเงิน",
+      ),
+    ).toBeNull();
+    expect(
+      directPageProblem("withdraw", WINGCLUB_ORIGIN, ["Datetime", "ยอดถอน", "โอนจากธนาคาร"]),
+    ).toBeNull();
+    expect(directPageProblem("deposit", WINGCLUB_ORIGIN, [], "รายการเติมเงิน")).toBeNull();
+    expect(directPageProblem("withdraw", WINGCLUB_ORIGIN, ["ชื่อ"], "รายการถอน")).toBeNull();
+    expect(
+      directPageProblem("deposit", "https://evil.example", ["เวลาเติม", "To", "ยอดเงิน"]),
+    ).toMatch(/WingClub/);
+    expect(
+      directPageProblem("deposit", WINGCLUB_ORIGIN, ["Datetime", "ยอดถอน", "โอนจากธนาคาร"]),
+    ).toMatch(/รายการเติมเงิน/);
+    expect(
+      directPageProblem(
+        "deposit",
+        WINGCLUB_ORIGIN,
+        ["Datetime", "ยอดถอน", "โอนจากธนาคาร"],
+        "รายการเติมเงิน",
+      ),
+    ).toMatch(/รายการเติมเงิน/);
+    expect(directPageProblem("withdraw", WINGCLUB_ORIGIN, ["เวลาเติม", "To", "ยอดเงิน"])).toMatch(
+      /รายการถอน/,
     );
-    expect(directPageProblem("deposit", WINGCLUB_ORIGIN, "รายการถอน")).toMatch(/รายการเติมเงิน/);
-    expect(directPageProblem("withdraw", WINGCLUB_ORIGIN, "รายการเติมเงิน")).toMatch(/รายการถอน/);
+    expect(directPageProblem("deposit", WINGCLUB_ORIGIN, ["แดชบอร์ด"])).toMatch(/รายการเติมเงิน/);
     expect(directPageProblem.toString()).toContain(WINGCLUB_ORIGIN);
   });
 });
@@ -259,7 +294,13 @@ describe("result text", () => {
   });
 });
 
-function installPage(title: string, headers: string[], rows: string[][], dates: string[] = []) {
+function installPage(
+  title: string,
+  headers: string[],
+  rows: string[][],
+  dates: string[] = [],
+  active = "",
+) {
   document.title = title;
   document.body.replaceChildren();
   const table = document.createElement("table");
@@ -285,15 +326,26 @@ function installPage(title: string, headers: string[], rows: string[][], dates: 
   document.body.appendChild(table);
   for (const date of dates) {
     const input = document.createElement("input");
-    input.type = "date";
+    input.type = /[ T]\d{2}:\d{2}/.test(date) ? "text" : "date";
     input.value = date;
     document.body.appendChild(input);
   }
+  if (active) {
+    const button = document.createElement("button");
+    button.textContent = active;
+    button.className = "btn";
+    document.body.appendChild(button);
+  }
 }
 
-function runBookmarklet(kind: "deposit" | "withdraw", origin = "https://ledger.example") {
+function runBookmarklet(
+  kind: "deposit" | "withdraw",
+  origin = "https://ledger.example",
+  prompt: (message?: string, value?: string) => string | null = () => null,
+) {
   const popup = { postMessage: vi.fn(), focus: vi.fn(), closed: false };
   const listeners: ((event: { origin: string; source: unknown; data: unknown }) => void)[] = [];
+  const timers: { kind: "timeout" | "interval"; fn: () => void }[] = [];
   const fakeWindow = {
     location: { origin: WINGCLUB_ORIGIN },
     __ttBoDirect: 0,
@@ -305,13 +357,22 @@ function runBookmarklet(kind: "deposit" | "withdraw", origin = "https://ledger.e
       listeners.push(fn);
     },
     removeEventListener: () => {},
-    setTimeout: () => 1,
+    setTimeout: (fn: () => void) => {
+      timers.push({ kind: "timeout", fn });
+      return 1;
+    },
     clearTimeout: () => {},
+    setInterval: (fn: () => void) => {
+      timers.push({ kind: "interval", fn });
+      return 2;
+    },
+    clearInterval: () => {},
+    prompt,
     jQuery: undefined,
   };
   const code = directBookmarklet(kind, origin).replace(/^javascript:/, "");
   new Function("document", "window", code)(document, fakeWindow);
-  return { popup, listeners, fakeWindow };
+  return { popup, listeners, fakeWindow, timers };
 }
 
 describe("bookmarklet", () => {
@@ -353,8 +414,8 @@ describe("bookmarklet", () => {
     expect(document.getElementById("tt-bo-direct")?.textContent).toContain("บันทึกแล้ว");
     expect(document.getElementById("tt-bo-direct")?.textContent).toContain("แท็บ 16/10/69");
   });
-  it("stops on the wrong page, another site, and a multi-day withdrawal table", () => {
-    installPage("แดชบอร์ด", depositHeaders, depositRows, ["2026-10-16"]);
+  it("stops on the wrong page and another site, and keeps one day of a withdrawal table", () => {
+    installPage("Matching WingClub", ["ชื่อ", "ยอด"], [["a", "1"]]);
     const wrong = runBookmarklet("deposit");
     expect(wrong.fakeWindow.open).not.toHaveBeenCalled();
     expect(document.getElementById("tt-bo-direct")?.textContent).toContain("รายการเติมเงิน");
@@ -367,6 +428,8 @@ describe("bookmarklet", () => {
       removeEventListener: () => {},
       setTimeout: () => 1,
       clearTimeout: () => {},
+      setInterval: () => 2,
+      clearInterval: () => {},
     };
     new Function(
       "document",
@@ -376,16 +439,43 @@ describe("bookmarklet", () => {
     expect(other.open).not.toHaveBeenCalled();
     expect(document.getElementById("tt-bo-direct")?.textContent).toContain("WingClub");
     installPage(
-      "รายการถอน",
-      ["Datetime", "โอนจากธนาคาร", "ยอดโอนได้"],
+      "Matching WingClub",
+      ["Datetime", "โอนจากธนาคาร", "ยอดถอน", "ยอดโอนได้", "สถานะ"],
       [
-        ["2026-10-16 10:00:00", "BBL/อัครพล/0988423331", "10"],
-        ["2026-10-17 10:00:00", "BBL/อัครพล/0988423331", "10"],
+        ["2026-10-16 10:00:00", "BBL/อัครพล/0988423331", "10", "99", "เรียบร้อย"],
+        ["2026-10-17 10:00:00", "BBL/อัครพล/0988423331", "10", "99", "เรียบร้อย"],
       ],
+      ["2026-10-16 00:00", "2026-10-17 00:00"],
     );
     const many = runBookmarklet("withdraw");
-    expect(many.fakeWindow.open).not.toHaveBeenCalled();
-    expect(document.getElementById("tt-bo-direct")?.textContent).toContain("หลายวัน");
+    expect(many.fakeWindow.open).toHaveBeenCalled();
+    const message = many.popup.postMessage;
+    many.listeners[0]?.({
+      origin: "https://ledger.example",
+      source: many.popup,
+      data: {
+        v: 1,
+        type: "bo-ready",
+        nonce: new URL(
+          String((many.fakeWindow.open.mock.calls as unknown as unknown[][])[0]?.[0]),
+        ).searchParams.get("nonce"),
+      },
+    });
+    expect(message.mock.calls[0]?.[0].payload.rows).toEqual([["BBL/อัครพล/0988423331", "10", "1"]]);
+    expect(message.mock.calls[0]?.[0].payload.withdrawalDay).toBe("2026-10-16");
+  });
+  it("resets the click guard when the popup closes or the wait times out", () => {
+    installPage("รายการเติมเงิน", depositHeaders, depositRows, ["2026-10-16"]);
+    const timed = runBookmarklet("deposit");
+    expect(timed.fakeWindow.__ttBoDirect).toBe(1);
+    timed.timers.find((timer) => timer.kind === "timeout")?.fn();
+    expect(timed.fakeWindow.__ttBoDirect).toBe(0);
+    expect(document.getElementById("tt-bo-direct")?.textContent).toContain("ยังไม่ได้เข้าสู่ระบบ");
+    const closed = runBookmarklet("deposit");
+    closed.popup.closed = true;
+    closed.timers.find((timer) => timer.kind === "interval")?.fn();
+    expect(closed.fakeWindow.__ttBoDirect).toBe(0);
+    expect(document.getElementById("tt-bo-direct")?.textContent).toContain("ถูกปิด");
   });
 });
 
@@ -413,9 +503,12 @@ describe("minified bookmarklet", () => {
     expect(code.startsWith("javascript:")).toBe(true);
     expect(code).not.toMatch(/[\n\r]/);
     installPage(
-      "รายการถอน",
-      ["Datetime", "โอนจากธนาคาร", "ยอดถอน", "ยอดโอนได้"],
-      [["2026-10-16 10:00:00", "BBL/อัครพล กันธา ( 2 )/0988423331", "200", "200"]],
+      "Matching WingClub",
+      ["Datetime", "โอนจากธนาคาร", "ยอดถอน", "ยอดโอนได้", "สถานะ"],
+      [
+        ["2026-10-16 10:00:00", "BBL/อัครพล กันธา ( 2 )/0988423331", "200", "999", "เรียบร้อย"],
+        ["2026-10-16 11:00:00", "cc2pay/CC2PAY Auto/9779304378", "681690", "1", "เรียบร้อย"],
+      ],
     );
     const popup = { postMessage: vi.fn(), focus: () => {}, closed: false };
     const listeners: ((event: { origin: string; source: unknown; data: unknown }) => void)[] = [];
@@ -431,6 +524,9 @@ describe("minified bookmarklet", () => {
       removeEventListener: () => {},
       setTimeout: () => 1,
       clearTimeout: () => {},
+      setInterval: () => 2,
+      clearInterval: () => {},
+      prompt: () => null,
     };
     new Function("document", "window", code.replace(/^javascript:/, ""))(document, fakeWindow);
     const nonce = new URL(
@@ -445,5 +541,341 @@ describe("minified bookmarklet", () => {
     expect(popup.postMessage.mock.calls[0]?.[0].payload.rows).toEqual([
       ["BBL/อัครพล กันธา ( 2 )/0988423331", "200", "1"],
     ]);
+    expect(popup.postMessage.mock.calls[0]?.[0].payload.ccpaySkipped).toEqual({
+      total: 681690,
+      count: 1,
+    });
+    expect(popup.postMessage.mock.calls[0]?.[0].payload.headers[1]).toBe("ยอดถอน");
+  });
+});
+
+const wingDepositHeaders = [
+  "ID",
+  "Refer",
+  "เวลาโอน",
+  "Username",
+  "ชื่อ-นามสกุล",
+  "รายละเอียด",
+  "To",
+  "ยอดเงิน",
+  "Credit",
+  "เวลาเติม",
+  "สถานะ",
+  "แอดมิน",
+];
+const wingWithdrawHeaders = [
+  "Datetime",
+  "Username",
+  "ชื่อ-นามสกุล",
+  "ฝากล่าสุด",
+  "ยอดถอน",
+  "โปร",
+  "เทิน",
+  "ทำยอด",
+  "ถอนสูงสุด",
+  "Credit",
+  "โอนจากธนาคาร",
+  "ยอดโอนได้",
+  "เวลาโอน",
+  "สถานะ",
+  "แอดมิน",
+];
+
+describe("WingClub page fixture", () => {
+  const depositRows = [
+    [
+      "1",
+      "r1",
+      "2026-11-25 10:00:00",
+      "u1",
+      "พันธ์ทิพย์",
+      "",
+      "to:ktb 5200703158/พันธ์ทิพย์ ศูนย์อย(20)",
+      "1000",
+      "1000",
+      "2026-11-25 10:02:00",
+      "เติมเงินแล้ว",
+      "a",
+    ],
+    [
+      "2",
+      "r2",
+      "0000-00-00 00:00:00",
+      "u2",
+      "โบนัส",
+      "bonus-com",
+      "",
+      "50",
+      "50",
+      "2026-11-25 11:00:00",
+      "เติมเงินแล้ว",
+      "a",
+    ],
+    [
+      "3",
+      "r3",
+      "2026-11-25 23:50:00",
+      "u3",
+      "สุกัญญา",
+      "",
+      "to:kbank 2211233640/สุกัญญา",
+      "80",
+      "80",
+      "2026-11-26 00:10:00",
+      "เติมเงินแล้ว",
+      "a",
+    ],
+    [
+      "4",
+      "r4",
+      "2026-11-25 12:00:00",
+      "u4",
+      "สุกัญญา",
+      "",
+      "to:kbank 2211233640/สุกัญญา",
+      "70",
+      "70",
+      "",
+      "รอดำเนินการ",
+      "a",
+    ],
+    [
+      "5",
+      "r5",
+      "2026-11-26 01:00:00",
+      "u5",
+      "สุกัญญา",
+      "",
+      "to:kbank 2211233640/สุกัญญา",
+      "30",
+      "30",
+      "2026-11-26 01:02:00",
+      "เติมเงินแล้ว",
+      "a",
+    ],
+    [
+      "6",
+      "r6",
+      "0000-00-00 00:00:00",
+      "u6",
+      "สุกัญญา",
+      "",
+      "to:kbank 2211233640/สุกัญญา",
+      "20",
+      "20",
+      "2026-11-25 15:00:00",
+      "เติมเงินแล้ว",
+      "a",
+    ],
+  ];
+  const withdrawRows = [
+    [
+      "2026-11-25 09:00:00",
+      "bot",
+      "cc",
+      "",
+      "500000",
+      "",
+      "",
+      "",
+      "",
+      "500000",
+      "cc2pay/CC2PAY Auto/9779304378",
+      "1",
+      "2026-11-25 09:00:00",
+      "เรียบร้อย",
+      "a",
+    ],
+    [
+      "2026-11-25 18:00:00",
+      "bot",
+      "cc",
+      "",
+      "181690",
+      "",
+      "",
+      "",
+      "",
+      "181690",
+      "CC2PAY Auto/9779304378",
+      "1",
+      "2026-11-25 18:00:00",
+      "เรียบร้อย",
+      "a",
+    ],
+    [
+      "2026-11-25 12:00:00",
+      "user",
+      "พงศ์นรินทร์",
+      "",
+      "500",
+      "",
+      "",
+      "",
+      "",
+      "480",
+      "kbank/พงศ์นรินทร์ ...(5 )/2241163760",
+      "480",
+      "2026-11-25 12:00:00",
+      "เรียบร้อย",
+      "a",
+    ],
+    [
+      "2026-11-24 12:00:00",
+      "user",
+      "พงศ์นรินทร์",
+      "",
+      "999",
+      "",
+      "",
+      "",
+      "",
+      "999",
+      "kbank/พงศ์นรินทร์ ...(5 )/2241163760",
+      "999",
+      "2026-11-24 12:00:00",
+      "เรียบร้อย",
+      "a",
+    ],
+    [
+      "2026-11-25 13:00:00",
+      "user",
+      "พงศ์นรินทร์",
+      "",
+      "70",
+      "",
+      "",
+      "",
+      "",
+      "70",
+      "kbank/พงศ์นรินทร์ ...(5 )/2241163760",
+      "70",
+      "2026-11-25 13:00:00",
+      "ยกเลิก",
+      "a",
+    ],
+    [
+      "2026-11-25 14:00:00",
+      "user",
+      "ตัด",
+      "",
+      "40",
+      "",
+      "",
+      "",
+      "",
+      "0",
+      "",
+      "0",
+      "2026-11-25 14:00:00",
+      "เรียบร้อย",
+      "a",
+    ],
+  ];
+
+  it("parses a real deposit page from the bookmarklet", () => {
+    installPage(
+      "Matching WingClub",
+      wingDepositHeaders,
+      depositRows,
+      ["2026-11-25 00:00", "2026-11-26 00:00"],
+      "รายการเติมเงิน",
+    );
+    const run = runBookmarklet("deposit");
+    run.listeners[0]?.({
+      origin: "https://ledger.example",
+      source: run.popup,
+      data: {
+        v: 1,
+        type: "bo-ready",
+        nonce: new URL(
+          String((run.fakeWindow.open.mock.calls as unknown as unknown[][])[0]?.[0]),
+        ).searchParams.get("nonce"),
+      },
+    });
+    const payload = run.popup.postMessage.mock.calls[0]?.[0].payload;
+    expect(payload.depositFilter).toMatchObject({ day: "2026-11-25", included: 3, excluded: 3 });
+    expect(payload.headers[1]).toBe("ยอดเงิน");
+    expect(payload.rows).toEqual([
+      ["to:ktb 5200703158/พันธ์ทิพย์ ศูนย์อย(20)", "1000", "1"],
+      ["to:kbank 2211233640/สุกัญญา", "100", "2"],
+    ]);
+    expect(payload.title.length).toBeLessThanOrEqual(300);
+    expect(String(payload.title)).not.toMatch(/h1|h2/);
+  });
+
+  it("parses withdrawals as ยอดถอน, drops other days, and reports CC2PAY", () => {
+    installPage(
+      "Matching WingClub",
+      wingWithdrawHeaders,
+      withdrawRows,
+      ["2026-11-25 00:00", "2026-11-26 00:00"],
+      "รายการถอน",
+    );
+    const run = runBookmarklet("withdraw");
+    run.listeners[0]?.({
+      origin: "https://ledger.example",
+      source: run.popup,
+      data: {
+        v: 1,
+        type: "bo-ready",
+        nonce: new URL(
+          String((run.fakeWindow.open.mock.calls as unknown as unknown[][])[0]?.[0]),
+        ).searchParams.get("nonce"),
+      },
+    });
+    const payload = run.popup.postMessage.mock.calls[0]?.[0].payload;
+    expect(payload.withdrawalDay).toBe("2026-11-25");
+    expect(payload.headers).toEqual(["โอนจากธนาคาร", "ยอดถอน", "n"]);
+    expect(payload.rows).toEqual([["kbank/พงศ์นรินทร์ ...(5 )/2241163760", "500", "1"]]);
+    expect(payload.ccpaySkipped).toEqual({ count: 2, total: 681690 });
+    expect(payload.creditCut).toEqual({ total: 40, count: 1 });
+    expect(JSON.stringify(payload.rows)).not.toMatch(/cc2pay/i);
+    const plan = planDirectImport(
+      "withdraw",
+      payload,
+      [acc("อรุณ BBL 1111224378"), acc("พงศ์นรินทร์ KBANK 2241163760")],
+      Date.now(),
+    );
+    expect(plan.tab).toBe("25/11/69");
+    expect(plan.totals).toEqual([{ name: "พงศ์นรินทร์ KBANK 2241163760", amount: 500 }]);
+    expect(plan.unmatched).toEqual([]);
+    expect(plan.ccpaySkipped).toEqual({ count: 2, total: 681690 });
+    expect(
+      describeDirectImport(plan, { written: 1, col: "AE", missingNames: [] }).message,
+    ).toContain("CC2PAY");
+  });
+
+  it("prompts for a day only when the page has none, and truncates the title", () => {
+    const asked = vi.fn((_message?: string, value?: string) => value || "2026-11-25");
+    installPage("Matching WingClub", wingWithdrawHeaders, withdrawRows, [], "รายการถอน");
+    const missing = runBookmarklet("withdraw", "https://ledger.example", asked);
+    expect(asked).toHaveBeenCalled();
+    expect(String(asked.mock.calls[0]?.[1])).toBe("2026-11-25");
+    expect(missing.fakeWindow.open).toHaveBeenCalled();
+    const long = "x".repeat(400);
+    const parsed = pushPayload.parse(
+      buildCapturedPayload(
+        "withdraw",
+        ["Datetime", "โอนจากธนาคาร", "ยอดถอน"],
+        [["2026-11-25 10:00:00", "kbank/พงศ์นรินทร์ ...(5 )/2241163760", "500"]],
+        long,
+        ["2026-11-25"],
+        filters,
+      ),
+    );
+    expect(parsed.title).toHaveLength(300);
+    const invalid = pushInput.safeParse({
+      kind: "deposit",
+      payload: {
+        ...parsed,
+        title: "y".repeat(301),
+        depositFilter: undefined,
+        creditCut: undefined,
+        withdrawalDay: undefined,
+      },
+    });
+    expect(invalid.success).toBe(false);
+    if (!invalid.success) expect(pushFieldError(invalid.error)).toContain("title");
   });
 });

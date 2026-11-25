@@ -43,7 +43,7 @@ export async function applyDirectPlan(
     plan.kind === "deposit" && !!plan.floating && (plan.floating.count > 0 || totals.length > 0);
   const items = plan.kind === "deposit" ? plan.crossDay : [];
   if (!totals.length && !writeCut && !writeFloat && !items.length) {
-    if (plan.unmatched.length)
+    if (plan.unmatched.length || plan.ccpaySkipped?.count)
       return describeDirectImport(plan, {
         written: 0,
         col: plan.kind === "deposit" ? "AD" : "AE",
