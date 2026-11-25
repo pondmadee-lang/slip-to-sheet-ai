@@ -27,6 +27,28 @@ describe("back-office aggregate", () => {
   it("reports unknown accounts", () => {
     expect(aggregate(p, accounts).unmatched).toEqual([{ cell: "BBL/ใครไม่รู้/1111111111", amount: 50 }]);
   });
+  it("does not match a full account number by its last 4 digits", () => {
+    const sheet = [acc(2, "อรุณ BBL 1111224378"), acc(3, "พงศ์นรินทร์ KBANK 2241163760")];
+    const result = aggregate(
+      {
+        title: "รายการถอน",
+        headers: ["โอนจากธนาคาร", "ยอดถอน"],
+        rows: [
+          ["cc2pay/CC2PAY Auto/9779304378", "681690"],
+          ["BBL/อรุณ/9779304378", "10"],
+          ["kbank/พงศ์นรินทร์ ...(5 )/2241163760", "500"],
+        ],
+      },
+      sheet,
+    );
+    expect(result.totals).toEqual([
+      expect.objectContaining({ name: "พงศ์นรินทร์ KBANK 2241163760", amount: 500 }),
+    ]);
+    expect(result.unmatched.map((row) => row.cell)).toEqual([
+      "cc2pay/CC2PAY Auto/9779304378",
+      "BBL/อรุณ/9779304378",
+    ]);
+  });
   it("guesses withdraw page from title", () => {
     expect(guessKind("Matching รายการถอน")).toBe("withdraw");
     expect(guessKind("รายการเติมเงิน")).toBe("deposit");

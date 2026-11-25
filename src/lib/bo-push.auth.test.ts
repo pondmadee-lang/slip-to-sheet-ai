@@ -52,7 +52,7 @@ it("rejects a malformed payload and accepts an unlocked session", async () => {
   mocks.session.mockResolvedValue({ data: { unlocked: true } });
   await expect(
     pushDirectImport({ data: { kind: "deposit", payload: { title: "x" } } }),
-  ).rejects.toThrow("ข้อมูลจากหน้าเว็บไม่ถูกต้อง");
+  ).rejects.toThrow("ข้อมูลจากหน้าเว็บไม่ถูกต้อง (capturedAt)");
   expect(mocks.push).not.toHaveBeenCalled();
   await pushDirectImport({ data: { kind: "deposit", payload } });
   expect(mocks.push).toHaveBeenCalledExactlyOnceWith("deposit", payload);

@@ -196,6 +196,34 @@ describe("pushDirectImport", () => {
     );
   });
 
+  it("writes the matched withdrawal and leaves CC2PAY off every account", async () => {
+    const { pushDirectImport } = await import("./bo-push.server");
+    const sheet = [acc("อรุณ BBL 1111224378"), acc("พงศ์นรินทร์ KBANK 2241163760")];
+    mocks.listTabs.mockResolvedValue([{ title: "25/11/69", sheetId: 9 }]);
+    mocks.batchGet.mockResolvedValue([[["อรุณ BBL 1111224378"], ["พงศ์นรินทร์ KBANK 2241163760"]]]);
+    mocks.loadState.mockResolvedValue({ today: "25/11/69", hasToday: true, accounts: sheet });
+    const payload = capture(
+      "withdraw",
+      ["Datetime", "ยอดถอน", "โอนจากธนาคาร", "ยอดโอนได้", "สถานะ"],
+      [
+        ["2026-11-25 09:00:00", "500000", "cc2pay/CC2PAY Auto/9779304378", "1", "เรียบร้อย"],
+        ["2026-11-25 18:00:00", "181690", "CC2PAY Auto/9779304378", "1", "เรียบร้อย"],
+        ["2026-11-25 12:00:00", "500", "kbank/พงศ์นรินทร์ ...(5 )/2241163760", "480", "เรียบร้อย"],
+        ["2026-11-24 12:00:00", "999", "kbank/พงศ์นรินทร์ ...(5 )/2241163760", "999", "เรียบร้อย"],
+      ],
+      ["2026-11-25 00:00", "2026-11-26 00:00"],
+    );
+    const result = await pushDirectImport("withdraw", payload);
+    expect(result.level).toBe("ok");
+    expect(result.message).toContain("คอลัมน์ AE");
+    expect(result.message).toContain("CC2PAY");
+    expect(result.message).toMatch(/681[,.]690/);
+    const body = JSON.parse(String(mocks.sheetsFetch.mock.calls[0]?.[1].body));
+    expect(body.data).toEqual([{ range: "'25/11/69'!AE3", values: [[-500]] }]);
+    expect(JSON.stringify(body)).not.toContain("4378");
+    expect(JSON.stringify(body)).not.toContain("9779304378");
+  });
+
   it("refuses a missing day tab and the forbidden spreadsheet before writing", async () => {
     const { pushDirectImport } = await import("./bo-push.server");
     const payload = capture(
