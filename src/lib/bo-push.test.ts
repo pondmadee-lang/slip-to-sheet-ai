@@ -11,6 +11,7 @@ import {
   pushFieldError,
   pushInput,
   pushPayload,
+  readWingClub,
   tabForIso,
   type DirectPlan,
 } from "./bo-push";
@@ -342,6 +343,7 @@ function runBookmarklet(
   kind: "deposit" | "withdraw",
   origin = "https://ledger.example",
   prompt: (message?: string, value?: string) => string | null = () => null,
+  jQuery?: unknown,
 ) {
   const popup = { postMessage: vi.fn(), focus: vi.fn(), closed: false };
   const listeners: ((event: { origin: string; source: unknown; data: unknown }) => void)[] = [];
@@ -368,7 +370,7 @@ function runBookmarklet(
     },
     clearInterval: () => {},
     prompt,
-    jQuery: undefined,
+    jQuery,
   };
   const code = directBookmarklet(kind, origin).replace(/^javascript:/, "");
   new Function("document", "window", code)(document, fakeWindow);
@@ -877,5 +879,317 @@ describe("WingClub page fixture", () => {
     });
     expect(invalid.success).toBe(false);
     if (!invalid.success) expect(pushFieldError(invalid.error)).toContain("title");
+  });
+});
+
+const wingDepositLabels = [
+  "",
+  "ID",
+  "Refer",
+  "เวลาโอน",
+  "Username",
+  "ชื่อ-นามสกุล",
+  "type",
+  "To",
+  "ยอดเงิน",
+  "Credit",
+  "เวลาเติม",
+  "สถานะ",
+  "แอดมิน",
+];
+const toKtb = "to:ktb 5380527361/กคพร สายสุภา(5)";
+const toKbank = "to:kbank 2211233640/สุกัญญา";
+const wingDepositRows = [
+  ["", "1", "r1", "2026-11-26 07:04:00", "u1", "กคพร", "auto-d", toKtb, "100.01", "0.41 > 100.42", "2026-11-26 07:05:02", "เติม\u200bเงินแล้ว", "แอดมิน"],
+  ["", "2", "r2", "2026-11-26 08:00:00", "u2", "สุกัญญา", "direct", toKbank, "50", "1 > 51", "2026-11-26 08:01:00", "เติมเงินแล้ว", "a"],
+  ["", "3", "r3", "0000-00-00 00:00:00", "u3", "โบนัส", "bonus-com", "", "40", "0", "2026-11-26 09:00:00", "เติมเงินแล้ว", "a"],
+  ["", "4", "r4", "2026-11-26 10:00:00", "u4", "สุกัญญา", "auto-d", toKbank, "70", "0", "2026-11-26 10:01:00", "รอดำเนินการ", "a"],
+  ["", "5", "r5", "2026-11-25 23:50:00", "u5", "สุกัญญา", "auto-d", toKbank, "80", "0", "2026-11-26 00:10:00", "เติมเงินแล้ว", "a"],
+  ["", "6", "r6", "2026-11-25 01:00:00", "u6", "สุกัญญา", "direct", toKbank, "30", "0", "2026-11-25 01:02:00", "เติมเงินแล้ว", "a"],
+  ["", "7", "r7", "2026-11-26 11:00:00", "u7", "สุกัญญา", "direct", toKbank, "20", "0", "2026-11-26 11:01:00", "  เติมเงินแล้ว  ", "a"],
+  ["", "8", "r8", "2026-11-26 12:00:00", "u8", "สุกัญญา", "direct", "no-account", "10", "0", "2026-11-26 12:01:00", "เติมเงินแล้ว", "a"],
+];
+
+function tableWith(
+  headerRows: ({ text: string; colspan?: number } | string)[][],
+  body: string[][],
+) {
+  const table = document.createElement("table");
+  const head = document.createElement("thead");
+  for (const labels of headerRows) {
+    const tr = document.createElement("tr");
+    for (const label of labels) {
+      const th = document.createElement("th");
+      if (typeof label === "string") th.textContent = label;
+      else {
+        th.textContent = label.text;
+        if (label.colspan) th.colSpan = label.colspan;
+      }
+      tr.appendChild(th);
+    }
+    head.appendChild(tr);
+  }
+  const tbody = document.createElement("tbody");
+  for (const row of body) {
+    const tr = document.createElement("tr");
+    for (const value of row) {
+      const td = document.createElement("td");
+      td.textContent = value;
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+  table.append(head, tbody);
+  return table;
+}
+
+function decoyDeposit(amount: string, count: number) {
+  return tableWith(
+    [wingDepositLabels],
+    Array.from({ length: count }, (_, index) => [
+      "",
+      String(index),
+      "decoy",
+      "2026-11-26 01:00:00",
+      "u",
+      "คนอื่น",
+      "direct",
+      toKbank,
+      amount,
+      "0",
+      "2026-11-26 01:01:00",
+      "เติมเงินแล้ว",
+      "a",
+    ]),
+  );
+}
+
+function installRange() {
+  const stray = document.createElement("input");
+  stray.value = "2026-11-01";
+  const range = document.createElement("div");
+  const to = document.createElement("input");
+  to.name = "date_to";
+  to.value = "2026-11-27 00:00";
+  const from = document.createElement("input");
+  from.name = "date_from";
+  from.value = "2026-11-26 00:00";
+  range.append(to, from);
+  document.body.append(stray, range);
+}
+
+describe("WingClub column alignment", () => {
+  it("repairs a flattened colspan header and reports why rows were left out", () => {
+    const payload = pushPayload.parse(
+      buildCapturedPayload(
+        "deposit",
+        ["รายการ", ...wingDepositLabels],
+        wingDepositRows,
+        "รายการเติมเงิน",
+        ["2026-11-26 00:00", "2026-11-27 00:00"],
+        filters,
+      ),
+    );
+    expect(payload.depositFilter).toMatchObject({
+      day: "2026-11-26",
+      included: 3,
+      excluded: 5,
+      otherDay: 2,
+      status: 1,
+      bonus: 1,
+      noAccount: 1,
+    });
+    expect(payload.rows).toEqual([
+      [toKtb, "100.01", "1"],
+      [toKbank, "70", "2"],
+    ]);
+    expect(payload.depositFilter?.sampleReason).toBe("คนละวัน");
+    expect(payload.depositFilter?.sample).toContain("2026-11-25");
+    expect(payload.depositFilter?.byDay).toEqual([
+      { day: "2026-11-26", count: 3 },
+      { day: "2026-11-25", count: 2 },
+    ]);
+    expect(payload.crossDay?.count).toBe(2);
+    const result = describeDirectImport(
+      planDirectImport("deposit", payload, [...accounts, acc("กคพร KTB 5380527361")], Date.now()),
+      { written: 0, col: "AD", missingNames: [], cross: { added: 2, skipped: 0, missing: [], unresolved: [] } },
+    );
+    expect(result.level).toBe("partial");
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("ยังไม่ลงบัญชี");
+    expect(result.message).toContain("คนละวัน 2");
+    expect(result.message).toContain("สถานะไม่ใช่เติมเงินแล้ว 1");
+    expect(result.message).toContain("โบนัส 1");
+    expect(result.message).toContain("ไม่มีบัญชี/To ไม่ตรง 1");
+    expect(result.message).not.toMatch(/^บันทึกฝากแล้ว/);
+  });
+
+  it("detects columns from cell patterns when the headers are unnamed", () => {
+    const payload = pushPayload.parse(
+      buildCapturedPayload(
+        "deposit",
+        ["a", "b", "c", "d", "e"],
+        [
+          ["2026-11-26 07:04:00", "2026-11-26 07:05:00", "เติมเงินแล้ว", toKtb, "100.01"],
+          ["2026-11-26 08:00:00", "2026-11-26 08:01:00", "เติมเงินแล้ว", toKbank, "50"],
+        ],
+        "รายการเติมเงิน",
+        ["2026-11-26"],
+        filters,
+      ),
+    );
+    expect(payload.depositFilter).toMatchObject({ day: "2026-11-26", included: 2, excluded: 0 });
+    expect(payload.rows).toEqual([
+      [toKtb, "100.01", "1"],
+      [toKbank, "50", "1"],
+    ]);
+  });
+
+  it("stops with the headers and a sample row when the grid cannot be read", () => {
+    installPage(
+      "Matching WingClub",
+      ["เวลาโอน", "เวลาเติม", "สถานะ", "To", "ยอดเงิน"],
+      [
+        ["aa", "bb", "cc", "dd", "ee"],
+        ["ff", "gg", "hh", "ii", "jj"],
+        ["kk", "ll", "mm", "nn", "oo"],
+      ],
+      ["2026-11-26 00:00", "2026-11-27 00:00"],
+    );
+    const run = runBookmarklet("deposit");
+    expect(run.fakeWindow.open).not.toHaveBeenCalled();
+    const text = document.getElementById("tt-bo-direct")?.textContent ?? "";
+    expect(text).toContain("หัวตาราง");
+    expect(text).toContain("aa");
+    expect(text).toContain("เวลาโอน");
+  });
+
+  it("reads the visible deposit grid, not a cloned header or a hidden larger table", () => {
+    document.title = "Matching WingClub";
+    document.body.replaceChildren();
+    const hidden = decoyDeposit("77777", 40);
+    hidden.className = "fixedHeader-floating";
+    hidden.style.display = "none";
+    const scroll = document.createElement("div");
+    scroll.className = "dataTables_scrollHead";
+    scroll.appendChild(decoyDeposit("88888", 30));
+    const real = tableWith(
+      [[{ text: "รายการเติมเงิน", colspan: wingDepositLabels.length }], wingDepositLabels],
+      wingDepositRows,
+    );
+    const kept = real.tBodies[0]?.rows[0];
+    const control = kept?.cells[0];
+    const admin = kept?.cells[12];
+    for (const cell of [control, admin]) {
+      const hiddenText = document.createElement("span");
+      hiddenText.style.display = "none";
+      hiddenText.textContent = "bonus";
+      cell?.appendChild(hiddenText);
+    }
+    document.body.append(hidden, scroll, real);
+    installRange();
+    const read = readWingClub("deposit", document, {});
+    expect(read.problem).toBe("");
+    expect(read.headers[3]).toBe("เวลาโอน");
+    expect(read.headers[7]).toBe("To");
+    expect(read.headers[11]).toBe("สถานะ");
+    expect(read.rows).toHaveLength(8);
+    expect(read.rows[0]?.[0]).toBe("");
+    expect(read.rows[0]?.[3]).toBe("2026-11-26 07:04:00");
+    expect(read.rows[0]?.[12]).toBe("แอดมิน");
+    expect(read.dateValues[0]).toContain("2026-11-26");
+    expect(read.rows.some((row) => row.join(" ").includes("77777"))).toBe(false);
+    expect(read.rows.some((row) => row.join(" ").includes("88888"))).toBe(false);
+    const run = runBookmarklet("deposit");
+    run.listeners[0]?.({
+      origin: "https://ledger.example",
+      source: run.popup,
+      data: {
+        v: 1,
+        type: "bo-ready",
+        nonce: new URL(String((run.fakeWindow.open.mock.calls as unknown as unknown[][])[0]?.[0])).searchParams.get("nonce"),
+      },
+    });
+    const payload = run.popup.postMessage.mock.calls[0]?.[0].payload;
+    expect(payload.depositFilter).toMatchObject({ day: "2026-11-26", included: 3, excluded: 5, bonus: 1 });
+    expect(payload.rows).toEqual([
+      [toKtb, "100.01", "1"],
+      [toKbank, "70", "2"],
+    ]);
+    expect(JSON.stringify(payload.rows)).not.toContain("77777");
+    expect(JSON.stringify(payload.rows)).not.toContain("88888");
+  });
+
+  it("uses the DataTables API for every page and skips CC2PAY on the withdraw grid", () => {
+    document.title = "Matching WingClub";
+    document.body.replaceChildren();
+    const hidden = decoyDeposit("77777", 20);
+    hidden.style.display = "none";
+    const plain = decoyDeposit("66666", 15);
+    const withdrawLabels = ["Datetime", "Username", "", "ยอดถอน", "โอนจากธนาคาร", "ยอดโอนได้", "สถานะ", "แอดมิน"];
+    const bank = "kbank/พงศ์นรินทร์ ...(5 )/2241163760";
+    const apiRows = [
+      ["2026-11-26 12:00:00", "user", "chang", "500", bank, "480", "เรียบร้อย\u200b", "a"],
+      ["2026-11-26 09:00:00", "bot", "chang", "681690", "cc2pay/CC2PAY Auto/9779304378", "1", "เรียบร้อย", "a"],
+      ["2026-11-25 12:00:00", "user", "chang", "999", bank, "999", "เรียบร้อย", "a"],
+      ["2026-11-26 13:00:00", "user", "chang", "70", bank, "70", "ยกเลิก", "a"],
+      ["2026-11-26 14:00:00", "cut", "chang", "40", "", "0", "เรียบร้อย", "a"],
+    ];
+    const real = tableWith(
+      [[{ text: "ถอน", colspan: withdrawLabels.length }], withdrawLabels],
+      [["2026-11-26 01:00:00", "junk", "chang", "99999", bank, "1", "เรียบร้อย", "a"]],
+    );
+    document.body.append(hidden, plain, real);
+    installRange();
+    const $ = Object.assign(
+      (_node: Element) => ({
+        DataTable: () => ({
+          columns: () => ({
+            header: () => ({
+              toArray: () =>
+                withdrawLabels.map((text) => {
+                  const th = document.createElement("th");
+                  th.textContent = text;
+                  return th;
+                }),
+            }),
+          }),
+          rows: () => ({ indexes: () => ({ toArray: () => apiRows.map((_, index) => index) }) }),
+          row: () => ({ node: () => null }),
+          cell: (row: string | number, col: number) => ({
+            node: () => null,
+            data: () => apiRows[Number(row)]?.[col] ?? "",
+          }),
+        }),
+      }),
+      { fn: { dataTable: { isDataTable: (node: Element) => node === real } } },
+    );
+    const read = readWingClub("withdraw", document, { jQuery: $ });
+    expect(read.headers[3]).toBe("ยอดถอน");
+    expect(read.headers[2]).toBe("");
+    expect(read.rows).toHaveLength(5);
+    expect(read.rows.some((row) => row.join(" ").includes("99999"))).toBe(false);
+    expect(read.rows.some((row) => row.join(" ").includes("66666"))).toBe(false);
+    expect(read.dateValues[0]).toContain("2026-11-26");
+    const run = runBookmarklet("withdraw", "https://ledger.example", () => null, $);
+    run.listeners[0]?.({
+      origin: "https://ledger.example",
+      source: run.popup,
+      data: {
+        v: 1,
+        type: "bo-ready",
+        nonce: new URL(String((run.fakeWindow.open.mock.calls as unknown as unknown[][])[0]?.[0])).searchParams.get("nonce"),
+      },
+    });
+    const payload = run.popup.postMessage.mock.calls[0]?.[0].payload;
+    expect(payload.withdrawalDay).toBe("2026-11-26");
+    expect(payload.headers).toEqual(["โอนจากธนาคาร", "ยอดถอน", "n"]);
+    expect(payload.rows).toEqual([[bank, "500", "1"]]);
+    expect(payload.ccpaySkipped).toEqual({ count: 1, total: 681690 });
+    expect(payload.creditCut).toEqual({ total: 40, count: 1 });
+    expect(payload.skipReport).toMatchObject({ otherDay: 1, status: 1, bonus: 0, noAccount: 0 });
+    expect(JSON.stringify(payload)).not.toContain("99999");
+    expect(JSON.stringify(payload)).not.toContain("66666");
+    expect(JSON.stringify(payload.rows)).not.toMatch(/cc2pay/i);
   });
 });
