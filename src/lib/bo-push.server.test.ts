@@ -179,7 +179,9 @@ describe("pushDirectImport", () => {
       ["2026-10-17"],
     );
     const result = await pushDirectImport("deposit", payload);
-    expect(result.ok).toBe(true);
+    expect(result.level).toBe("partial");
+    expect(result.ok).toBe(false);
+    expect(result.message).toContain("ยังไม่ลงบัญชี");
     expect(mocks.sheetsFetch).not.toHaveBeenCalled();
     expect(mocks.addCross).toHaveBeenCalledWith(
       expect.objectContaining({

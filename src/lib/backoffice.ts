@@ -2,7 +2,7 @@
 import { BANK_ALIASES, normalizeBank, toNum, type MasterAccount } from "./ledger";
 
 export type CrossDayItem = { xferDay: string; doneDay?: string | undefined; xferTime?: string | undefined; doneTime?: string | undefined; amount: number; acc: string; ref: string };
-export type BoPayload = { capturedAt?: number; withdrawalDay?: string; title: string; headers: string[]; rows: string[][]; crossDay?: { total: number; count: number; items?: CrossDayItem[] }; summed?: boolean; creditCut?: { total: number; count: number }; floating?: { total: number; count: number }; depositFilter?: { version: 1; day: string; included: number; excluded: number } };
+export type BoPayload = { capturedAt?: number; withdrawalDay?: string; title: string; headers: string[]; rows: string[][]; crossDay?: { total: number; count: number; items?: CrossDayItem[] }; summed?: boolean; creditCut?: { total: number; count: number }; floating?: { total: number; count: number }; depositFilter?: { version: 1; day: string; included: number; excluded: number; otherDay?: number; status?: number; bonus?: number; noAccount?: number; byDay?: { day: string; count: number }[]; sample?: string; sampleReason?: string } };
 export type BoKind = "deposit" | "withdraw";
 
 // Withdraw page: "BANK/ชื่อ/เลข"; deposit page: "to:bank เลข/ชื่อ"
@@ -111,8 +111,9 @@ export function filterFloating(p: { headers: string[]; rows: string[][] }, day: 
   if (timeCol < 0 || xferCol < 0 || statusCol < 0 || toCol < 0 || amtCol < 0) throw new Error("ไม่พบคอลัมน์เวลาโอน/เวลาเติม/สถานะ/To/ยอดเงิน");
   let total = 0, count = 0;
   for (const r of p.rows) {
-    if (r.some((c) => /bonus|โบนัส/i.test(c || ""))) continue;
-    if ((r[statusCol] || "").trim() !== "เติมเงินแล้ว") continue;
+    if (h.some((name, i) => /refer|username|type|รายละเอียด|ชื่อ|โปร/.test(name) && /bonus|โบนัส/i.test(r[i] || ""))) continue;
+    const statusText = (r[statusCol] || "").replace(/[\u200B-\u200D\uFEFF\u2060]/g, "").replace(/\s+/g, " ").trim();
+    if (!statusText.includes("เติมเงินแล้ว")) continue;
     if (/[1-9]/.test(r[xferCol] || "1")) continue;
     if (/\d{6,}/.test((r[toCol] || "").replace(/-/g, ""))) continue;
     const m = (r[timeCol] || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -154,12 +155,12 @@ export function filterCrossDay(p: { headers: string[]; rows: string[][] }, day: 
   const items: CrossDayItem[] = [];
   if (xferCol < 0 || amtCol < 0 || statusCol < 0) return { total, count, items };
   for (const r of p.rows) {
-    if (r.some((c) => /bonus|โบนัส/i.test(c || ""))) continue;
-    const status = (r[statusCol] || "").trim();
+    if (h.some((name, i) => /refer|username|type|รายละเอียด|ชื่อ|โปร/.test(name) && /bonus|โบนัส/i.test(r[i] || ""))) continue;
+    const status = (r[statusCol] || "").replace(/[\u200B-\u200D\uFEFF\u2060]/g, "").replace(/\s+/g, " ").trim();
     if (/ยกเลิก|ปฏิเสธ|ไม่สำเร็จ|cancel|reject|fail/i.test(status)) continue;
     if (!/[1-9]/.test(r[xferCol] || "")) continue;
     const xd = toDay(r[xferCol] || "");
-    const dd = status === "เติมเงินแล้ว" ? toDay(r[timeCol] || "") : "";
+    const dd = status.includes("เติมเงินแล้ว") ? toDay(r[timeCol] || "") : "";
     if (!xd || (dd && (xd >= dd || (dd !== day && xd !== day))) || (!dd && xd !== day)) continue;
     const v = Math.abs(parseFloat((r[amtCol] || "").replace(/[^\d.-]/g, "")) || 0);
     if (!v) continue;

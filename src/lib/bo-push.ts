@@ -63,6 +63,39 @@ export const pushPayload = z.object({
       day: dayText,
       included: z.number().int().min(0).max(100_000),
       excluded: z.number().int().min(0).max(100_000),
+      otherDay: z.number().int().min(0).max(100_000).optional(),
+      status: z.number().int().min(0).max(100_000).optional(),
+      bonus: z.number().int().min(0).max(100_000).optional(),
+      noAccount: z.number().int().min(0).max(100_000).optional(),
+      byDay: z
+        .array(
+          z.object({
+            day: z.string().max(40),
+            count: z.number().int().min(0).max(100_000),
+          }),
+        )
+        .max(40)
+        .optional(),
+      sample: z.string().max(500).optional(),
+      sampleReason: z.string().max(80).optional(),
+    })
+    .optional(),
+  skipReport: z
+    .object({
+      otherDay: z.number().int().min(0).max(100_000),
+      status: z.number().int().min(0).max(100_000),
+      bonus: z.number().int().min(0).max(100_000),
+      noAccount: z.number().int().min(0).max(100_000),
+      byDay: z
+        .array(
+          z.object({
+            day: z.string().max(40),
+            count: z.number().int().min(0).max(100_000),
+          }),
+        )
+        .max(40),
+      sample: z.string().max(500),
+      sampleReason: z.string().max(80),
     })
     .optional(),
   crossDay: z
@@ -95,6 +128,15 @@ export type DirectPlan = {
   total: number;
   unmatched: { cell: string; amount: number }[];
   excluded: number;
+  skip?: {
+    otherDay: number;
+    status: number;
+    bonus: number;
+    noAccount: number;
+    byDay: { day: string; count: number }[];
+    sample: string;
+    sampleReason: string;
+  };
   columnsOk: boolean;
   creditCut?: { total: number; count: number };
   ccpaySkipped?: { total: number; count: number };
@@ -135,9 +177,10 @@ export function tabForIso(iso: string) {
 }
 
 /**
- * Self-contained. The chosen day is the from-date of the page's datetime range
- * (day 00:00 through the next day 00:00, or any from/to pair). With no range,
- * a table that sits on one day supplies that day. Mixed days do not throw.
+ * Self-contained. The chosen day is the from-date of the page's datetime range.
+ * WingClub's to-date is exclusive (26 00:00 -> 27 00:00 is day 26), so the
+ * from-field is passed first and a following to-field never replaces it.
+ * With no range, a table that sits on one day supplies that day. Mixed days do not throw.
  */
 export function pageDepositDay(values: string[], headers: string[], rows: string[][]) {
   const stampDay = (value: string) => {
@@ -159,10 +202,12 @@ export function pageDepositDay(values: string[], headers: string[], rows: string
       return "";
     return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   };
+  const listed: string[] = [];
   for (const value of values) {
     const day = stampDay(value);
-    if (day) return day;
+    if (day) listed.push(day);
   }
+  if (listed.length) return listed[0] ?? "";
   const h = headers.map((header) => header.replace(/\s+/g, "").toLowerCase());
   const depositPage = h.some((header) => header.includes("เวลาเติม"));
   const xferCol = h.findIndex((header) => header.includes("เวลาโอน"));
@@ -248,17 +293,298 @@ export function buildCapturedPayload(
   };
   const money = (value: string) =>
     Math.round(Math.abs(parseFloat((value || "").replace(/[^\d.-]/g, "")) || 0) * 100) / 100;
-  const source = sourceRows.map((row) => row.map((cell) => cell ?? ""));
+  const clean = (value: string) =>
+    String(value ?? "")
+      .replace(/[\u200B-\u200D\uFEFF\u2060]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  const headerLabel = (value: string) =>
+    clean(value)
+      .replace(/\s*:?\s*activate to sort[\s\S]*$/i, "")
+      .replace(/[▲▼↑↓]+$/g, "")
+      .replace(/[:：]\s*$/g, "")
+      .trim();
+  const keyOf = (value: string) => headerLabel(value).replace(/\s+/g, "").toLowerCase();
+  const isDateText = (value: string) =>
+    /^(?:0000-00-00|\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$/.test(
+      clean(value),
+    );
+  const isMoney = (value: string) =>
+    /^-?\d+(?:\.\d+)?$/.test(clean(value).replace(/,/g, "").replace(/บาท/g, ""));
+  const isAccountCell = (value: string) =>
+    /\/\s*\d[\d-]{5,}\s*$|\d[\d-]{5,}\s*\//.test(clean(value)) || /^\s*to\s*:/i.test(clean(value));
+  const knownStatus = (value: string, page: BoKind) => {
+    const text = clean(value);
+    const list =
+      page === "withdraw"
+        ? ["เรียบร้อย", "ยกเลิก", "รอดำเนินการ", "ไม่สำเร็จ", "ปฏิเสธ"]
+        : ["เติมเงินแล้ว", "รอดำเนินการ", "ยกเลิก", "ปฏิเสธ", "ไม่สำเร็จ"];
+    return list.some((item) => text.includes(item));
+  };
+  const columnRatio = (
+    table: string[][],
+    index: number,
+    pred: (value: string) => boolean,
+  ) => {
+    let filled = 0;
+    let hits = 0;
+    for (const row of table.slice(0, 80)) {
+      const value = clean(row[index] ?? "");
+      if (!value) continue;
+      filled++;
+      if (pred(value)) hits++;
+    }
+    return filled ? hits / filled : -1;
+  };
+  const findCol = (labels: string[], pred: (key: string) => boolean) => {
+    for (let index = 0; index < labels.length; index++) {
+      if (pred(keyOf(labels[index] ?? ""))) return index;
+    }
+    return -1;
+  };
+  const mappingOk = (labels: string[], table: string[][]) => {
+    if (kind === "deposit") {
+      const xfer = findCol(labels, (key) => key.includes("เวลาโอน"));
+      const fill = findCol(labels, (key) => key.includes("เวลาเติม"));
+      const status = findCol(labels, (key) => key.includes("สถานะ"));
+      const amount = findCol(labels, (key) => key.includes("ยอดเงิน"));
+      const to = findCol(labels, (key) => key === "to");
+      if (!table.length) return fill >= 0 || xfer >= 0 || to >= 0;
+      if (xfer < 0 && fill < 0) return false;
+      if (xfer >= 0 && columnRatio(table, xfer, isDateText) >= 0 && columnRatio(table, xfer, isDateText) < 0.5)
+        return false;
+      if (fill >= 0 && columnRatio(table, fill, isDateText) >= 0 && columnRatio(table, fill, isDateText) < 0.5)
+        return false;
+      const xferHas = xfer >= 0 && columnRatio(table, xfer, isDateText) >= 0.5;
+      const fillHas = fill >= 0 && columnRatio(table, fill, isDateText) >= 0.5;
+      if (!xferHas && !fillHas) return false;
+      if (status >= 0 && columnRatio(table, status, () => true) >= 0 && columnRatio(table, status, (value) => knownStatus(value, "deposit")) === 0)
+        return false;
+      if (amount < 0 || columnRatio(table, amount, isMoney) < 0.5) return false;
+      if (to >= 0 && columnRatio(table, to, isAccountCell) >= 0 && columnRatio(table, to, isAccountCell) < 0.4)
+        return false;
+      return true;
+    }
+    const date = findCol(labels, (key) => key === "datetime");
+    const status = findCol(labels, (key) => key.includes("สถานะ"));
+    const bank = findCol(labels, (key) => key.includes("โอนจากธนาคาร"));
+    let amount = findCol(labels, (key) => key.includes("ยอดถอน"));
+    if (amount < 0)
+      amount = findCol(
+        labels,
+        (key) => key.includes("ยอดโอนได้") || key.includes("ยอดเงิน") || key === "amount",
+      );
+    if (!table.length) return date >= 0 && amount >= 0;
+    if (date < 0 || columnRatio(table, date, isDateText) < 0.5) return false;
+    if (amount < 0 || columnRatio(table, amount, isMoney) < 0.5) return false;
+    if (bank >= 0 && columnRatio(table, bank, isAccountCell) >= 0 && columnRatio(table, bank, isAccountCell) < 0.4)
+      return false;
+    if (status >= 0 && columnRatio(table, status, () => true) >= 0 && columnRatio(table, status, (value) => knownStatus(value, "withdraw")) === 0)
+      return false;
+    return true;
+  };
+  const mappingScore = (labels: string[], table: string[][]) => {
+    let score = 0;
+    const add = (index: number, points: number) => {
+      if (index >= 0) score += points;
+    };
+    if (kind === "deposit") {
+      add(findCol(labels, (key) => key.includes("เวลาโอน")), 5);
+      add(findCol(labels, (key) => key.includes("เวลาเติม")), 5);
+      add(findCol(labels, (key) => key.includes("สถานะ")), 4);
+      add(findCol(labels, (key) => key === "to"), 4);
+      add(findCol(labels, (key) => key.includes("ยอดเงิน")), 4);
+      add(findCol(labels, (key) => /refer|username|type|รายละเอียด|ชื่อ|โปร/.test(key)), 1);
+    } else {
+      add(findCol(labels, (key) => key === "datetime"), 5);
+      add(findCol(labels, (key) => key.includes("ยอดถอน")), 5);
+      add(findCol(labels, (key) => key.includes("โอนจากธนาคาร")), 4);
+      add(findCol(labels, (key) => key.includes("สถานะ")), 3);
+    }
+    return score + labels.filter(Boolean).length / 100;
+  };
+  const contentHeaders = (table: string[][]) => {
+    const width = table.reduce((max, row) => Math.max(max, row.length), 0);
+    const labels = Array.from({ length: width }, () => "");
+    const dateCols: number[] = [];
+    for (let index = 0; index < width; index++) {
+      if (columnRatio(table, index, isDateText) >= 0.5) dateCols.push(index);
+    }
+    if (kind === "deposit") {
+      if (dateCols[0] != null) labels[dateCols[0]] = "เวลาโอน";
+      if (dateCols[1] != null) labels[dateCols[1]] = "เวลาเติม";
+    } else if (dateCols[0] != null) labels[dateCols[0]] = "Datetime";
+    let statusAt = -1;
+    let statusHits = 0;
+    let accountAt = -1;
+    let accountHits = 0;
+    let amountAt = -1;
+    let amountHits = 0;
+    for (let index = 0; index < width; index++) {
+      const statusScore = table
+        .slice(0, 80)
+        .filter((row) => knownStatus(row[index] ?? "", kind)).length;
+      if (statusScore > statusHits) {
+        statusHits = statusScore;
+        statusAt = index;
+      }
+      const accountScore = table
+        .slice(0, 80)
+        .filter((row) => isAccountCell(row[index] ?? "")).length;
+      if (accountScore > accountHits) {
+        accountHits = accountScore;
+        accountAt = index;
+      }
+    }
+    if (statusAt >= 0) labels[statusAt] = "สถานะ";
+    if (accountAt >= 0) labels[accountAt] = kind === "withdraw" ? "โอนจากธนาคาร" : "To";
+    for (let index = 0; index < width; index++) {
+      if (labels[index]) continue;
+      const hits = table.slice(0, 80).filter((row) => isMoney(row[index] ?? "")).length;
+      if (hits > amountHits) {
+        amountHits = hits;
+        amountAt = index;
+      }
+    }
+    if (amountAt >= 0) labels[amountAt] = kind === "withdraw" ? "ยอดถอน" : "ยอดเงิน";
+    for (let index = 0; index < width; index++) {
+      if (labels[index]) continue;
+      if (table.some((row) => /bonus|โบนัส/i.test(row[index] ?? ""))) labels[index] = "รายละเอียด";
+    }
+    return labels;
+  };
+  const repairColumns = (rawHeaders: string[], rawRows: string[][]) => {
+    const table = rawRows.map((row) => row.map((cell) => clean(cell ?? "")));
+    const labelled = rawHeaders.map((header) => headerLabel(header));
+    if (mappingOk(labelled, table)) return { headers: labelled, rows: table };
+    const width = table.reduce((max, row) => Math.max(max, row.length), 0);
+    let best: { headers: string[]; score: number } | null = null;
+    const consider = (candidate: string[]) => {
+      if (!mappingOk(candidate, table)) return;
+      const score = mappingScore(candidate, table);
+      if (!best || score > best.score) best = { headers: candidate, score };
+    };
+    for (let shift = -8; shift <= 8; shift++) {
+      const placed = Array.from({ length: width }, () => "");
+      labelled.forEach((header, index) => {
+        const col = index + shift;
+        if (col >= 0 && col < width) placed[col] = header;
+      });
+      consider(placed);
+    }
+    if (labelled.length > width && width > 0) {
+      for (let start = 0; start <= labelled.length - width; start++)
+        consider(labelled.slice(start, start + width));
+    }
+    if (best) {
+      const chosen = best.headers;
+      const fitted = table.map((row) => {
+        const next = row.slice(0, chosen.length);
+        while (next.length < chosen.length) next.push("");
+        return next;
+      });
+      return { headers: chosen, rows: fitted };
+    }
+    const detected = contentHeaders(table);
+    if (mappingOk(detected, table)) {
+      const fitted = table.map((row) => {
+        const next = row.slice(0, detected.length);
+        while (next.length < detected.length) next.push("");
+        return next;
+      });
+      return { headers: detected, rows: fitted };
+    }
+    const sampleRow = table.find((row) => row.some(Boolean)) ?? [];
+    throw new Error(
+      `อ่านคอลัมน์ของตารางไม่ได้ — หัวตารางไม่ตรงกับข้อมูลในแถว\nหัวตาราง: ${labelled.map((header) => header || "(ว่าง)").join(" | ")}\nตัวอย่าง: ${sampleRow.map((cell) => cell || "(ว่าง)").join(" | ").slice(0, 400)}`,
+    );
+  };
+  const repaired = repairColumns(headers, sourceRows);
+  headers = repaired.headers;
+  const source = repaired.rows;
   let rows = source;
   const h = headers.map((header) => header.replace(/\s+/g, "").toLowerCase());
   const accountPattern = /\/\s*\d[\d-]{5,}\s*$|\d[\d-]{5,}\s*\//;
   const day = filters.pageDepositDay(dateValues, headers, rows);
+  type SkipReport = {
+    otherDay: number;
+    status: number;
+    bonus: number;
+    noAccount: number;
+    byDay: { day: string; count: number }[];
+    sample: string;
+    sampleReason: string;
+  };
+  let skipReport: SkipReport | undefined;
   let filtered:
-    { depositFilter: { version: 1; day: string; included: number; excluded: number } } | undefined;
+    | {
+        depositFilter: {
+          version: 1;
+          day: string;
+          included: number;
+          excluded: number;
+          otherDay: number;
+          status: number;
+          bonus: number;
+          noAccount: number;
+          byDay: { day: string; count: number }[];
+          sample: string;
+          sampleReason: string;
+        };
+      }
+    | undefined;
   let floating: { total: number; count: number } | null = null;
   let crossDay: { total: number; count: number; items?: CrossDayItem[] } | null = null;
   let withdrawalDay = "";
   const ccpaySkipped = { total: 0, count: 0 };
+  const bonusRow = (row: string[]) =>
+    h.some(
+      (name, index) =>
+        /refer|username|type|รายละเอียด|ชื่อ|โปร/.test(name) && /bonus|โบนัส/i.test(row[index] ?? ""),
+    );
+  const filledStatus = (value: string) => clean(value).includes("เติมเงินแล้ว");
+  const doneStatus = (value: string) => {
+    const text = clean(value);
+    return text.includes("เรียบร้อย") && !text.includes("ไม่เรียบร้อย");
+  };
+  const tally = (
+    reasons: { otherDay: number; status: number; bonus: number; noAccount: number },
+    samples: Partial<Record<"otherDay" | "status" | "bonus" | "noAccount", string[]>>,
+    reason: "otherDay" | "status" | "bonus" | "noAccount",
+    row: string[],
+    rowDay: string,
+    dayCounts: Map<string, number>,
+  ) => {
+    reasons[reason]++;
+    dayCounts.set(rowDay, (dayCounts.get(rowDay) ?? 0) + 1);
+    if (!samples[reason]) samples[reason] = row;
+  };
+  const finishSkip = (
+    reasons: { otherDay: number; status: number; bonus: number; noAccount: number },
+    samples: Partial<Record<"otherDay" | "status" | "bonus" | "noAccount", string[]>>,
+    dayCounts: Map<string, number>,
+  ): SkipReport => {
+    const order = ["otherDay", "status", "bonus", "noAccount"] as const;
+    const labels = {
+      otherDay: "คนละวัน",
+      status: kind === "deposit" ? "สถานะไม่ใช่เติมเงินแล้ว" : "สถานะไม่ใช่เรียบร้อย",
+      bonus: "โบนัส",
+      noAccount: "ไม่มีบัญชี/To ไม่ตรง",
+    };
+    let best: (typeof order)[number] = "otherDay";
+    for (const item of order) if (reasons[item] > reasons[best]) best = item;
+    const byDay = [...dayCounts.entries()]
+      .map(([rowDay, count]) => ({ day: rowDay, count }))
+      .sort((a, b) => b.count - a.count || a.day.localeCompare(b.day))
+      .slice(0, 40);
+    const sampleRow = reasons[best] ? (samples[best] ?? []) : [];
+    return {
+      ...reasons,
+      byDay,
+      sample: sampleRow.map((cell) => cell || "(ว่าง)").join(" | ").slice(0, 300),
+      sampleReason: reasons[best] ? labels[best] : "",
+    };
+  };
   if (kind === "deposit") {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day))
       throw new Error("เลือกวันที่บนหน้ารายการเติมเงินแล้วกด GO ก่อนกดบุ๊กมาร์กฝาก");
@@ -276,21 +602,34 @@ export function buildCapturedPayload(
     const fillCol = h.findIndex((header) => header.includes("เวลาเติม"));
     const statusCol = h.findIndex((header) => header.includes("สถานะ"));
     const toCol = h.findIndex((header) => header === "to");
-    const kept = rows.filter((row) => {
-      if (row.some((cell) => /bonus|โบนัส/i.test(cell || ""))) return false;
-      if (statusCol >= 0 && (row[statusCol] || "").trim() !== "เติมเงินแล้ว") return false;
-      if (toCol >= 0 && !accountPattern.test(row[toCol] || "")) return false;
+    const reasons = { otherDay: 0, status: 0, bonus: 0, noAccount: 0 };
+    const samples: Partial<Record<"otherDay" | "status" | "bonus" | "noAccount", string[]>> = {};
+    const dayCounts = new Map<string, number>();
+    const kept: string[][] = [];
+    for (const row of rows) {
       const rowDay =
-        (xferCol >= 0 ? stampDay(row[xferCol] || "") : "") ||
-        (fillCol >= 0 ? stampDay(row[fillCol] || "") : "");
-      return rowDay === day;
-    });
+        (xferCol >= 0 ? stampDay(row[xferCol] ?? "") : "") ||
+        (fillCol >= 0 ? stampDay(row[fillCol] ?? "") : "") ||
+        "ไม่มีวัน";
+      let reason: "otherDay" | "status" | "bonus" | "noAccount" | "" = "";
+      if (bonusRow(row)) reason = "bonus";
+      else if (statusCol >= 0 && !filledStatus(row[statusCol] ?? "")) reason = "status";
+      else if (toCol >= 0 && !accountPattern.test(row[toCol] ?? "")) reason = "noAccount";
+      else if (rowDay !== day) reason = "otherDay";
+      if (!reason) {
+        kept.push(row);
+        continue;
+      }
+      tally(reasons, samples, reason, row, rowDay, dayCounts);
+    }
+    skipReport = finishSkip(reasons, samples, dayCounts);
     filtered = {
       depositFilter: {
         version: 1 as const,
         day,
         included: kept.length,
         excluded: rows.length - kept.length,
+        ...skipReport,
       },
     };
     rows = kept;
@@ -304,19 +643,30 @@ export function buildCapturedPayload(
     const statusCol = h.findIndex((header) => header.includes("สถานะ"));
     const bankCol = h.findIndex((header) => header.includes("โอนจากธนาคาร"));
     const withdrawCol = h.findIndex((header) => header.includes("ยอดถอน"));
+    const reasons = { otherDay: 0, status: 0, bonus: 0, noAccount: 0 };
+    const samples: Partial<Record<"otherDay" | "status" | "bonus" | "noAccount", string[]>> = {};
+    const dayCounts = new Map<string, number>();
     const kept: string[][] = [];
     for (const row of rows) {
-      if (dateCol >= 0 && stampDay(row[dateCol] || "") !== day) continue;
-      if (statusCol >= 0 && (row[statusCol] || "").trim() !== "เรียบร้อย") continue;
-      const bankCell = bankCol >= 0 ? row[bankCol] || "" : "";
+      const rowDay = (dateCol >= 0 ? stampDay(row[dateCol] ?? "") : "") || "ไม่มีวัน";
+      if (dateCol >= 0 && rowDay !== day) {
+        tally(reasons, samples, "otherDay", row, rowDay, dayCounts);
+        continue;
+      }
+      if (statusCol >= 0 && !doneStatus(row[statusCol] ?? "")) {
+        tally(reasons, samples, "status", row, rowDay, dayCounts);
+        continue;
+      }
+      const bankCell = bankCol >= 0 ? (row[bankCol] ?? "") : "";
       if (/cc2pay/i.test(bankCell)) {
         ccpaySkipped.total =
-          Math.round((ccpaySkipped.total + money(row[withdrawCol] || "")) * 100) / 100;
+          Math.round((ccpaySkipped.total + money(row[withdrawCol] ?? "")) * 100) / 100;
         ccpaySkipped.count++;
         continue;
       }
       kept.push(row);
     }
+    skipReport = finishSkip(reasons, samples, dayCounts);
     rows = kept;
   }
   const sample = source.slice(0, 50);
@@ -384,7 +734,12 @@ export function buildCapturedPayload(
       summed: true,
       capturedAt: Date.now(),
       ...(kind === "withdraw"
-        ? { creditCut, withdrawalDay, ...(ccpaySkipped.count ? { ccpaySkipped } : {}) }
+        ? {
+            creditCut,
+            withdrawalDay,
+            ...(ccpaySkipped.count ? { ccpaySkipped } : {}),
+            ...(skipReport ? { skipReport } : {}),
+          }
         : {}),
       ...(filtered?.depositFilter ? { depositFilter: filtered.depositFilter } : {}),
       ...(floating ? { floating: { total: floating.total, count: floating.count } } : {}),
@@ -401,6 +756,38 @@ function assertFresh(payload: PushPayload, now: number) {
   ) {
     throw new Error("ข้อมูลหมดอายุ — กดบุ๊กมาร์กอีกครั้ง");
   }
+}
+
+function skipFrom(
+  source:
+    | {
+        otherDay?: number | undefined;
+        status?: number | undefined;
+        bonus?: number | undefined;
+        noAccount?: number | undefined;
+        byDay?: { day: string; count: number }[] | undefined;
+        sample?: string | undefined;
+        sampleReason?: string | undefined;
+      }
+    | undefined,
+): DirectPlan["skip"] {
+  if (
+    !source ||
+    (source.otherDay == null &&
+      source.status == null &&
+      source.bonus == null &&
+      source.noAccount == null)
+  )
+    return undefined;
+  return {
+    otherDay: source.otherDay ?? 0,
+    status: source.status ?? 0,
+    bonus: source.bonus ?? 0,
+    noAccount: source.noAccount ?? 0,
+    byDay: source.byDay ?? [],
+    sample: source.sample ?? "",
+    sampleReason: source.sampleReason ?? "",
+  };
 }
 
 /** Match accounts and pick the day tab. Amounts stay positive; the sheet writer applies the withdrawal sign. */
@@ -479,7 +866,18 @@ export function planDirectImport(
       ? Math.round(agg.totals.reduce((sum, row) => sum + row.amount, 0) * 100) / 100
       : 0,
     unmatched: columnsOk ? agg.unmatched : [],
-    excluded: source.depositFilter?.excluded ?? 0,
+    excluded:
+      source.depositFilter?.excluded ??
+      (payload.skipReport
+        ? payload.skipReport.otherDay +
+          payload.skipReport.status +
+          payload.skipReport.bonus +
+          payload.skipReport.noAccount
+        : 0),
+    ...(() => {
+      const skip = skipFrom(source.depositFilter) ?? skipFrom(payload.skipReport);
+      return skip ? { skip } : {};
+    })(),
     columnsOk,
     ...(kind === "withdraw" && payload.creditCut ? { creditCut: payload.creditCut } : {}),
     ...(ccpaySkipped.count ? { ccpaySkipped } : {}),
@@ -500,27 +898,46 @@ export function describeDirectImport(
   },
 ): PushResult {
   const label = plan.kind === "deposit" ? "ฝาก" : "ถอน";
-  const saved = effect.written > 0 || !!effect.credit || !!effect.floating || !!effect.cross;
+  const wroteAccounts = effect.written > 0;
+  const side = !!(effect.credit || effect.floating || effect.cross);
+  const saved = wroteAccounts || side;
   const problems = [
     ...plan.unmatched.map((row) => `• ${row.cell} — ${fmtBaht(row.amount)} บาท`),
     ...effect.missingNames.map((name) => `• ${name} — ไม่พบในแท็บ`),
   ];
-  const skippedOnly = !problems.length && !saved && !!plan.ccpaySkipped?.count;
   const lines = [
     problems.length
       ? saved
         ? `บันทึก${label}บางส่วนแล้ว`
         : `ยังไม่บันทึก${label}`
-      : skippedOnly
-        ? `ไม่มี${label}ลงบัญชี`
-        : `บันทึก${label}แล้ว`,
+      : wroteAccounts
+        ? `บันทึก${label}แล้ว`
+        : `ยังไม่ลงบัญชี`,
     `แท็บ ${plan.tab} · คอลัมน์ ${effect.col} · บันทึก ${effect.written} บัญชี · ${plan.transactions} รายการ · รวม ${fmtBaht(plan.total)} บาท`,
   ];
   if (plan.ccpaySkipped?.count)
     lines.push(
       `ข้าม CC2PAY ${plan.ccpaySkipped.count} รายการ รวม ${fmtBaht(plan.ccpaySkipped.total)} บาท (นำเข้าจาก CSV แล้ว จึงไม่เขียนลงบัญชี)`,
     );
-  if (plan.excluded)
+  if (plan.skip && plan.excluded) {
+    const parts = [
+      plan.skip.otherDay ? `คนละวัน ${plan.skip.otherDay}` : "",
+      plan.skip.status
+        ? `สถานะไม่ใช่${plan.kind === "deposit" ? "เติมเงินแล้ว" : "เรียบร้อย"} ${plan.skip.status}`
+        : "",
+      plan.skip.bonus ? `โบนัส ${plan.skip.bonus}` : "",
+      plan.skip.noAccount ? `ไม่มีบัญชี/To ไม่ตรง ${plan.skip.noAccount}` : "",
+    ].filter(Boolean);
+    lines.push(`ตัดออก ${plan.excluded} รายการ${parts.length ? ` (${parts.join(" · ")})` : ""}`);
+    if (plan.skip.byDay.length)
+      lines.push(
+        `แยกตามวันในแถว: ${plan.skip.byDay.map((item) => `${item.day} ${item.count}`).join(", ")}`,
+      );
+    if (plan.skip.sample)
+      lines.push(
+        `ตัวอย่าง${plan.skip.sampleReason ? ` (${plan.skip.sampleReason})` : ""}: ${plan.skip.sample}`,
+      );
+  } else if (plan.excluded)
     lines.push(`ตัดออก ${plan.excluded} รายการ (ไม่ใช่วันนี้ ยังไม่เติมเงิน หรือโบนัส)`);
   if (effect.floating && plan.floating)
     lines.push(
@@ -541,17 +958,351 @@ export function describeDirectImport(
     lines.push(...problems.slice(0, 15));
     if (problems.length > 15) lines.push(`• และอีก ${problems.length - 15} รายการ`);
   }
-  const level: PushLevel = problems.length ? (saved ? "partial" : "error") : "ok";
+  const level: PushLevel = wroteAccounts
+    ? problems.length
+      ? "partial"
+      : "ok"
+    : problems.length && !side
+      ? "error"
+      : "partial";
   return { ok: level === "ok", level, message: lines.join("\n") };
+}
+
+type WingTableApi = {
+  columns: () => { header: () => { toArray: () => Element[] } };
+  rows: (opts: { search: string }) => { indexes: () => { toArray: () => Array<number | string> } };
+  row: (index: number | string) => { node: () => Element | null };
+  cell: (row: number | string, col: number) => {
+    node: () => Element | null;
+    data: () => unknown;
+  };
+};
+type JQueryLike = {
+  (node: Element): { DataTable?: (() => WingTableApi) | undefined };
+  fn?: { dataTable?: { isDataTable?: ((node: Element) => boolean) | undefined } | undefined };
+};
+
+/** Read the visible WingClub grid. Self-contained so the bookmarklet can embed it. */
+export function readWingClub(
+  kind: "deposit" | "withdraw",
+  doc: Document,
+  win: { jQuery?: JQueryLike | undefined } | null,
+) {
+  const clean = (value: string) =>
+    String(value ?? "")
+      .replace(/[\u200B-\u200D\uFEFF\u2060]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  const headerLabel = (value: string) =>
+    clean(value)
+      .replace(/\s*:?\s*activate to sort[\s\S]*$/i, "")
+      .replace(/[▲▼↑↓]+$/g, "")
+      .replace(/[:：]\s*$/g, "")
+      .trim();
+  const keyOf = (value: string) => headerLabel(value).replace(/\s+/g, "").toLowerCase();
+  const classText = (node: Element | null) => {
+    if (!node) return "";
+    const value = (node as HTMLElement).className;
+    return typeof value === "string" ? value : "";
+  };
+  const hiddenNode = (node: Element) => {
+    const element = node as HTMLElement;
+    const cls = classText(node);
+    return (
+      !!element.hidden ||
+      element.style?.display === "none" ||
+      element.style?.visibility === "hidden" ||
+      /(?:^|\s)(?:d-none|dtr-hidden|sr-only|visually-hidden)(?:\s|$)/.test(cls) ||
+      node.tagName === "SCRIPT" ||
+      node.tagName === "STYLE"
+    );
+  };
+  const visibleText = (node: Node | null): string => {
+    if (!node) return "";
+    if (node.nodeType === 3) return node.textContent || "";
+    if (node.nodeType !== 1 || hiddenNode(node as Element)) return "";
+    let out = "";
+    for (const child of node.childNodes) out += visibleText(child);
+    return out;
+  };
+  const cellText = (node: Element | null) => {
+    if (!node) return "";
+    const walked = clean(visibleText(node));
+    const html = node as HTMLElement;
+    const rendered =
+      typeof html.innerText === "string" && html.isConnected ? clean(html.innerText) : "";
+    if (!rendered) return walked;
+    if (walked && walked.length < rendered.length) return walked;
+    return rendered;
+  };
+  const hasLayout = () => {
+    if (!doc.body) return false;
+    const probe = doc.createElement("div");
+    doc.body.appendChild(probe);
+    const laidOut = (probe as HTMLElement).offsetParent !== null;
+    probe.remove();
+    return laidOut;
+  };
+  const layout = hasLayout();
+  const shown = (node: HTMLElement) => {
+    for (let current: HTMLElement | null = node; current; current = current.parentElement) {
+      if (hiddenNode(current)) return false;
+    }
+    if (!layout) return true;
+    return node.offsetParent !== null;
+  };
+  const cloneTable = (table: HTMLElement) =>
+    /dataTables_scrollHead|fixedHeader|dtfh-floatingparent|dtfc-fixed-left|dtfc-fixed-right/i.test(
+      [classText(table), classText(table.parentElement), classText(table.parentElement?.parentElement ?? null)].join(
+        " ",
+      ),
+    );
+  const headerColumns = (table: HTMLTableElement) => {
+    const labels: string[] = [];
+    let max = 0;
+    const head = table.tHead;
+    const rows = head && head.rows.length ? [...head.rows] : [];
+    const taken: boolean[][] = [];
+    if (!rows.length) {
+      const first = table.rows[0];
+      if (!first || ![...first.cells].every((cell) => cell.tagName === "TH")) return [];
+      return [...first.cells].map((cell) => headerLabel(cellText(cell)));
+    }
+    rows.forEach((tr, rowIndex) => {
+      let col = 0;
+      for (const cell of [...tr.cells]) {
+        while (taken[rowIndex]?.[col]) col++;
+        const colspan = cell.colSpan > 0 ? cell.colSpan : 1;
+        const rowspan = cell.rowSpan > 0 ? cell.rowSpan : 1;
+        const text = headerLabel(cellText(cell));
+        for (let rr = 0; rr < rowspan; rr++) {
+          const line = (taken[rowIndex + rr] ??= []);
+          for (let cc = 0; cc < colspan; cc++) line[col + cc] = true;
+        }
+        if (colspan === 1 && text) labels[col] = text;
+        max = Math.max(max, col + colspan);
+        col += colspan;
+      }
+    });
+    const out: string[] = [];
+    for (let index = 0; index < max; index++) out.push(labels[index] || "");
+    return out;
+  };
+  const bodyRows = (table: HTMLTableElement) => {
+    const out: string[][] = [];
+    for (const body of [...table.tBodies]) {
+      for (const tr of [...body.rows]) {
+        if (/(?:^|\s)(?:child|dtrg-group)(?:\s|$)/.test(classText(tr))) continue;
+        const cells = [...tr.cells];
+        if (!cells.length || (cells.length === 1 && (cells[0]?.colSpan ?? 1) > 1)) continue;
+        const values: string[] = [];
+        let col = 0;
+        for (const cell of cells) {
+          const span = cell.colSpan > 0 ? cell.colSpan : 1;
+          values[col] = cellText(cell);
+          for (let extra = 1; extra < span; extra++) values[col + extra] = "";
+          col += span;
+        }
+        const dense = Array.from({ length: values.length }, (_, index) => values[index] || "");
+        if (dense.some(Boolean)) out.push(dense);
+      }
+    }
+    return out;
+  };
+  const required = (labels: string[]) => {
+    const keys = labels.map((label) => keyOf(label));
+    const has = (needle: string) => keys.some((key) => key.includes(needle));
+    if (kind === "deposit") return keys.some((key) => key === "to") && has("เวลาเติม") && has("ยอดเงิน");
+    return has("datetime") && has("ยอดถอน") && has("โอนจากธนาคาร");
+  };
+  const jq = win?.jQuery;
+  const dataTable = (table: HTMLTableElement) => {
+    const wrapped = jq?.(table);
+    if (!jq?.fn?.dataTable?.isDataTable?.(table) || !wrapped?.DataTable) return null;
+    try {
+      return wrapped.DataTable() ?? null;
+    } catch {
+      return null;
+    }
+  };
+  const readDataTable = (api: WingTableApi) => {
+    const headers = api
+      .columns()
+      .header()
+      .toArray()
+      .map((node) => headerLabel(cellText(node)));
+    const indexes = api.rows({ search: "applied" }).indexes().toArray();
+    const rows: string[][] = [];
+    for (const index of indexes) {
+      const tr = api.row(index).node();
+      if (tr && /(?:^|\s)child(?:\s|$)/.test(classText(tr))) continue;
+      const values: string[] = [];
+      for (let col = 0; col < headers.length; col++) {
+        let text = "";
+        let sawNode = false;
+        try {
+          const node = api.cell(index, col).node();
+          if (node) {
+            sawNode = true;
+            text = cellText(node);
+          }
+        } catch {
+          sawNode = false;
+        }
+        if (!sawNode) {
+          try {
+            const data = api.cell(index, col).data();
+            text = clean(data == null ? "" : String(data).replace(/<[^>]+>/g, " "));
+          } catch {
+            text = "";
+          }
+        }
+        values.push(text);
+      }
+      if (values.some(Boolean)) rows.push(values);
+    }
+    return { headers, rows };
+  };
+  const described = [...doc.querySelectorAll("table")].map((node) => {
+    const table = node as HTMLTableElement;
+    let headers = headerColumns(table);
+    const api = dataTable(table);
+    if (api) {
+      try {
+        const fromApi = readDataTable(api).headers;
+        if (fromApi.some(Boolean)) headers = fromApi;
+      } catch {
+        /* keep the thead labels */
+      }
+    }
+    let bodyCount = 0;
+    for (const body of [...table.tBodies]) bodyCount += body.rows.length;
+    return { table, headers, api, shown: shown(table), clone: cloneTable(table), bodyCount };
+  });
+  const rank = (left: (typeof described)[number], right: (typeof described)[number]) =>
+    Number(!!right.api) - Number(!!left.api) || right.bodyCount - left.bodyCount;
+  const visible = described.filter((item) => item.shown && !item.clone);
+  const matching = visible.filter((item) => required(item.headers)).sort(rank);
+  const picked = matching[0] ?? visible.sort(rank)[0];
+  if (!picked)
+    return {
+      headers: [] as string[],
+      rows: [] as string[][],
+      dateValues: [] as string[],
+      problem: "ไม่พบตาราง — เปิดหน้ารายการแล้วกด GO",
+    };
+  let headers = picked.headers;
+  let rows: string[][] = [];
+  if (picked.api) {
+    try {
+      const read = readDataTable(picked.api);
+      if (read.headers.some(Boolean)) headers = read.headers;
+      rows = read.rows;
+    } catch {
+      rows = [];
+    }
+  }
+  if (!rows.length) rows = bodyRows(picked.table);
+  const isDateValue = (value: string) =>
+    /^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?/.test(clean(value));
+  const isoDay = (value: string) => {
+    const match = clean(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!match) return "";
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    if (year < 2000 || year > 2200) return "";
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day)
+      return "";
+    return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  };
+  const nextDay = (iso: string) => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+    if (!match) return "";
+    const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + 1));
+    return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
+  };
+  const hint = (input: HTMLInputElement) => {
+    let label = "";
+    if (input.id && /^[A-Za-z][\w:-]*$/.test(input.id)) {
+      const lab = doc.querySelector(`label[for="${input.id}"]`);
+      if (lab) label = lab.textContent || "";
+    }
+    const prev = input.previousElementSibling;
+    const prevText = prev && prev.tagName === "LABEL" ? prev.textContent || "" : "";
+    return clean(
+      [input.name, input.id, classText(input), input.placeholder, input.getAttribute("aria-label"), label, prevText].join(
+        " ",
+      ),
+    ).toLowerCase();
+  };
+  const dated = [...doc.querySelectorAll("input")]
+    .map((node) => node as HTMLInputElement)
+    .filter((input) => isDateValue(input.value));
+  const visibleDates = dated.filter((input) => shown(input));
+  const pool = visibleDates.length ? visibleDates : dated;
+  let from = "";
+  if (pool.length === 1) from = clean(pool[0]?.value ?? "");
+  else if (pool.length > 1) {
+    let best: { a: HTMLInputElement; b: HTMLInputElement; rank: number } | null = null;
+    for (let i = 0; i < pool.length; i++) {
+      for (let j = i + 1; j < pool.length; j++) {
+        const a = pool[i];
+        const b = pool[j];
+        if (!a || !b) continue;
+        const seen = new Set<Element>();
+        for (let node: Element | null = a; node; node = node.parentElement) seen.add(node);
+        let lca: Element | null = null;
+        for (let node: Element | null = b; node; node = node.parentElement) {
+          if (seen.has(node)) {
+            lca = node;
+            break;
+          }
+        }
+        if (!lca) continue;
+        let size = 0;
+        for (const input of pool) if (lca.contains(input)) size++;
+        const left = isoDay(a.value);
+        const right = isoDay(b.value);
+        const exclusive = !!left && !!right && (nextDay(left) === right || nextDay(right) === left);
+        const score = (exclusive ? 0 : 1) * 100000 + size * 100 + i;
+        if (!best || score < best.rank) best = { a, b, rank: score };
+      }
+    }
+    if (best) {
+      const toRe = /(^|[^a-z])(to|end|until)([^a-z]|$)|ถึง|สิ้นสุด|date_to|dateto|enddate/;
+      const fromRe = /(^|[^a-z])(from|start)([^a-z]|$)|จาก|เริ่ม|date_from|datefrom|startdate/;
+      const aHint = hint(best.a);
+      const bHint = hint(best.b);
+      const aTo = toRe.test(aHint);
+      const bTo = toRe.test(bHint);
+      const aFrom = fromRe.test(aHint);
+      const bFrom = fromRe.test(bHint);
+      let chosen = best.a;
+      if (aFrom && !bFrom) chosen = best.a;
+      else if (bFrom && !aFrom) chosen = best.b;
+      else if (aTo && !bTo) chosen = best.b;
+      else if (bTo && !aTo) chosen = best.a;
+      else {
+        const aDay = isoDay(best.a.value);
+        const bDay = isoDay(best.b.value);
+        chosen = aDay && bDay && bDay < aDay ? best.b : best.a;
+      }
+      from = clean(chosen.value);
+    }
+  }
+  return { headers, rows, dateValues: from ? [from] : [], problem: "" };
 }
 
 function bookmarkletBody(kind: BoKind, origin: string) {
   const setup = [
     `const directPageProblem=${directPageProblem.toString()}`,
+    `const readWingClub=${readWingClub.toString()}`,
     `const buildCapturedPayload=${buildCapturedPayload.toString()}`,
     `const filters={pageDepositDay:${pageDepositDay.toString()},filterFloating:${filterFloating.toString()},filterCrossDay:${filterCrossDay.toString()}}`,
   ].join(";");
-  return `(()=>{const ORIGIN=${JSON.stringify(origin)};const KIND=${JSON.stringify(kind)};const POPUP=${JSON.stringify(`${origin}/bo-push?kind=${kind}&nonce=`)};${setup};const show=(message,level)=>{const old=document.getElementById("tt-bo-direct");if(old)old.remove();const o=document.createElement("div");o.id="tt-bo-direct";o.style.cssText="position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-family:sans-serif";const box=document.createElement("div");box.style.cssText="background:#fff;color:#111;padding:18px 20px;border-radius:12px;width:min(460px,92vw);box-shadow:0 12px 40px rgba(0,0,0,.3)";const title=document.createElement("b");title.style.fontSize="18px";title.style.color=level==="ok"?"#067647":level==="partial"?"#92400e":"#b42318";title.textContent=level==="ok"?"บันทึกแล้ว":level==="partial"?"บันทึกไม่ครบ":level==="wait"?"กำลังบันทึก":"ทำไม่สำเร็จ";const p=document.createElement("p");p.style.cssText="margin:8px 0 0;font-size:14px;white-space:pre-wrap;line-height:1.45";p.textContent=String(message||"");const row=document.createElement("div");row.style.cssText="text-align:right;margin-top:12px";const btn=document.createElement("button");btn.type="button";btn.textContent="ปิด";btn.style.cssText="padding:6px 14px";btn.onclick=()=>o.remove();row.appendChild(btn);box.append(title,p,row);o.appendChild(box);(document.body||document.documentElement).appendChild(o)};const finish=()=>{window.__ttBoDirect=0};try{if(window.__ttBoDirect){show("กำลังบันทึกอยู่ รอผลจากครั้งที่กดไป","error");return}window.__ttBoDirect=1;const tx=e=>(e.innerText||e.textContent||"").trim();const table=[...document.querySelectorAll("table")].sort((a,b)=>b.rows.length-a.rows.length)[0];if(!table){finish();show("ไม่พบตาราง — เปิดหน้ารายการแล้วกด GO","error");return}const headers=[...table.querySelectorAll("thead th")].map(tx);const active=[...document.querySelectorAll("button,a")].find(el=>{const text=tx(el).replace(/\\s+/g,"");if(text!=="รายการเติมเงิน"&&text!=="รายการถอน")return false;const cls=String(el.className||"");return /(^|\\s)active(\\s|$)/.test(cls)||el.getAttribute("aria-current")==="page"});const problem=directPageProblem(KIND,window.location.origin,headers,active?tx(active):"");if(problem){finish();show(problem,"error");return}let sourceRows;const $=window.jQuery;if($&&$.fn.dataTable&&$.fn.dataTable.isDataTable(table)){sourceRows=$(table).DataTable().rows({search:"applied"}).nodes().toArray().map(r=>[...r.cells].map(tx))}else{sourceRows=[...table.querySelectorAll("tbody tr")].map(r=>[...r.cells].map(tx))}let dateValues=[...document.querySelectorAll("input")].map(e=>(e.value||"").trim()).filter(v=>/^\\d{4}-\\d{2}-\\d{2}(?:[ T]\\d{2}:\\d{2})?/.test(v));if(!filters.pageDepositDay(dateValues,headers,sourceRows)){const guess=(sourceRows.flat().map(c=>String(c||"").trim()).find(v=>{const m=v.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);return m&&Number(m[1])>=2000})||"").slice(0,10);const typed=window.prompt(KIND==="deposit"?"วันที่ยอดฝาก (YYYY-MM-DD)":"วันที่ยอดถอน (YYYY-MM-DD)",guess);if(typed==null){finish();return}const day=String(typed).trim().slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)){finish();show("รูปแบบวันที่ไม่ถูกต้อง (YYYY-MM-DD)","error");return}dateValues=[day]}const pageTitle=(document.title+" "+(active?tx(active):"")).trim().slice(0,300);const payload=buildCapturedPayload(KIND,headers,sourceRows,pageTitle,dateValues,filters);payload.title=String(payload.title||"").slice(0,300);let nonce=(Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)+Date.now().toString(36)).replace(/[^a-z0-9]/g,"");nonce=nonce.slice(0,40);const popup=window.open(POPUP+nonce,"bo"+nonce,"popup,width=460,height=720");if(!popup){finish();show("เบราว์เซอร์บล็อกหน้าต่างตารางเทพ อนุญาตป๊อปอัปของหน้านี้แล้วกดบุ๊กมาร์กอีกครั้ง","error");return}try{popup.focus()}catch(e){}let sent=false,timer=0,watch=0,settled=false;const stop=(message,level)=>{if(settled)return;settled=true;finish();window.clearTimeout(timer);window.clearInterval(watch);window.removeEventListener("message",onMsg);if(message!=null)show(message,level||"error")};const send=()=>{if(sent||settled)return;sent=true;popup.postMessage({v:1,type:"bo-import",nonce:nonce,kind:KIND,payload:payload},ORIGIN)};const onMsg=e=>{if(settled||e.origin!==ORIGIN||e.source!==popup||!e.data||e.data.v!==1||e.data.nonce!==nonce)return;if(e.data.type==="bo-ready")send();if(e.data.type==="bo-result")stop(e.data.message||"",e.data.level==="ok"||e.data.level==="partial"?e.data.level:"error")};window.addEventListener("message",onMsg);timer=window.setTimeout(()=>stop("ยังไม่ได้เข้าสู่ระบบตารางเทพ หรือหน้าต่างถูกปิด\\nใส่รหัสในหน้าต่างตารางเทพ แล้วกดบุ๊กมาร์กอีกครั้ง","error"),300000);watch=window.setInterval(()=>{if(popup.closed)stop("หน้าต่างตารางเทพถูกปิด — กดบุ๊กมาร์กอีกครั้ง","error")},400);show(KIND==="deposit"?"กำลังบันทึกยอดฝากไปตารางเทพ\\nถ้าหน้าต่างถามรหัส ใส่รหัสแล้วกดบุ๊กมาร์กอีกครั้ง":"กำลังบันทึกยอดถอนไปตารางเทพ\\nถ้าหน้าต่างถามรหัส ใส่รหัสแล้วกดบุ๊กมาร์กอีกครั้ง","wait")}catch(e){finish();show(e&&e.message?e.message:"ผิดพลาด","error")}})()`;
+  return `(()=>{const ORIGIN=${JSON.stringify(origin)};const KIND=${JSON.stringify(kind)};const POPUP=${JSON.stringify(`${origin}/bo-push?kind=${kind}&nonce=`)};${setup};const show=(message,level)=>{const old=document.getElementById("tt-bo-direct");if(old)old.remove();const o=document.createElement("div");o.id="tt-bo-direct";o.style.cssText="position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-family:sans-serif";const box=document.createElement("div");box.style.cssText="background:#fff;color:#111;padding:18px 20px;border-radius:12px;width:min(460px,92vw);box-shadow:0 12px 40px rgba(0,0,0,.3)";const title=document.createElement("b");title.style.fontSize="18px";title.style.color=level==="ok"?"#067647":level==="partial"?"#92400e":"#b42318";title.textContent=level==="ok"?"บันทึกแล้ว":level==="partial"?"บันทึกไม่ครบ":level==="wait"?"กำลังบันทึก":"ทำไม่สำเร็จ";const p=document.createElement("p");p.style.cssText="margin:8px 0 0;font-size:14px;white-space:pre-wrap;line-height:1.45";p.textContent=String(message||"");const row=document.createElement("div");row.style.cssText="text-align:right;margin-top:12px";const btn=document.createElement("button");btn.type="button";btn.textContent="ปิด";btn.style.cssText="padding:6px 14px";btn.onclick=()=>o.remove();row.appendChild(btn);box.append(title,p,row);o.appendChild(box);(document.body||document.documentElement).appendChild(o)};const finish=()=>{window.__ttBoDirect=0};try{if(window.__ttBoDirect){show("กำลังบันทึกอยู่ รอผลจากครั้งที่กดไป","error");return}window.__ttBoDirect=1;const tx=e=>(e.innerText||e.textContent||"").trim();const read=readWingClub(KIND,document,window);if(read.problem){finish();show(read.problem,"error");return}const headers=read.headers;const sourceRows=read.rows;const active=[...document.querySelectorAll("button,a")].find(el=>{const text=tx(el).replace(/\\s+/g,"");if(text!=="รายการเติมเงิน"&&text!=="รายการถอน")return false;const cls=String(el.className||"");return /(^|\\s)active(\\s|$)/.test(cls)||el.getAttribute("aria-current")==="page"});const problem=directPageProblem(KIND,window.location.origin,headers,active?tx(active):"");if(problem){finish();show(problem,"error");return}let dateValues=read.dateValues.slice();if(!filters.pageDepositDay(dateValues,headers,sourceRows)){const guess=(sourceRows.flat().map(c=>String(c||"").trim()).find(v=>{const m=v.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);return m&&Number(m[1])>=2000})||"").slice(0,10);const typed=window.prompt(KIND==="deposit"?"วันที่ยอดฝาก (YYYY-MM-DD)":"วันที่ยอดถอน (YYYY-MM-DD)",guess);if(typed==null){finish();return}const day=String(typed).trim().slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)){finish();show("รูปแบบวันที่ไม่ถูกต้อง (YYYY-MM-DD)","error");return}dateValues=[day]}const pageTitle=(document.title+" "+(active?tx(active):"")).trim().slice(0,300);const payload=buildCapturedPayload(KIND,headers,sourceRows,pageTitle,dateValues,filters);payload.title=String(payload.title||"").slice(0,300);let nonce=(Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)+Date.now().toString(36)).replace(/[^a-z0-9]/g,"");nonce=nonce.slice(0,40);const popup=window.open(POPUP+nonce,"bo"+nonce,"popup,width=460,height=720");if(!popup){finish();show("เบราว์เซอร์บล็อกหน้าต่างตารางเทพ อนุญาตป๊อปอัปของหน้านี้แล้วกดบุ๊กมาร์กอีกครั้ง","error");return}try{popup.focus()}catch(e){}let sent=false,timer=0,watch=0,settled=false;const stop=(message,level)=>{if(settled)return;settled=true;finish();window.clearTimeout(timer);window.clearInterval(watch);window.removeEventListener("message",onMsg);if(message!=null)show(message,level||"error")};const send=()=>{if(sent||settled)return;sent=true;popup.postMessage({v:1,type:"bo-import",nonce:nonce,kind:KIND,payload:payload},ORIGIN)};const onMsg=e=>{if(settled||e.origin!==ORIGIN||e.source!==popup||!e.data||e.data.v!==1||e.data.nonce!==nonce)return;if(e.data.type==="bo-ready")send();if(e.data.type==="bo-result")stop(e.data.message||"",e.data.level==="ok"||e.data.level==="partial"?e.data.level:"error")};window.addEventListener("message",onMsg);timer=window.setTimeout(()=>stop("ยังไม่ได้เข้าสู่ระบบตารางเทพ หรือหน้าต่างถูกปิด\\nใส่รหัสในหน้าต่างตารางเทพ แล้วกดบุ๊กมาร์กอีกครั้ง","error"),300000);watch=window.setInterval(()=>{if(popup.closed)stop("หน้าต่างตารางเทพถูกปิด — กดบุ๊กมาร์กอีกครั้ง","error")},400);show(KIND==="deposit"?"กำลังบันทึกยอดฝากไปตารางเทพ\\nถ้าหน้าต่างถามรหัส ใส่รหัสแล้วกดบุ๊กมาร์กอีกครั้ง":"กำลังบันทึกยอดถอนไปตารางเทพ\\nถ้าหน้าต่างถามรหัส ใส่รหัสแล้วกดบุ๊กมาร์กอีกครั้ง","wait")}catch(e){finish();show(e&&e.message?e.message:"ผิดพลาด","error")}})()`;
 }
 
 /** Drag-target bookmarklet. Holds the site origin only — the session cookie stays on that origin. */
