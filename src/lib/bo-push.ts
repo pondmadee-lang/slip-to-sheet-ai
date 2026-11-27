@@ -669,11 +669,10 @@ export function buildCapturedPayload(
     skipReport = finishSkip(reasons, samples, dayCounts);
     rows = kept;
   }
-  const sample = source.slice(0, 50);
-  const hits = headers.map(
-    (_, index) => sample.filter((row) => accountPattern.test(row[index] || "")).length,
+  /* Column repair identifies the ledger account even when a counterparty column contains account numbers. */
+  const accountCol = h.findIndex((header) =>
+    kind === "deposit" ? header === "to" : header.includes("โอนจากธนาคาร"),
   );
-  const accountCol = hits.indexOf(Math.max(...hits, 0));
   const amountLabels =
     kind === "withdraw"
       ? ["ยอดถอน", "ยอดโอนได้", "ยอดเติม", "ยอดฝาก", "จำนวนเงิน", "ยอดเงิน", "Amount"]
@@ -684,7 +683,10 @@ export function buildCapturedPayload(
     if (amountCol >= 0) break;
   }
   const withdrawOnly = kind === "withdraw" && !rows.length && ccpaySkipped.count > 0;
-  if ((!hits[accountCol] || amountCol < 0) && !withdrawOnly)
+  if (
+    !withdrawOnly &&
+    (accountCol < 0 || amountCol < 0 || !source.some((row) => accountPattern.test(row[accountCol] || "")))
+  )
     throw new Error(`หาคอลัมน์บัญชีหรือยอดเงินไม่เจอ หัวตาราง: ${headers.join(", ")}`);
   const grouped = new Map<string, [string, number, number]>();
   const withdrawCol = headers.findIndex((header) => header.includes("ยอดถอน"));

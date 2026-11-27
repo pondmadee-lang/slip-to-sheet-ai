@@ -979,6 +979,35 @@ function installRange() {
 }
 
 describe("WingClub column alignment", () => {
+  it.each([
+    {
+      kind: "deposit" as const,
+      headers: ["เวลาเติม", "From", "To", "ยอดเงิน", "สถานะ"],
+      rows: [["2026-11-26 12:00:00", "bbl/ผู้โอน/1234567890", toKtb, "100", "เติมเงินแล้ว"]],
+      expected: [[toKtb, "100", "1"]],
+      skipped: undefined,
+    },
+    {
+      kind: "withdraw" as const,
+      headers: ["Datetime", "บัญชีผู้รับ", "โอนจากธนาคาร", "ยอดถอน", "สถานะ"],
+      rows: [
+        ["2026-11-26 12:00:00", "bbl/ผู้รับ/1234567890", "ktb/ต้นทาง/9876543210", "200", "เรียบร้อย"],
+        ["2026-11-26 13:00:00", "bbl/ผู้รับ/1234567890", "cc2pay/Auto/1111111111", "300", "เรียบร้อย"],
+      ],
+      expected: [["ktb/ต้นทาง/9876543210", "200", "1"]],
+      skipped: { count: 1, total: 300 },
+    },
+  ])("captures the WingClub account column on the $kind page", ({ kind, headers, rows, expected, skipped }) => {
+    installPage("Matching WingClub", headers, rows, ["2026-11-26"]);
+    const { fakeWindow, listeners, popup } = runBookmarklet(kind);
+    expect(fakeWindow.open).toHaveBeenCalledOnce();
+    const nonce = new URL(String((fakeWindow.open.mock.calls as unknown as unknown[][])[0]?.[0])).searchParams.get("nonce");
+    listeners[0]?.({ origin: "https://ledger.example", source: popup, data: { v: 1, type: "bo-ready", nonce } });
+    const payload = pushPayload.parse(popup.postMessage.mock.calls[0]?.[0].payload);
+    expect(payload.rows).toEqual(expected);
+    expect(payload.ccpaySkipped).toEqual(skipped);
+  });
+
   it("repairs a flattened colspan header and reports why rows were left out", () => {
     const payload = pushPayload.parse(
       buildCapturedPayload(
