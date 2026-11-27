@@ -972,12 +972,11 @@ export function describeDirectImport(
 
 type WingTableApi = {
   columns: () => { header: () => { toArray: () => Element[] } };
-  rows: (opts: { search: string }) => { indexes: () => { toArray: () => Array<number | string> } };
-  row: (index: number | string) => { node: () => Element | null };
-  cell: (row: number | string, col: number) => {
-    node: () => Element | null;
-    data: () => unknown;
-  };
+  cells: (
+    rows: null,
+    column: number,
+    options: { search: "applied"; page: "all" },
+  ) => { render: (type: "display") => { toArray: () => unknown[] } };
 };
 type JQueryLike = {
   (node: Element): { DataTable?: (() => WingTableApi) | undefined };
@@ -1119,71 +1118,53 @@ export function readWingClub(
   };
   const jq = win?.jQuery;
   const dataTable = (table: HTMLTableElement) => {
-    const wrapped = jq?.(table);
-    if (!jq?.fn?.dataTable?.isDataTable?.(table) || !wrapped?.DataTable) return null;
+    if (!jq?.fn?.dataTable?.isDataTable?.(table)) return null;
     try {
-      return wrapped.DataTable() ?? null;
+      return jq(table).DataTable?.() ?? null;
     } catch {
       return null;
     }
   };
-  const readDataTable = (api: WingTableApi) => {
-    const headers = api
-      .columns()
-      .header()
-      .toArray()
-      .map((node) => headerLabel(cellText(node)));
-    const indexes = api.rows({ search: "applied" }).indexes().toArray();
-    const rows: string[][] = [];
-    for (const index of indexes) {
-      const tr = api.row(index).node();
-      if (tr && /(?:^|\s)child(?:\s|$)/.test(classText(tr))) continue;
-      const values: string[] = [];
-      for (let col = 0; col < headers.length; col++) {
-        let text = "";
-        let sawNode = false;
-        try {
-          const node = api.cell(index, col).node();
-          if (node) {
-            sawNode = true;
-            text = cellText(node);
-          }
-        } catch {
-          sawNode = false;
-        }
-        if (!sawNode) {
-          try {
-            const data = api.cell(index, col).data();
-            text = clean(data == null ? "" : String(data).replace(/<[^>]+>/g, " "));
-          } catch {
-            text = "";
-          }
-        }
-        values.push(text);
-      }
-      if (values.some(Boolean)) rows.push(values);
-    }
-    return { headers, rows };
+  const readDataTable = (api: WingTableApi, headers: string[]) => {
+    /* Bulk selection avoids rescanning the table for every cell. */
+    const columns = headers.map((_, col) =>
+      api.cells(null, col, { search: "applied", page: "all" }).render("display").toArray(),
+    );
+    const rowCount = columns[0]?.length ?? 0;
+    if (columns.some((column) => column.length !== rowCount))
+      throw new Error("จำนวนแถวในแต่ละคอลัมน์ไม่ตรงกัน");
+    const template = doc.createElement("template");
+    const text = (value: unknown) => {
+      if (value && typeof value === "object" && "nodeType" in value)
+        return clean(visibleText(value as Node));
+      const raw = String(value ?? "");
+      if (!/[<&]/.test(raw)) return clean(raw);
+      template.innerHTML = raw;
+      return clean(Array.from(template.content.childNodes, visibleText).join(" "));
+    };
+    return Array.from({ length: rowCount }, (_, row) =>
+      columns.map((column) => text(column[row])),
+    ).filter((row) => row.some(Boolean));
   };
-  const described = [...doc.querySelectorAll("table")].map((node) => {
-    const table = node as HTMLTableElement;
-    let headers = headerColumns(table);
-    const api = dataTable(table);
-    if (api) {
-      try {
-        const fromApi = readDataTable(api).headers;
-        if (fromApi.some(Boolean)) headers = fromApi;
-      } catch {
-        /* keep the thead labels */
+  const visible = [...doc.querySelectorAll("table")]
+    .filter((table) => shown(table) && !cloneTable(table))
+    .map((table) => {
+      let headers = headerColumns(table);
+      const api = dataTable(table);
+      if (api) {
+        try {
+          const fromApi = api.columns().header().toArray().map((node) => headerLabel(cellText(node)));
+          if (fromApi.some(Boolean)) headers = fromApi;
+        } catch {
+          /* keep the thead labels */
+        }
       }
-    }
-    let bodyCount = 0;
-    for (const body of [...table.tBodies]) bodyCount += body.rows.length;
-    return { table, headers, api, shown: shown(table), clone: cloneTable(table), bodyCount };
-  });
-  const rank = (left: (typeof described)[number], right: (typeof described)[number]) =>
+      let bodyCount = 0;
+      for (const body of [...table.tBodies]) bodyCount += body.rows.length;
+      return { table, headers, api, bodyCount };
+    });
+  const rank = (left: (typeof visible)[number], right: (typeof visible)[number]) =>
     Number(!!right.api) - Number(!!left.api) || right.bodyCount - left.bodyCount;
-  const visible = described.filter((item) => item.shown && !item.clone);
   const matching = visible.filter((item) => required(item.headers)).sort(rank);
   const picked = matching[0] ?? visible.sort(rank)[0];
   if (!picked)
@@ -1193,18 +1174,18 @@ export function readWingClub(
       dateValues: [] as string[],
       problem: "ไม่พบตาราง — เปิดหน้ารายการแล้วกด GO",
     };
-  let headers = picked.headers;
-  let rows: string[][] = [];
-  if (picked.api) {
-    try {
-      const read = readDataTable(picked.api);
-      if (read.headers.some(Boolean)) headers = read.headers;
-      rows = read.rows;
-    } catch {
-      rows = [];
-    }
+  const { headers } = picked;
+  let rows: string[][];
+  try {
+    rows = picked.api ? readDataTable(picked.api, headers) : bodyRows(picked.table);
+  } catch {
+    return {
+      headers,
+      rows: [],
+      dateValues: [],
+      problem: "อ่านรายการทั้งหมดจากตาราง WingClub ไม่สำเร็จ — กด GO แล้วลองอีกครั้ง",
+    };
   }
-  if (!rows.length) rows = bodyRows(picked.table);
   const isDateValue = (value: string) =>
     /^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?/.test(clean(value));
   const isoDay = (value: string) => {
