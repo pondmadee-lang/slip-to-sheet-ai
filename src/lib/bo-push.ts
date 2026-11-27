@@ -998,7 +998,7 @@ type WingTableApi = {
     column: number,
     options: WingRowsOptions,
   ) => { render: (type: "display") => { toArray: () => unknown[] } };
-  rows?: (options: WingRowsOptions) => { data?: () => { toArray: () => unknown[] } };
+  rows?: (options: WingRowsOptions) => { data: () => { toArray: () => unknown[] } };
 };
 type JQueryLike = {
   (node: Element): { DataTable?: (() => WingTableApi) | undefined };
@@ -1166,7 +1166,7 @@ export function readWingClub(
       return clean(Array.from(template.content.childNodes, visibleText).join(" "));
     };
     const to = kind === "deposit" ? headers.findIndex((header) => keyOf(header) === "to") : -1;
-    const records = to >= 0 ? api.rows?.(options).data?.().toArray() : undefined;
+    const records = to >= 0 ? api.rows?.(options).data().toArray() : undefined;
     return Array.from({ length: rowCount }, (_, row) => {
       const values = columns.map((column) => text(column[row]));
       const record = records?.length === rowCount ? records[row] : undefined;

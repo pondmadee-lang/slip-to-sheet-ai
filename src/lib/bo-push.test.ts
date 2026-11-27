@@ -1235,8 +1235,7 @@ describe("WingClub column alignment", () => {
     }));
     const dataTable = vi.fn(() => ({
       columns: () => ({ header: () => ({ toArray: () => Array.from(real.tHead!.rows[0]!.cells) }) }),
-      rows: () => ({ indexes: () => ({ toArray: () => rows.map((_, index) => index) }) }),
-      row: () => ({ node: () => null }),
+      rows: () => ({ data: () => ({ toArray: () => rows }) }),
       cell,
       cells,
     }));
