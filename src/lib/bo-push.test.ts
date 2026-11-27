@@ -1149,6 +1149,67 @@ describe("WingClub column alignment", () => {
     expect(JSON.stringify(payload.rows)).not.toContain("88888");
   });
 
+  it("uses the underlying destination when WingClub renders the To cell without its account number", () => {
+    document.body.replaceChildren();
+    const headers = [
+      "ID", "Refer", "เวลาโอน", "Username", "ชื่อ-นามสกุล", "รายละเอียด",
+      "To", "", "ยอดเงิน", "Credit", "เวลาเติม", "สถานะ", "แอดมิน", "",
+    ];
+    const data = [
+      ...Array.from({ length: 81 }, (_, i) => ({
+        cells: [String(i), "r", "0000-00-00 00:00:00", "u", "", "bonus-com", "", "", "9", "", "2026-11-26 23:50:00", "เติมเงินแล้ว", "", ""],
+        toaccount: "",
+      })),
+      { cells: ["82", "r82", "2026-11-26 22:00:00", "u", "", "direct", "<b>KTB</b>", "", "100", "", "2026-11-26 22:01:00", "เติมเงินแล้ว", "", ""], toaccount: "123-456-7890", tobank: "ktb" },
+      { cells: ["83", "r83", "0000-00-00 00:00:00", "u", "", "SOS", "", "", "25", "", "2026-11-26 22:01:00", "เติมเงินแล้ว", "", ""], toaccount: "" },
+    ];
+    const table = tableWith([headers], data.slice(0, 10).map((row) => row.cells));
+    document.body.append(table);
+    installRange();
+    const $ = Object.assign(
+      () => ({ DataTable: () => ({
+        columns: () => ({ header: () => ({ toArray: () => Array.from(table.tHead!.rows[0]!.cells) }) }),
+        rows: () => ({ data: () => ({ toArray: () => data }) }),
+        cells: (_rows: null, col: number) => ({
+          render: () => ({ toArray: () => data.map((row) => row.cells[col]) }),
+        }),
+      }) }),
+      { fn: { dataTable: { isDataTable: () => true } } },
+    );
+    const run = runBookmarklet("deposit", "https://ledger.example", () => null, $);
+    expect(run.fakeWindow.open).toHaveBeenCalledOnce();
+    const nonce = new URL(String((run.fakeWindow.open.mock.calls as unknown as unknown[][])[0]?.[0])).searchParams.get("nonce");
+    run.listeners[0]?.({ origin: "https://ledger.example", source: run.popup, data: { v: 1, type: "bo-ready", nonce } });
+    const payload = pushPayload.parse(run.popup.postMessage.mock.calls[0]?.[0].payload);
+    expect(payload.depositFilter).toMatchObject({ included: 1, bonus: 81, noAccount: 1 });
+    expect(payload.floating).toEqual({ count: 1, total: 25 });
+    const plan = planDirectImport("deposit", payload, [acc("บัญชีทดสอบ KTB 1234567890")], Date.now());
+    expect(plan.totals).toEqual([{ name: "บัญชีทดสอบ KTB 1234567890", amount: 100 }]);
+  });
+
+  it("keeps bare To account numbers and allows a floating-only summary", () => {
+    const normal = [...wingDepositRows[0]!];
+    normal[7] = "123-456-7890";
+    const floating = [...normal];
+    floating[3] = "0000-00-00 00:00:00";
+    floating[7] = "";
+    floating[8] = "25";
+    const capture = (rows: string[][]) => pushPayload.parse(buildCapturedPayload(
+      "deposit", wingDepositLabels, rows, "รายการเติมเงิน", ["2026-11-26"], filters,
+    ));
+    expect(capture([normal, floating]).rows).toEqual([["to: 1234567890/", "100.01", "1"]]);
+    const plan = planDirectImport("deposit", capture([floating]), [], Date.now());
+    expect(plan.totals).toEqual([]);
+    expect(plan.floating).toEqual({ total: 25, count: 1 });
+  });
+
+  it("reports no regular deposits for a valid bonus-only grid", () => {
+    expect(() => buildCapturedPayload(
+      "deposit", wingDepositLabels, [wingDepositRows[2]!],
+      "รายการเติมเงิน", ["2026-11-26"], filters,
+    )).toThrow("ไม่มีรายการฝากให้บันทึก");
+  });
+
   it("reads a large deposit grid in bulk only after identifying the visible table", () => {
     document.body.replaceChildren();
     const hidden = decoyDeposit("99999", 2);
@@ -1174,8 +1235,7 @@ describe("WingClub column alignment", () => {
     }));
     const dataTable = vi.fn(() => ({
       columns: () => ({ header: () => ({ toArray: () => Array.from(real.tHead!.rows[0]!.cells) }) }),
-      rows: () => ({ indexes: () => ({ toArray: () => rows.map((_, index) => index) }) }),
-      row: () => ({ node: () => null }),
+      rows: () => ({ data: () => ({ toArray: () => rows }) }),
       cell,
       cells,
     }));

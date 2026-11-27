@@ -312,7 +312,9 @@ export function buildCapturedPayload(
   const isMoney = (value: string) =>
     /^-?\d+(?:\.\d+)?$/.test(clean(value).replace(/,/g, "").replace(/บาท/g, ""));
   const isAccountCell = (value: string) =>
-    /\/\s*\d[\d-]{5,}\s*$|\d[\d-]{5,}\s*\//.test(clean(value)) || /^\s*to\s*:/i.test(clean(value));
+    /\/\s*\d[\d-]{5,}\s*$|\d[\d-]{5,}\s*\//.test(clean(value)) ||
+    /^to\s*:/i.test(clean(value));
+  const isAccountNumber = (value: string) => /^\d{6,20}$/.test(value.replace(/[ -]/g, ""));
   const knownStatus = (value: string, page: BoKind) => {
     const text = clean(value);
     const list =
@@ -361,8 +363,10 @@ export function buildCapturedPayload(
       if (status >= 0 && columnRatio(table, status, () => true) >= 0 && columnRatio(table, status, (value) => knownStatus(value, "deposit")) === 0)
         return false;
       if (amount < 0 || columnRatio(table, amount, isMoney) < 0.5) return false;
-      if (to >= 0 && columnRatio(table, to, isAccountCell) >= 0 && columnRatio(table, to, isAccountCell) < 0.4)
-        return false;
+      if (to >= 0) {
+        const accountRatio = columnRatio(table, to, (value) => isAccountCell(value) || isAccountNumber(value));
+        if (accountRatio >= 0 && accountRatio < 0.4) return false;
+      }
       return true;
     }
     const date = findCol(labels, (key) => key === "datetime");
@@ -500,6 +504,15 @@ export function buildCapturedPayload(
     );
   };
   const repaired = repairColumns(headers, sourceRows);
+  if (kind === "deposit") {
+    const to = findCol(repaired.headers, (key) => key === "to");
+    if (to >= 0) {
+      for (const row of repaired.rows) {
+        const compact = (row[to] ?? "").replace(/[ -]/g, "");
+        if (isAccountNumber(compact)) row[to] = `to: ${compact}/`;
+      }
+    }
+  }
   headers = repaired.headers;
   const source = repaired.rows;
   let rows = source;
@@ -685,7 +698,9 @@ export function buildCapturedPayload(
   const withdrawOnly = kind === "withdraw" && !rows.length && ccpaySkipped.count > 0;
   if (
     !withdrawOnly &&
-    (accountCol < 0 || amountCol < 0 || !source.some((row) => accountPattern.test(row[accountCol] || "")))
+    (accountCol < 0 ||
+      amountCol < 0 ||
+      (kind === "withdraw" && !source.some((row) => accountPattern.test(row[accountCol] || ""))))
   )
     throw new Error(`หาคอลัมน์บัญชีหรือยอดเงินไม่เจอ หัวตาราง: ${headers.join(", ")}`);
   const grouped = new Map<string, [string, number, number]>();
@@ -723,7 +738,11 @@ export function buildCapturedPayload(
     !(floating && floating.count) &&
     !(crossDay && crossDay.count)
   )
-    throw new Error("ไม่มีรายการฝากให้บันทึก");
+    throw new Error(
+      skipReport?.noAccount
+        ? `ไม่มีรายการฝากให้บันทึก — อ่านเลขบัญชี To ไม่ได้ ${skipReport.noAccount} รายการ · ตัดโบนัส ${skipReport.bonus} รายการ`
+        : "ไม่มีรายการฝากให้บันทึก",
+    );
   if (kind === "withdraw" && !summed.length && !creditCut.count && !ccpaySkipped.count)
     throw new Error("ไม่มีรายการถอนให้บันทึก");
   const amountHeader = headers[amountCol] ?? (kind === "withdraw" ? "ยอดถอน" : "ยอดเงิน");
@@ -840,10 +859,11 @@ export function planDirectImport(
     throw new Error(
       kind === "deposit" ? "ไม่พบวันที่ยอดฝาก" : "รายการถอนต้องเป็นวันเดียว — เลือกวันแล้วกด GO",
     );
+  const floatingOnly = kind === "deposit" && !source.rows.length && (source.floating?.count ?? 0) > 0;
   const agg = aggregate(source, accounts);
   const columnsOk = agg.cols.accCol >= 0 && agg.cols.amtCol >= 0;
   const items = source.crossDay?.items ?? [];
-  if (!columnsOk && !items.length && !ccpaySkipped.count)
+  if (!columnsOk && !items.length && !ccpaySkipped.count && !floatingOnly)
     throw new Error("หาคอลัมน์บัญชีหรือยอดเงินไม่เจอ");
   if (items.length > 200) throw new Error("รายการข้ามวันมากเกิน 200 — แบ่งช่วงแล้วกดใหม่");
   const crossDay =
@@ -970,13 +990,15 @@ export function describeDirectImport(
   return { ok: level === "ok", level, message: lines.join("\n") };
 }
 
+type WingRowsOptions = { search: "applied"; page: "all" };
 type WingTableApi = {
   columns: () => { header: () => { toArray: () => Element[] } };
   cells: (
     rows: null,
     column: number,
-    options: { search: "applied"; page: "all" },
+    options: WingRowsOptions,
   ) => { render: (type: "display") => { toArray: () => unknown[] } };
+  rows?: (options: WingRowsOptions) => { data: () => { toArray: () => unknown[] } };
 };
 type JQueryLike = {
   (node: Element): { DataTable?: (() => WingTableApi) | undefined };
@@ -1127,8 +1149,9 @@ export function readWingClub(
   };
   const readDataTable = (api: WingTableApi, headers: string[]) => {
     /* Bulk selection avoids rescanning the table for every cell. */
+    const options = { search: "applied", page: "all" } as const;
     const columns = headers.map((_, col) =>
-      api.cells(null, col, { search: "applied", page: "all" }).render("display").toArray(),
+      api.cells(null, col, options).render("display").toArray(),
     );
     const rowCount = columns[0]?.length ?? 0;
     if (columns.some((column) => column.length !== rowCount))
@@ -1142,9 +1165,20 @@ export function readWingClub(
       template.innerHTML = raw;
       return clean(Array.from(template.content.childNodes, visibleText).join(" "));
     };
-    return Array.from({ length: rowCount }, (_, row) =>
-      columns.map((column) => text(column[row])),
-    ).filter((row) => row.some(Boolean));
+    const to = kind === "deposit" ? headers.findIndex((header) => keyOf(header) === "to") : -1;
+    const records = to >= 0 ? api.rows?.(options).data().toArray() : undefined;
+    return Array.from({ length: rowCount }, (_, row) => {
+      const values = columns.map((column) => text(column[row]));
+      const record = records?.length === rowCount ? records[row] : undefined;
+      if (record && typeof record === "object" && "toaccount" in record) {
+        const number = String(record.toaccount ?? "").trim().replace(/[ -]/g, "");
+        if (/^\d{6,20}$/.test(number) && !/\/\s*\d[\d-]{5,}\s*$|\d[\d-]{5,}\s*\//.test(values[to] ?? "")) {
+          const bank = "tobank" in record ? String(record.tobank ?? "").trim() : "";
+          values[to] = `to:${bank} ${number}/`;
+        }
+      }
+      return values;
+    }).filter((row) => row.some(Boolean));
   };
   const visible = [...doc.querySelectorAll("table")]
     .filter((table) => shown(table) && !cloneTable(table))
