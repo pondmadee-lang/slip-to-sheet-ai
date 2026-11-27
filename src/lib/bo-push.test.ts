@@ -1156,11 +1156,15 @@ describe("WingClub column alignment", () => {
     const real = tableWith([wingDepositLabels], wingDepositRows.slice(0, 1));
     document.body.append(hidden, real);
     installRange();
-    const rows = Array.from({ length: 8_000 }, () => {
+    const rows = Array.from({ length: 7_998 }, () => {
       const row = [...wingDepositRows[0]!];
       row[7] = `<span style="display:none">ข้อมูลซ่อน</span><b>${toKtb}</b>`;
       return row;
     });
+    rows.push(
+      [...wingDepositRows[2]!],
+      ["", "9", "r9", "0000-00-00 00:00:00", "u9", "ทดสอบ", "direct", "", "25", "0", "2026-11-26 12:01:00", "เติมเงินแล้ว", "a"],
+    );
     const cell = vi.fn((_row: number, col: number) => ({
       node: () => null,
       data: () => rows[0]?.[col],
@@ -1181,7 +1185,13 @@ describe("WingClub column alignment", () => {
     );
     const read = readWingClub("deposit", document, { jQuery: $ });
     expect(read.rows).toHaveLength(8_000);
-    expect(read.rows[7_999]?.[7]).toBe(toKtb);
+    expect(read.rows[7_997]?.[7]).toBe(toKtb);
+    const payload = buildCapturedPayload(
+      "deposit", read.headers, read.rows, "รายการเติมเงิน", read.dateValues, filters,
+    );
+    expect(payload.rows).toEqual([[toKtb, "799879.98", "7998"]]);
+    expect(payload.depositFilter).toMatchObject({ included: 7_998, bonus: 1, noAccount: 1 });
+    expect(payload.floating).toEqual({ total: 25, count: 1 });
     expect(dataTable).toHaveBeenCalledOnce();
     expect(cell).not.toHaveBeenCalled();
     expect(cells).toHaveBeenCalledTimes(wingDepositLabels.length);
