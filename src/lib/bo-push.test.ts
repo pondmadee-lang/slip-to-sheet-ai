@@ -1149,6 +1149,45 @@ describe("WingClub column alignment", () => {
     expect(JSON.stringify(payload.rows)).not.toContain("88888");
   });
 
+  it("reads a large deposit grid in bulk only after identifying the visible table", () => {
+    document.body.replaceChildren();
+    const hidden = decoyDeposit("99999", 2);
+    hidden.style.display = "none";
+    const real = tableWith([wingDepositLabels], wingDepositRows.slice(0, 1));
+    document.body.append(hidden, real);
+    installRange();
+    const rows = Array.from({ length: 8_000 }, () => {
+      const row = [...wingDepositRows[0]!];
+      row[7] = `<span style="display:none">ข้อมูลซ่อน</span><b>${toKtb}</b>`;
+      return row;
+    });
+    const cell = vi.fn((_row: number, col: number) => ({
+      node: () => null,
+      data: () => rows[0]?.[col],
+    }));
+    const cells = vi.fn((_rows: null, col: number) => ({
+      render: () => ({ toArray: () => rows.map((row) => row[col]) }),
+    }));
+    const dataTable = vi.fn(() => ({
+      columns: () => ({ header: () => ({ toArray: () => Array.from(real.tHead!.rows[0]!.cells) }) }),
+      rows: () => ({ indexes: () => ({ toArray: () => rows.map((_, index) => index) }) }),
+      row: () => ({ node: () => null }),
+      cell,
+      cells,
+    }));
+    const $ = Object.assign(
+      () => ({ DataTable: dataTable }),
+      { fn: { dataTable: { isDataTable: () => true } } },
+    );
+    const read = readWingClub("deposit", document, { jQuery: $ });
+    expect(read.rows).toHaveLength(8_000);
+    expect(read.rows[7_999]?.[7]).toBe(toKtb);
+    expect(dataTable).toHaveBeenCalledOnce();
+    expect(cell).not.toHaveBeenCalled();
+    expect(cells).toHaveBeenCalledTimes(wingDepositLabels.length);
+    expect(cells).toHaveBeenCalledWith(null, 7, { search: "applied", page: "all" });
+  });
+
   it("uses the DataTables API for every page and skips CC2PAY on the withdraw grid", () => {
     document.title = "Matching WingClub";
     document.body.replaceChildren();
@@ -1183,11 +1222,8 @@ describe("WingClub column alignment", () => {
                 }),
             }),
           }),
-          rows: () => ({ indexes: () => ({ toArray: () => apiRows.map((_, index) => index) }) }),
-          row: () => ({ node: () => null }),
-          cell: (row: string | number, col: number) => ({
-            node: () => null,
-            data: () => apiRows[Number(row)]?.[col] ?? "",
+          cells: (_rows: null, col: number) => ({
+            render: () => ({ toArray: () => apiRows.map((row) => row[col]) }),
           }),
         }),
       }),
