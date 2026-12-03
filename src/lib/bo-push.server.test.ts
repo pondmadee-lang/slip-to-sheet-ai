@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { filterCrossDay, filterDeposits, filterFloating } from "./backoffice";
+import { filterDeposits, filterFloating } from "./backoffice";
 import { buildCapturedPayload, pageDepositDay, pushPayload } from "./bo-push";
 import type { MasterAccount } from "./ledger";
 
@@ -10,7 +10,6 @@ const mocks = vi.hoisted(() => ({
   sheetsFetch: vi.fn(),
   loadState: vi.fn(),
   writeFloating: vi.fn(),
-  addCross: vi.fn(),
 }));
 vi.mock("./sheets.server", () => ({
   get SPREADSHEET_ID() {
@@ -25,10 +24,9 @@ vi.mock("./sheets.server", () => ({
 vi.mock("./ledger.server", () => ({
   loadState: mocks.loadState,
   writeFloatingImport: mocks.writeFloating,
-  addCrossDayPending: mocks.addCross,
 }));
 
-const filters = { pageDepositDay, filterDeposits, filterFloating, filterCrossDay };
+const filters = { pageDepositDay, filterDeposits, filterFloating };
 const acc = (name: string): MasterAccount => {
   const [, bank = "", number = ""] = name.split(" ");
   return {
@@ -92,7 +90,6 @@ describe("pushDirectImport", () => {
       accounts,
     }));
     mocks.writeFloating.mockResolvedValue({ replaced: true });
-    mocks.addCross.mockResolvedValue({ added: 1, skipped: 0, missing: [], unresolved: [] });
   });
 
   it("writes a positive deposit into AD and does not touch column W", async () => {
@@ -128,7 +125,6 @@ describe("pushDirectImport", () => {
     expect(body.data).toEqual([{ range: "'16/10/69'!AD3", values: [[150.5]] }]);
     expect(JSON.stringify(body)).not.toContain("!W");
     expect(mocks.writeFloating).toHaveBeenCalledWith({ tab: "16/10/69", total: 0, count: 0 });
-    expect(mocks.addCross).not.toHaveBeenCalled();
   });
 
   it("writes withdrawals as negatives in AE and replaces credit cut", async () => {
@@ -170,32 +166,16 @@ describe("pushDirectImport", () => {
     expect(body.data).toEqual([{ range: "'16/10/69'!AE2", values: [[-200]] }]);
   });
 
-  it("writes cross-day pending without an account total or column W", async () => {
-    const { pushDirectImport } = await import("./bo-push.server");
-    const payload = capture(
-      "deposit",
-      ["เวลาโอน", "เวลาเติม", "สถานะ", "ยอดเงิน", "To", "ref"],
-      [["2026-10-17 13:18", "", "รอดำเนินการ", "600.11", "KTB/วาสนา/4970679193", "b-6621316"]],
-      ["2026-10-17"],
-    );
-    const result = await pushDirectImport("deposit", payload);
-    expect(result.level).toBe("partial");
-    expect(result.ok).toBe(false);
-    expect(result.message).toContain("ยังไม่ลงบัญชี");
+  it("does not write unfinished cross-day transfers anywhere", async () => {
+    expect(() =>
+      capture(
+        "deposit",
+        ["เวลาโอน", "เวลาเติม", "สถานะ", "ยอดเงิน", "To", "ref"],
+        [["2026-10-17 13:18", "", "รอดำเนินการ", "600.11", "KTB/วาสนา/4970679193", "b-6621316"]],
+        ["2026-10-17"],
+      ),
+    ).toThrow("ไม่มีรายการฝากให้บันทึก");
     expect(mocks.sheetsFetch).not.toHaveBeenCalled();
-    expect(mocks.addCross).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tab: "17/10/69",
-        author: "นำเข้าฝาก",
-        items: [
-          expect.objectContaining({
-            amount: 600.11,
-            name: "วาสนา KTB 4970679193",
-            ref: "b-6621316",
-          }),
-        ],
-      }),
-    );
   });
 
   it("writes the matched withdrawal and leaves CC2PAY off every account", async () => {

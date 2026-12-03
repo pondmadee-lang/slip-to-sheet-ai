@@ -3,35 +3,17 @@
 // after the production minifier renames locals; the bookmarklet string supplies them.
 import { z } from "zod";
 import {
-  filterCrossDay,
   filterDeposits,
   filterFloating,
-  crossDayEntries,
   aggregate,
   importDay,
   type BoKind,
   type BoPayload,
-  type CrossDayItem,
 } from "./backoffice";
 import { fmtBaht, isDailyTab, toNum, type MasterAccount } from "./ledger";
 import { WINGCLUB_ORIGIN } from "./bo-push-route";
 
 const dayText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-const crossItem = z.object({
-  xferDay: dayText,
-  doneDay: dayText.optional(),
-  xferTime: z
-    .string()
-    .regex(/^\d{2}:\d{2}$/)
-    .optional(),
-  doneTime: z
-    .string()
-    .regex(/^\d{2}:\d{2}$/)
-    .optional(),
-  amount: z.number().positive().max(100_000_000),
-  acc: z.string().max(300),
-  ref: z.string().max(100),
-});
 export const pushPayload = z.object({
   capturedAt: z.number().int(),
   withdrawalDay: dayText.optional(),
@@ -98,13 +80,6 @@ export const pushPayload = z.object({
       sampleReason: z.string().max(80),
     })
     .optional(),
-  crossDay: z
-    .object({
-      total: z.number().min(0).max(100_000_000),
-      count: z.number().int().min(0).max(200),
-      items: z.array(crossItem).max(200).optional(),
-    })
-    .optional(),
 });
 export const pushInput = z.object({ kind: z.enum(["deposit", "withdraw"]), payload: pushPayload });
 export type PushPayload = z.infer<typeof pushPayload>;
@@ -141,15 +116,6 @@ export type DirectPlan = {
   creditCut?: { total: number; count: number };
   ccpaySkipped?: { total: number; count: number };
   floating?: { total: number; count: number };
-  crossDay: {
-    xferDay: string;
-    doneDay?: string;
-    xferTime?: string;
-    doneTime?: string;
-    amount: number;
-    name: string;
-    ref: string;
-  }[];
 };
 
 export type PushLevel = "ok" | "partial" | "error";
@@ -260,7 +226,6 @@ export function directPageProblem(
 type CaptureFilters = {
   pageDepositDay: (values: string[], headers: string[], rows: string[][]) => string;
   filterFloating: typeof filterFloating;
-  filterCrossDay: typeof filterCrossDay;
 };
 
 /** WingClub rows for one chosen day, summed for the popup. Deposit day follows เวลาโอน when it is a real date. */
@@ -547,7 +512,6 @@ export function buildCapturedPayload(
       }
     | undefined;
   let floating: { total: number; count: number } | null = null;
-  let crossDay: { total: number; count: number; items?: CrossDayItem[] } | null = null;
   let withdrawalDay = "";
   const ccpaySkipped = { total: 0, count: 0 };
   const bonusRow = (row: string[]) =>
@@ -605,11 +569,6 @@ export function buildCapturedPayload(
       floating = filters.filterFloating({ headers, rows }, day);
     } catch {
       floating = null;
-    }
-    try {
-      crossDay = filters.filterCrossDay({ headers, rows }, day);
-    } catch {
-      crossDay = null;
     }
     const xferCol = h.findIndex((header) => header.includes("เวลาโอน"));
     const fillCol = h.findIndex((header) => header.includes("เวลาเติม"));
@@ -730,14 +689,7 @@ export function buildCapturedPayload(
     String(group[1]),
     String(group[2]),
   ]);
-  if ((crossDay?.items?.length ?? 0) > 200)
-    throw new Error("รายการข้ามวันมากเกิน 200 — แบ่งช่วงแล้วกดใหม่");
-  if (
-    kind === "deposit" &&
-    !summed.length &&
-    !(floating && floating.count) &&
-    !(crossDay && crossDay.count)
-  )
+  if (kind === "deposit" && !summed.length && !(floating && floating.count))
     throw new Error(
       skipReport?.noAccount
         ? `ไม่มีรายการฝากให้บันทึก — อ่านเลขบัญชี To ไม่ได้ ${skipReport.noAccount} รายการ · ตัดโบนัส ${skipReport.bonus} รายการ`
@@ -764,7 +716,6 @@ export function buildCapturedPayload(
         : {}),
       ...(filtered?.depositFilter ? { depositFilter: filtered.depositFilter } : {}),
       ...(floating ? { floating: { total: floating.total, count: floating.count } } : {}),
-      ...(crossDay && crossDay.count ? { crossDay } : {}),
     }),
   ) as BoPayload;
 }
@@ -850,7 +801,7 @@ export function planDirectImport(
   if (kind === "deposit") {
     const day = source.depositFilter?.day ?? "";
     const filtered = filterDeposits(source, day);
-    source = source.crossDay ? { ...filtered, crossDay: source.crossDay } : filtered;
+    source = filtered;
   }
   const day =
     kind === "deposit" ? (source.depositFilter?.day ?? "") : (payload.withdrawalDay ?? "");
@@ -862,22 +813,8 @@ export function planDirectImport(
   const floatingOnly = kind === "deposit" && !source.rows.length && (source.floating?.count ?? 0) > 0;
   const agg = aggregate(source, accounts);
   const columnsOk = agg.cols.accCol >= 0 && agg.cols.amtCol >= 0;
-  const items = source.crossDay?.items ?? [];
-  if (!columnsOk && !items.length && !ccpaySkipped.count && !floatingOnly)
+  if (!columnsOk && !ccpaySkipped.count && !floatingOnly)
     throw new Error("หาคอลัมน์บัญชีหรือยอดเงินไม่เจอ");
-  if (items.length > 200) throw new Error("รายการข้ามวันมากเกิน 200 — แบ่งช่วงแล้วกดใหม่");
-  const crossDay =
-    kind === "deposit"
-      ? crossDayEntries(items, accounts).map((item) => ({
-          xferDay: item.xferDay,
-          amount: item.amount,
-          name: item.name,
-          ref: item.ref,
-          ...(item.doneDay ? { doneDay: item.doneDay } : {}),
-          ...(item.xferTime ? { xferTime: item.xferTime } : {}),
-          ...(item.doneTime ? { doneTime: item.doneTime } : {}),
-        }))
-      : [];
   return {
     kind,
     day,
@@ -904,7 +841,6 @@ export function planDirectImport(
     ...(kind === "withdraw" && payload.creditCut ? { creditCut: payload.creditCut } : {}),
     ...(ccpaySkipped.count ? { ccpaySkipped } : {}),
     ...(kind === "deposit" && payload.floating ? { floating: payload.floating } : {}),
-    crossDay,
   };
 }
 
@@ -916,12 +852,11 @@ export function describeDirectImport(
     missingNames: string[];
     credit?: { replaced: boolean } | undefined;
     floating?: { replaced: boolean } | undefined;
-    cross?: { added: number; skipped: number; missing: string[]; unresolved: string[] } | undefined;
   },
 ): PushResult {
   const label = plan.kind === "deposit" ? "ฝาก" : "ถอน";
   const wroteAccounts = effect.written > 0;
-  const side = !!(effect.credit || effect.floating || effect.cross);
+  const side = !!(effect.credit || effect.floating);
   const saved = wroteAccounts || side;
   const problems = [
     ...plan.unmatched.map((row) => `• ${row.cell} — ${fmtBaht(row.amount)} บาท`),
@@ -969,12 +904,6 @@ export function describeDirectImport(
     lines.push(
       `ตัดเครดิต ${plan.creditCut.count} รายการ ${fmtBaht(plan.creditCut.total)} บาท${effect.credit.replaced ? " (แทนที่ยอดเดิมของวันนี้ ไม่บวกซ้ำ)" : ""}`,
     );
-  if (effect.cross) {
-    const cross = effect.cross;
-    lines.push(
-      `คงค้างข้ามวัน ลงใหม่ ${cross.added} แถว${cross.skipped ? ` (มีแล้ว ${cross.skipped})` : ""}${cross.missing.length ? ` · แท็บ ${cross.missing.join(", ")} ยังไม่มี` : ""}${cross.unresolved.length ? ` · ยังไม่ลง ${cross.unresolved.join(", ")}` : ""}`,
-    );
-  }
   if (problems.length) {
     lines.push(`จับคู่บัญชีไม่ได้ ${problems.length} รายการ จึงไม่บันทึกยอดเหล่านี้:`);
     lines.push(...problems.slice(0, 15));
@@ -1317,7 +1246,7 @@ function bookmarkletBody(kind: BoKind, origin: string) {
     `const directPageProblem=${directPageProblem.toString()}`,
     `const readWingClub=${readWingClub.toString()}`,
     `const buildCapturedPayload=${buildCapturedPayload.toString()}`,
-    `const filters={pageDepositDay:${pageDepositDay.toString()},filterFloating:${filterFloating.toString()},filterCrossDay:${filterCrossDay.toString()}}`,
+    `const filters={pageDepositDay:${pageDepositDay.toString()},filterFloating:${filterFloating.toString()}}`,
   ].join(";");
   return `(()=>{const ORIGIN=${JSON.stringify(origin)};const KIND=${JSON.stringify(kind)};const POPUP=${JSON.stringify(`${origin}/bo-push?kind=${kind}&nonce=`)};${setup};const show=(message,level)=>{const old=document.getElementById("tt-bo-direct");if(old)old.remove();const o=document.createElement("div");o.id="tt-bo-direct";o.style.cssText="position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-family:sans-serif";const box=document.createElement("div");box.style.cssText="background:#fff;color:#111;padding:18px 20px;border-radius:12px;width:min(460px,92vw);box-shadow:0 12px 40px rgba(0,0,0,.3)";const title=document.createElement("b");title.style.fontSize="18px";title.style.color=level==="ok"?"#067647":level==="partial"?"#92400e":"#b42318";title.textContent=level==="ok"?"บันทึกแล้ว":level==="partial"?"บันทึกไม่ครบ":level==="wait"?"กำลังบันทึก":"ทำไม่สำเร็จ";const p=document.createElement("p");p.style.cssText="margin:8px 0 0;font-size:14px;white-space:pre-wrap;line-height:1.45";p.textContent=String(message||"");const row=document.createElement("div");row.style.cssText="text-align:right;margin-top:12px";const btn=document.createElement("button");btn.type="button";btn.textContent="ปิด";btn.style.cssText="padding:6px 14px";btn.onclick=()=>o.remove();row.appendChild(btn);box.append(title,p,row);o.appendChild(box);(document.body||document.documentElement).appendChild(o)};const finish=()=>{window.__ttBoDirect=0};try{if(window.__ttBoDirect){show("กำลังบันทึกอยู่ รอผลจากครั้งที่กดไป","error");return}window.__ttBoDirect=1;const tx=e=>(e.innerText||e.textContent||"").trim();const read=readWingClub(KIND,document,window);if(read.problem){finish();show(read.problem,"error");return}const headers=read.headers;const sourceRows=read.rows;const active=[...document.querySelectorAll("button,a")].find(el=>{const text=tx(el).replace(/\\s+/g,"");if(text!=="รายการเติมเงิน"&&text!=="รายการถอน")return false;const cls=String(el.className||"");return /(^|\\s)active(\\s|$)/.test(cls)||el.getAttribute("aria-current")==="page"});const problem=directPageProblem(KIND,window.location.origin,headers,active?tx(active):"");if(problem){finish();show(problem,"error");return}let dateValues=read.dateValues.slice();if(!filters.pageDepositDay(dateValues,headers,sourceRows)){const guess=(sourceRows.flat().map(c=>String(c||"").trim()).find(v=>{const m=v.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);return m&&Number(m[1])>=2000})||"").slice(0,10);const typed=window.prompt(KIND==="deposit"?"วันที่ยอดฝาก (YYYY-MM-DD)":"วันที่ยอดถอน (YYYY-MM-DD)",guess);if(typed==null){finish();return}const day=String(typed).trim().slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)){finish();show("รูปแบบวันที่ไม่ถูกต้อง (YYYY-MM-DD)","error");return}dateValues=[day]}const pageTitle=(document.title+" "+(active?tx(active):"")).trim().slice(0,300);const payload=buildCapturedPayload(KIND,headers,sourceRows,pageTitle,dateValues,filters);payload.title=String(payload.title||"").slice(0,300);let nonce=(Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)+Date.now().toString(36)).replace(/[^a-z0-9]/g,"");nonce=nonce.slice(0,40);const popup=window.open(POPUP+nonce,"bo"+nonce,"popup,width=460,height=720");if(!popup){finish();show("เบราว์เซอร์บล็อกหน้าต่างตารางเทพ อนุญาตป๊อปอัปของหน้านี้แล้วกดบุ๊กมาร์กอีกครั้ง","error");return}try{popup.focus()}catch(e){}let sent=false,timer=0,watch=0,settled=false;const stop=(message,level)=>{if(settled)return;settled=true;finish();window.clearTimeout(timer);window.clearInterval(watch);window.removeEventListener("message",onMsg);if(message!=null)show(message,level||"error")};const send=()=>{if(sent||settled)return;sent=true;popup.postMessage({v:1,type:"bo-import",nonce:nonce,kind:KIND,payload:payload},ORIGIN)};const onMsg=e=>{if(settled||e.origin!==ORIGIN||e.source!==popup||!e.data||e.data.v!==1||e.data.nonce!==nonce)return;if(e.data.type==="bo-ready")send();if(e.data.type==="bo-result")stop(e.data.message||"",e.data.level==="ok"||e.data.level==="partial"?e.data.level:"error")};window.addEventListener("message",onMsg);timer=window.setTimeout(()=>stop("ยังไม่ได้เข้าสู่ระบบตารางเทพ หรือหน้าต่างถูกปิด\\nใส่รหัสในหน้าต่างตารางเทพ แล้วกดบุ๊กมาร์กอีกครั้ง","error"),300000);watch=window.setInterval(()=>{if(popup.closed)stop("หน้าต่างตารางเทพถูกปิด — กดบุ๊กมาร์กอีกครั้ง","error")},400);show(KIND==="deposit"?"กำลังบันทึกยอดฝากไปตารางเทพ\\nถ้าหน้าต่างถามรหัส ใส่รหัสแล้วกดบุ๊กมาร์กอีกครั้ง":"กำลังบันทึกยอดถอนไปตารางเทพ\\nถ้าหน้าต่างถามรหัส ใส่รหัสแล้วกดบุ๊กมาร์กอีกครั้ง","wait")}catch(e){finish();show(e&&e.message?e.message:"ผิดพลาด","error")}})()`;
 }

@@ -5,9 +5,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Bookmark, CheckCircle2, Circle, Download, Loader2, Save, XCircle } from "lucide-react";
-import { addCrossDayPending, writeDepWd, writeFloatingImport } from "@/lib/admin.functions";
+import { writeDepWd, writeFloatingImport } from "@/lib/admin.functions";
 import { amtTone, fmtBaht, type MasterAccount } from "@/lib/ledger";
-import { aggregate, BOOKMARKLET, crossDayEntries, DEPOSIT_BOOKMARKLET, filterCrossDay, filterDeposits, importDay, guessKind, type BoKind, type BoPayload } from "@/lib/backoffice";
+import { aggregate, BOOKMARKLET, DEPOSIT_BOOKMARKLET, filterDeposits, importDay, guessKind, type BoKind, type BoPayload } from "@/lib/backoffice";
 import { directBookmarklet } from "@/lib/bo-push";
 import { Button } from "@/components/ui/button";
 
@@ -19,21 +19,20 @@ function parseBox(text: string, accounts: MasterAccount[], kind: BoKind, tab: st
   try {
     let p = JSON.parse(text) as BoPayload;
     if (!Array.isArray(p.rows) || !Array.isArray(p.headers)) throw new Error();
-    if (kind === "deposit") { const day = importDay(tab); const xd = p.summed ? p.crossDay : filterCrossDay(p, day); p = { ...filterDeposits(p, day), ...(xd ? { crossDay: xd } : {}) }; }
+    if (kind === "deposit") { const day = importDay(tab); p = filterDeposits(p, day); }
     return { p, ...aggregate(p, accounts) };
   } catch (e) {
     return { error: e instanceof Error && e.message ? e.message : "ข้อความไม่ถูกต้อง — กดบุ๊กมาร์กบนเว็บหลังบ้านใหม่แล้ววางอีกครั้ง" } as const;
   }
 }
 
-const ok = (x: Parsed) => !!x && "totals" in x && ((x.cols.accCol >= 0 && x.cols.amtCol >= 0) || !!x.p.crossDay?.items?.length);
+const ok = (x: Parsed) => !!x && "totals" in x && (x.cols.accCol >= 0 && x.cols.amtCol >= 0);
 const LABEL: Record<BoKind, string> = { deposit: "รายการฝาก (AD)", withdraw: "รายการถอน (AE)" };
 
 export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: MasterAccount[]; tabs: string[]; today: string; onDone: () => void }) {
   const qc = useQueryClient();
   const save = useServerFn(writeDepWd);
   const saveCut = useServerFn(writeFloatingImport);
-  const saveXd = useServerFn(addCrossDayPending);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState<Record<BoKind, string>>({ deposit: "", withdraw: "" });
   const [tab, setTab] = useState(today);
@@ -116,11 +115,6 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
         if (fl) {
           const fr = await saveCut({ data: { tab, total: fl.total, count: fl.count } });
           cutMsg = ` · ฝากลอย SOS ${fl.count} รายการ ${fmtBaht(fl.total)} ฿${fr.replaced ? " (แทนที่ยอดเดิมของวันนี้ ไม่บวกซ้ำ)" : ""}`;
-        }
-        const xd = k === "deposit" ? p.p.crossDay?.items : undefined;
-        if (xd?.length) {
-          const xr = await saveXd({ data: { tab, author: "นำเข้าฝาก", items: crossDayEntries(xd, accounts).map(({ xferDay, doneDay, xferTime, doneTime, amount, name, ref }) => ({ xferDay, doneDay, xferTime, doneTime, amount, name, ref })) } });
-          cutMsg += ` · คงค้างข้ามวัน ลงใหม่ ${xr.added} แถว${xr.skipped ? ` (มีแล้ว ${xr.skipped})` : ""}${xr.missing.length ? ` · แท็บ ${xr.missing.join(", ")} ยังไม่มี — สร้างแท็บแล้วนำเข้าอีกครั้ง` : ""}${xr.unresolved.length ? ` · ยังไม่ลง ${xr.unresolved.join(", ")}` : ""}`;
         }
         setStatus((s) => ({ ...s, [k]: { s: "done", msg: `คอลัมน์ ${r.col} · ${r.written} บัญชี${cutMsg}` } }));
         return true;
@@ -243,11 +237,10 @@ function Box({ kind, text, parsed, onChange, onClear }: { kind: BoKind; text: st
       <div className="mb-2 flex items-center"><h4 className="mr-auto text-sm font-semibold">{LABEL[kind]}</h4>{text && <button onClick={onClear} className="text-xs text-muted-foreground hover:text-foreground">ล้าง</button>}</div>
       <textarea value={text} onChange={(e) => onChange(e.target.value)} rows={3} placeholder="วางที่นี่ (Ctrl+V)" className="w-full rounded-lg border border-input bg-background p-3 font-mono text-xs outline-none focus:ring-2 focus:ring-ring" />
       {parsed && "error" in parsed && <p className="mt-2 text-sm text-destructive">{parsed.error}</p>}
-      {parsed && "totals" in parsed && ((parsed.cols.accCol < 0 || parsed.cols.amtCol < 0) && !parsed.p.crossDay?.items?.length ? (
+      {parsed && "totals" in parsed && ((parsed.cols.accCol < 0 || parsed.cols.amtCol < 0) ? (
         <p className="mt-2 text-sm text-destructive">หาคอลัมน์บัญชีหรือยอดเงินไม่เจอ (หัวตาราง: {parsed.p.headers.join(", ")})</p>
       ) : (<>
         {parsed.p.depositFilter && <p className="mt-2 text-xs text-muted-foreground">เวลาเติม {parsed.p.depositFilter.day} · ตัดออก {parsed.p.depositFilter.excluded} รายการ</p>}
-        {parsed.p.crossDay && parsed.p.crossDay.count > 0 && <p className="mt-2 rounded-lg border border-destructive/50 bg-destructive/10 p-2 text-sm font-medium text-destructive">⚠ มียอดโอนข้ามวันหรือรอเติม {fmtBaht(parsed.p.crossDay.total)} บาท ({parsed.p.crossDay.count} รายการ) — บันทึก +ยอดในวันโอนแม้ยังไม่สำเร็จ และลง −ยอดเมื่อดึงและบันทึกวันสำเร็จ (ไม่ลงซ้ำ)</p>}
         {parsed.p.floating && <p className="mt-2 text-xs text-muted-foreground">ฝากลอย SOS {parsed.p.floating.count} รายการ · รวม <span className={`font-mono ${amtTone(parsed.p.floating.total)}`}>+{fmtBaht(parsed.p.floating.total)}</span> ฿ — บันทึกพร้อมยอดฝาก ไม่เข้าบัญชีใด</p>}
         {parsed.p.creditCut && <p className="mt-2 text-xs text-destructive">ตัดเครดิต (ไม่มีเลขบัญชี) {parsed.p.creditCut.count} รายการ · รวม <span className={`font-mono ${amtTone(-Math.abs(parsed.p.creditCut.total))}`}>{fmtBaht(parsed.p.creditCut.total)}</span> ฿ — บันทึกแยก ไม่เข้าบัญชีใด</p>}
         <p className="my-2 text-sm text-muted-foreground">{parsed.p.summed ? `${parsed.totals.reduce((s, t) => s + t.count, 0)} รายการ` : `${parsed.p.rows.length} แถว`} · รวม <span className={`font-mono text-foreground ${amtTone(total)}`}>{fmtBaht(total)}</span> ฿</p>

@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { describe, expect, it, vi } from "vitest";
-import { filterCrossDay, filterDeposits, filterFloating, importDay } from "./backoffice";
+import { filterDeposits, filterFloating, importDay } from "./backoffice";
 import {
   buildCapturedPayload,
   describeDirectImport,
@@ -18,7 +18,7 @@ import {
 import { boPushNext, isBoPushReturn, unlockSearch, WINGCLUB_ORIGIN } from "./bo-push-route";
 import type { MasterAccount } from "./ledger";
 
-const filters = { pageDepositDay, filterDeposits, filterFloating, filterCrossDay };
+const filters = { pageDepositDay, filterDeposits, filterFloating };
 const acc = (name: string): MasterAccount => {
   const [, bank = "", number = ""] = name.split(" ");
   return {
@@ -220,29 +220,6 @@ describe("direct capture and plan", () => {
     });
     expect(plan.totals.every((row) => row.amount > 0)).toBe(true);
   });
-  it("keeps an unfinished transfer on its transfer day without an account total", () => {
-    const now = Date.now();
-    const payload = pushPayload.parse(
-      buildCapturedPayload(
-        "deposit",
-        ["เวลาโอน", "เวลาเติม", "สถานะ", "ยอดเงิน", "To", "ref"],
-        [["2026-10-17 13:18", "", "รอดำเนินการ", "600.11", "KTB/วาสนา/4970679193", "b-6621316"]],
-        "รายการเติมเงิน",
-        ["2026-10-17"],
-        filters,
-      ),
-    );
-    const plan = planDirectImport("deposit", payload, accounts, now);
-    expect(plan.totals).toEqual([]);
-    expect(plan.crossDay).toEqual([
-      expect.objectContaining({
-        xferDay: "2026-10-17",
-        amount: 600.11,
-        name: "วาสนา KTB 4970679193",
-        ref: "b-6621316",
-      }),
-    ]);
-  });
 });
 
 describe("return path", () => {
@@ -277,7 +254,6 @@ describe("result text", () => {
     excluded: 0,
     columnsOk: true,
     creditCut: { total: 10, count: 1 },
-    crossDay: [],
   };
   it("says which accounts were saved and which were not", () => {
     const result = describeDirectImport(plan, {
@@ -1038,10 +1014,10 @@ describe("WingClub column alignment", () => {
       { day: "2026-11-26", count: 3 },
       { day: "2026-11-25", count: 2 },
     ]);
-    expect(payload.crossDay?.count).toBe(2);
+    expect(payload).not.toHaveProperty("crossDay");
     const result = describeDirectImport(
       planDirectImport("deposit", payload, [...accounts, acc("กคพร KTB 5380527361")], Date.now()),
-      { written: 0, col: "AD", missingNames: [], cross: { added: 2, skipped: 0, missing: [], unresolved: [] } },
+      { written: 0, col: "AD", missingNames: [] },
     );
     expect(result.level).toBe("partial");
     expect(result.ok).toBe(false);

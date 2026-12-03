@@ -69,3 +69,4 @@
 - [x] Turned the last orange colours (negative money amount, danger fill, dark tints, chart/gold accents) into the brand red while keeping green positive and white zero; verified no orange remains on the login page or header
 - [x] Rebuilt the header as one row — logo, title, the five menu tabs, the text-size control and the lock button share a single line; tab labels scale with a window clamp so all five always fit (16px at 928px wide, 18px on a wide screen), and the logo was enlarged with a red glow
 - [x] Auto-retry OCR-failed slips after gateway recovery (webhook-chained, bounded batch, circuit breaker)
+- [x] Remove cross-day pending import: bookmarklets, popup, home import and `addCrossDayPending` no longer capture or write unfinished/cross-day transfers (N:S); existing sheet rows are untouched; 488 tests, tsc, build and worker build pass.
