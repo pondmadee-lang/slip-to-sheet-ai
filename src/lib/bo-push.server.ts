@@ -1,7 +1,7 @@
 // Popup import: same matched-only AD/AE replace and side writes as the home-page autosave.
 // The caller is the unlocked same-origin page, so the session cookie never leaves this origin.
 import { writeDepWd } from "./admin.server";
-import { addCrossDayPending, loadState, writeFloatingImport } from "./ledger.server";
+import { loadState, writeFloatingImport } from "./ledger.server";
 import * as sheets from "./sheets.server";
 import {
   planDirectImport,
@@ -29,11 +29,6 @@ export async function applyDirectPlan(
       count: number;
       kind?: "floating" | "creditCut" | undefined;
     }) => Promise<{ replaced: boolean }>;
-    addCrossDay: (input: {
-      tab: string;
-      author: string;
-      items: DirectPlan["crossDay"];
-    }) => Promise<{ added: number; skipped: number; missing: string[]; unresolved: string[] }>;
   },
 ): Promise<PushResult> {
   const totals = plan.columnsOk ? plan.totals : [];
@@ -41,8 +36,7 @@ export async function applyDirectPlan(
     plan.kind === "withdraw" && !!plan.creditCut && (plan.creditCut.count > 0 || totals.length > 0);
   const writeFloat =
     plan.kind === "deposit" && !!plan.floating && (plan.floating.count > 0 || totals.length > 0);
-  const items = plan.kind === "deposit" ? plan.crossDay : [];
-  if (!totals.length && !writeCut && !writeFloat && !items.length) {
+  if (!totals.length && !writeCut && !writeFloat) {
     if (plan.unmatched.length || plan.ccpaySkipped?.count)
       return describeDirectImport(plan, {
         written: 0,
@@ -81,10 +75,7 @@ export async function applyDirectPlan(
           count: plan.floating.count,
         })
       : undefined;
-  const cross = items.length
-    ? await io.addCrossDay({ tab: plan.tab, author: "นำเข้าฝาก", items })
-    : undefined;
-  return describeDirectImport(plan, { written, col, missingNames, credit, floating, cross });
+  return describeDirectImport(plan, { written, col, missingNames, credit, floating });
 }
 
 export async function pushDirectImport(
@@ -107,6 +98,5 @@ export async function pushDirectImport(
   return applyDirectPlan(plan, {
     writeDepWd,
     writeFloating: writeFloatingImport,
-    addCrossDay: addCrossDayPending,
   });
 }
