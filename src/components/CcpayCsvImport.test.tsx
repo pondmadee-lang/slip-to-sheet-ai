@@ -78,3 +78,24 @@ it("unlocks after a definite CSV rejection, but not after an uncertain write res
   expect(api.read).toHaveBeenCalledTimes(1);
   expect(button()).toBeDisabled();
 });
+it("shows why the runner did not start and allows an immediate retry", async () => {
+  setup();
+  api.start.mockResolvedValueOnce({ status: "not-started", reason: "tunnel ติดต่อ runner ไม่ได้ · ยังไม่ได้เขียนชีต" });
+  await chooseFile();
+  expect(screen.getByRole("status")).toHaveTextContent("tunnel ติดต่อ runner ไม่ได้ · ยังไม่ได้เขียนชีต");
+  expect(button()).toBeEnabled();
+  await chooseFile();
+  expect(api.start).toHaveBeenCalledTimes(2);
+});
+
+it("locks after a runner job error until the sheet has been checked", async () => {
+  setup();
+  api.read.mockResolvedValueOnce({ ...running, status: "error" });
+  await chooseFile();
+  await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+  expect(screen.getByRole("status")).toHaveTextContent(".logs/latest.json");
+  expect(button()).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "ตรวจแล้ว ปลดล็อกปุ่ม" }));
+  expect(window.confirm).toHaveBeenLastCalledWith(expect.stringContaining("AE"));
+  expect(button()).toBeEnabled();
+});

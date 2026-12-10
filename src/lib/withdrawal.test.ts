@@ -72,6 +72,32 @@ describe("withdrawal proxy", () => {
     fetcher.mockResolvedValue({ ok: true, json: async () => withdrawalOnly });
     await expect(startCcpayImport({ tab: "29/02/67", csv })).resolves.toEqual(withdrawalOnly);
   });
+  it("reports a runner that never started as a safe, specific CCPay retry", async () => {
+    const fetcher = setup();
+    const csv = 'สรุปวัน,2024-02-29\n';
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const [status, text] of [[502, "npm.cmd run runner"], [530, "tunnel ปิดอยู่"], [401, "WITHDRAWAL_RUNNER_SECRET"], [409, "กำลังทำงานอื่น"], [400, "รุ่นเก่า"]] as const) {
+      fetcher.mockResolvedValueOnce({ ok: false, status, json: vi.fn() });
+      const out = await startCcpayImport({ tab: "29/02/67", csv });
+      expect(out).toMatchObject({ status: "not-started" });
+      expect((out as { reason: string }).reason).toContain(text);
+    }
+    fetcher.mockRejectedValueOnce(Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } }));
+    await expect(startCcpayImport({ tab: "29/02/67", csv })).resolves.toMatchObject({ status: "not-started", reason: expect.stringContaining("tunnel") });
+    fetcher.mockRejectedValueOnce(Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } }));
+    await expect(startCcpayImport({ tab: "29/02/67", csv })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
+    fetcher.mockResolvedValueOnce({ ok: false, status: 524, json: vi.fn() });
+    await expect(startCcpayImport({ tab: "29/02/67", csv })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
+    vi.stubEnv("WITHDRAWAL_RUNNER_SECRET", "short");
+    await expect(startCcpayImport({ tab: "29/02/67", csv })).resolves.toMatchObject({ status: "not-started", reason: expect.stringContaining("ยังไม่ได้ตั้งค่า") });
+    expect(warn.mock.calls.flat().join(" ")).not.toMatch(/runner\.example|xxxx|สรุปวัน/);
+  });
+  it("keeps a lost job uncertain but explains it", async () => {
+    const fetcher = setup();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    fetcher.mockResolvedValueOnce({ ok: false, status: 404, json: vi.fn() });
+    await expect(readWithdrawal({ tab: "29/02/67", id })).rejects.toThrow(/ไม่พบงานนี้.*ไม่ลองซ้ำอัตโนมัติ/);
+  });
   it.each(["http://runner.test", "https://u:p@runner.test", "https://runner.test/jobs", "https://runner.test/?x=1", "https://runner.test/#x", "https://runner.test/a/..", "https://runner.test/?", "https://runner.test/#"])("rejects non-origin URL %s before fetch", async (url) => {
     const fetcher = setup(); vi.stubEnv("WITHDRAWAL_RUNNER_URL", url);
     await expect(startWithdrawal({ tab: "29/02/67" })).rejects.toThrow();
