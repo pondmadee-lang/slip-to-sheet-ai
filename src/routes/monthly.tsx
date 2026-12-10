@@ -9,6 +9,7 @@ import { amtTone, fmtBaht, dg } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
 import { PageSticker } from "@/components/PageSticker";
 import { Button } from "@/components/ui/button";
+import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 import { formatMonthlyAmount } from "@/lib/monthly-display";
 import { monthlyReport, totalReport, type ReportAmounts, type ReportDay } from "@/lib/monthly-report";
 
@@ -78,9 +79,7 @@ function MonthlyPage() {
     </header>
 
     <div className="mb-7 flex flex-wrap items-center gap-2 border-b border-border pb-5">
-      <div role="tablist" aria-label="มุมมอง" className="mr-2 flex rounded-lg border border-border bg-card p-1">
-        {(["month", "day"] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`rounded-md px-4 py-1.5 text-sm font-semibold ${view === v ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{v === "month" ? "ทั้งเดือน" : "รายวัน"}</button>)}
-      </div>
+      <GlassTabs aria-label="มุมมอง" size="lg" className="mr-2" highlightClassName="bg-white/15" value={view} onValueChange={setView} options={[{ value: "month", label: "ทั้งเดือน" }, { value: "day", label: "รายวัน" }] as const} />
       {view === "month" ? <>
         <span className="text-sm text-muted-foreground">ช่วงวัน</span>
         <select aria-label="ตั้งแต่วันที่" value={from} onChange={(e) => setFrom(e.target.value)} className="min-w-0 max-w-full rounded-md border border-input bg-card px-3 py-2 text-sm"><option value="">ตั้งแต่วันแรก</option>{dayKeys.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}</select>

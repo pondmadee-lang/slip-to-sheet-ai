@@ -26,10 +26,10 @@ export function CarryButton({ tab, onDone }: { tab: string; onDone: () => void }
   };
   return (
     <>
-      <Button variant="outline" onClick={go} disabled={busy} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:bg-secondary disabled:text-muted-foreground">
+      <Button variant="outline" onClick={go} disabled={busy}>
         {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}ดึงยอดยก
       </Button>
-      <Button variant="outline" onClick={wipe} disabled={busy} className="h-9 rounded-lg bg-destructive-surface px-3 text-sm text-destructive-foreground hover:opacity-90 disabled:bg-secondary disabled:text-muted-foreground">ลบยอดยก</Button>
+      <Button variant="destructive" onClick={wipe} disabled={busy}>ลบยอดยก</Button>
     </>
   );
 }

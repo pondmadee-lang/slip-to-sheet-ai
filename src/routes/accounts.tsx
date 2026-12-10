@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Loader2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { getDashboard } from "@/lib/slip.functions";
 import { addAccount, deleteAccount, updateAccount, restoreClosedAccount, deactivateAccount } from "@/lib/admin.functions";
 import { closedAccountKey, type ClosedAccount } from "@/lib/closed-accounts";
@@ -56,7 +57,7 @@ function AccountsPage() {
           <div className="flex items-center gap-3"><h1 className="font-display text-3xl font-bold">จัดการบัญชี</h1><PageSticker name="sheikh" className="rotate-6" /></div>
           <p className="mt-1 text-sm text-muted-foreground">แก้ในแท็บ ต้นฉบับ{data.hasToday ? ` และ ${data.today}` : ""} พร้อมกัน · {data.accounts.length} บัญชี</p>
         </div>
-        <button onClick={() => { setAdding(true); setEditing(null); }} className="flex h-10 items-center gap-1 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground"><Plus size={16} />เพิ่มบัญชี</button>
+        <Button onClick={() => { setAdding(true); setEditing(null); }}><Plus size={16} />เพิ่มบัญชี</Button>
         <AccountLimitsImport accounts={data.accounts} onDone={refresh} />
       </div>
 
@@ -115,7 +116,7 @@ function RestoreClosedButton({ account, onDone }: { account: ClosedAccount; onDo
   const [number, setNumber] = useState(account.number);
   const [busy, setBusy] = useState(false);
   const valid = /^[\d\s-]+$/.test(number) && /^\d{6,20}$/.test(number.replace(/[\s-]/g, ""));
-  if (!open) return <button onClick={() => setOpen(true)} className="whitespace-nowrap rounded-lg border border-input px-3 py-2 text-xs hover:bg-accent">นำกลับมาใช้งาน</button>;
+  if (!open) return <Button variant="outline" size="sm" onClick={() => setOpen(true)}>นำกลับมาใช้งาน</Button>;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!valid || busy) return;
@@ -130,7 +131,7 @@ function RestoreClosedButton({ account, onDone }: { account: ClosedAccount; onDo
   return <form onSubmit={submit} className="ml-auto w-64 space-y-2 text-left">
     <label className="block text-xs text-muted-foreground">เลขบัญชี (จำเป็น)<input required inputMode="numeric" autoComplete="off" pattern="[0-9 -]{6,40}" maxLength={40} value={number} readOnly={!!account.number} disabled={busy} onChange={(e) => setNumber(e.target.value)} aria-label={`เลขบัญชีสำหรับนำกลับ ${account.displayName}`} placeholder="กรอกเลขบัญชีก่อนนำกลับ" className={`${inp} mt-1 font-mono`} /></label>
     <p className="text-xs text-muted-foreground">สุทธิ {fmtBaht(account.net)} ฿ จะย้ายกลับบัญชีหลักโดยไม่นับซ้ำ{account.number ? " · ใช้เลขบัญชีเดิม" : ""}</p>
-    <div className="flex gap-2"><button type="submit" disabled={!valid || busy} className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">{busy && <Loader2 size={12} className="animate-spin" />}ยืนยันนำกลับ</button><button type="button" disabled={busy} onClick={() => setOpen(false)} className="rounded-lg border border-input px-3 py-2 text-xs">ยกเลิก</button></div>
+    <div className="flex gap-2"><Button type="submit" size="sm" disabled={!valid || busy} className="flex-1">{busy && <Loader2 size={12} className="animate-spin" />}ยืนยันนำกลับ</Button><Button variant="outline" size="sm" disabled={busy} onClick={() => setOpen(false)}>ยกเลิก</Button></div>
   </form>;
 }
 
@@ -165,7 +166,7 @@ function AccountForm({ account, onClose, onDone }: { account: MasterAccount | nu
       </div>
       <div className="mt-3 flex items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">จะบันทึกเป็น: <span className={`font-mono bank-text ${bankClass(bank)}`}>{preview || "—"}</span></p>
-        <button disabled={busy || !person.trim()} className="flex h-10 items-center gap-1 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">{busy && <Loader2 size={14} className="animate-spin" />}บันทึก</button>
+        <Button type="submit" disabled={busy || !person.trim()}>{busy && <Loader2 size={14} className="animate-spin" />}บันทึก</Button>
       </div>
     </form>
   );
@@ -181,6 +182,6 @@ function DeleteButton({ account, usedToday, onDone }: { account: MasterAccount; 
     try { await del({ data: { name: account.name, snapshot: account.mutationSnapshot ?? "" } }); toast.success("ลบบัญชีแล้ว", { description: account.name }); onDone(); }
     catch (e: any) { toast.error(e.message); } finally { setBusy(false); }
   };
-  return <button onClick={run} disabled={busy} aria-label="ลบ" className="inline-flex items-center gap-1.5 rounded-lg border border-destructive bg-destructive-surface font-medium text-destructive-foreground shadow-sm hover:opacity-90 disabled:opacity-50 p-1.5">{busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}</button>;
+  return <Button variant="destructive" size="icon" onClick={run} disabled={busy} aria-label="ลบ">{busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}</Button>;
 }
 

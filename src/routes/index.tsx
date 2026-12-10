@@ -75,14 +75,14 @@ function Page() {
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             <span className="inline-flex items-center gap-1 align-middle">
-              <Button variant="outline" aria-label="วันก่อนหน้า" disabled={data.tabs.indexOf(data.today) <= 0} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) - 1] ?? "")} className="grid h-7 w-7 p-0 place-items-center rounded-md border border-border bg-card hover:bg-accent disabled:opacity-40"><ChevronsLeft size={16} /></Button>
+              <Button variant="outline" aria-label="วันก่อนหน้า" disabled={data.tabs.indexOf(data.today) <= 0} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) - 1] ?? "")} size="icon"><ChevronsLeft size={16} /></Button>
               <select value={data.today} onChange={(e) => setView(e.target.value)} className="h-7 rounded-md border border-input bg-card px-2 font-mono text-sm text-foreground">
                 {data.tabs.includes(data.today) ? null : <option value={data.today}>{data.today}</option>}
                 {data.tabs.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
-              <Button variant="outline" aria-label="วันถัดไป" disabled={data.tabs.indexOf(data.today) < 0 || data.tabs.indexOf(data.today) >= data.tabs.length - 1} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) + 1] ?? "")} className="grid h-7 w-7 p-0 place-items-center rounded-md border border-border bg-card hover:bg-accent disabled:opacity-40"><ChevronsRight size={16} /></Button>
+              <Button variant="outline" aria-label="วันถัดไป" disabled={data.tabs.indexOf(data.today) < 0 || data.tabs.indexOf(data.today) >= data.tabs.length - 1} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) + 1] ?? "")} size="icon"><ChevronsRight size={16} /></Button>
               <NextDayButton onOpen={setView} />
-              {data.today !== data.realToday && <Button variant="outline" onClick={() => setView("")} className="ml-1 rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary-soft">กลับวันนี้</Button>}
+              {data.today !== data.realToday && <Button variant="outline" size="sm" onClick={() => setView("")} className="ml-1 text-primary-soft">กลับวันนี้</Button>}
             </span>
             {!data.hasToday && <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-xs">ยังไม่มีแท็บนี้ — กดเพิ่มหน้าได้เลยโดยไม่ต้องปิดยอดวันก่อน</span>}
           </p>
@@ -94,7 +94,7 @@ function Page() {
           <ClearDepWd tab={data.today} />
           <CcpayCsvImport tab={data.today} onDone={refresh} />
           <Suspense fallback={null}><DailyExport tab={data.today} /></Suspense>
-          <Button variant="outline" onClick={refresh} className="grid h-9 w-9 p-0 place-items-center rounded-lg border border-border bg-card hover:bg-accent" aria-label="รีเฟรช"><RefreshCw size={16} /></Button>
+          <Button variant="outline" size="icon" onClick={refresh} aria-label="รีเฟรช"><RefreshCw size={16} /></Button>
         </div>
       </header>
 
@@ -178,8 +178,8 @@ function Transactions({ tab, items, accounts, onDone }: { tab: string; items: Le
                     {t.note && <><dt>หมายเหตุ</dt><dd className="font-mono break-all">{t.note}</dd></>}
                   </dl>
                   <div className="mt-2 flex gap-2">
-                    <Button variant="outline" onClick={() => setEdit(t.row)} className="flex items-center gap-1 rounded-lg border border-border px-3 py-1 text-xs hover:bg-accent"><Pencil size={12} />แก้ไข</Button>
-                    <Button variant="outline" onClick={() => remove(t)} className="inline-flex items-center gap-1.5 rounded-lg border border-destructive bg-destructive-surface font-medium text-destructive-foreground shadow-sm hover:opacity-90 disabled:opacity-50 px-3 py-1 text-xs"><Trash2 size={14} />ลบ</Button>
+                    <Button variant="outline" size="sm" onClick={() => setEdit(t.row)}><Pencil size={12} />แก้ไข</Button>
+                    <Button variant="destructive" size="sm" onClick={() => remove(t)}><Trash2 size={14} />ลบ</Button>
                   </div>
                 </>)}
               </>)}
@@ -212,7 +212,7 @@ function TxEditor({ tab, t, onClose, onDone }: { tab: string; t: LedgerTx; onClo
   return (
     <div className="space-y-2 text-sm">
       <div className="flex gap-1 rounded-lg bg-secondary p-1">
-        {(["transfer", "withdraw"] as const).map((k) => <Button variant="outline" key={k} onClick={() => setKind(k)} className={`flex-1 rounded-md py-1 ${kind === k ? "bg-primary text-primary-foreground" : ""}`}>{k === "transfer" ? "ย้ายเงิน" : "กดเงิน"}</Button>)}
+        {(["transfer", "withdraw"] as const).map((k) => <Button variant={kind === k ? "default" : "outline"} size="sm" key={k} onClick={() => setKind(k)} className="flex-1">{k === "transfer" ? "ย้ายเงิน" : "กดเงิน"}</Button>)}
       </div>
       <input list="acc" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="บัญชีต้นทาง" className={inp} />
       {kind === "transfer" && <input list="acc" value={to} onChange={(e) => setTo(e.target.value)} placeholder="บัญชีปลายทาง" className={inp} />}
@@ -222,8 +222,8 @@ function TxEditor({ tab, t, onClose, onDone }: { tab: string; t: LedgerTx; onClo
         <input value={time} onChange={(e) => setTime(e.target.value)} placeholder="HH:MM" className={`${inp} font-mono`} />
       </div>
       <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={onClose} className="rounded-lg border border-border px-3 py-1.5 text-xs">ยกเลิก</Button>
-        <Button variant="outline" onClick={save} disabled={busy || !from || toNum(amount) <= 0 || !/^\d{2}:\d{2}$/.test(time)} className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">{busy && <Loader2 size={12} className="animate-spin" />}บันทึก</Button>
+        <Button variant="outline" size="sm" onClick={onClose}>ยกเลิก</Button>
+        <Button onClick={save} disabled={busy || !from || toNum(amount) <= 0 || !/^\d{2}:\d{2}$/.test(time)} size="sm">{busy && <Loader2 size={12} className="animate-spin" />}บันทึก</Button>
       </div>
     </div>
   );

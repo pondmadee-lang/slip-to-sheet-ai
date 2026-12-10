@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Loader2, Power } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { fmtBaht } from "@/lib/ledger";
 import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 
@@ -18,7 +19,7 @@ export function DeactivateAccountButton({ name, net, disabled = false, onConfirm
     finally { pending.current = false; setBusy(false); }
   };
   return <AlertDialog open={open} onOpenChange={(next) => { if (!pending.current) { setOpen(next); setError(""); } }}>
-    <AlertDialogTrigger asChild><button disabled={disabled} title={disabled ? "สร้างแท็บวันนี้ก่อนปิดใช้งาน" : undefined} className="mx-1 inline-flex items-center gap-1 rounded-lg border border-input px-2 py-1.5 text-xs hover:bg-accent disabled:opacity-50"><Power size={14} />ปิดใช้งาน</button></AlertDialogTrigger>
+    <AlertDialogTrigger asChild><Button variant="outline" size="sm" disabled={disabled} title={disabled ? "สร้างแท็บวันนี้ก่อนปิดใช้งาน" : undefined} className="mx-1"><Power size={14} />ปิดใช้งาน</Button></AlertDialogTrigger>
     <AlertDialogContent>
       <AlertDialogHeader>
         <AlertDialogTitle>ปิดใช้งานบัญชีนี้?</AlertDialogTitle>

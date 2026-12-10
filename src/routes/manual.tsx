@@ -75,7 +75,7 @@ function ManualPage() {
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-3">
         {TABS.map(({ k, label, sub, icon: I }) => (
-          <Button variant="outline" key={k} onClick={() => setTab(k)} className={`h-auto flex-col items-start whitespace-normal rounded-xl border p-3 text-left transition ${tab === k ? "border-primary bg-primary text-primary-foreground shadow-md hover:bg-primary hover:text-primary-foreground" : "border-border bg-card hover:border-primary/50"}`}>
+          <Button variant="ghost" key={k} onClick={() => setTab(k)} className={`h-auto flex-col items-start whitespace-normal rounded-xl border p-3 text-left transition ${tab === k ? "border-primary bg-primary text-primary-foreground shadow-md hover:bg-primary hover:text-primary-foreground" : "border-border bg-card hover:border-primary/50"}`}>
             <I size={18} />
             <p className="mt-2 text-sm font-semibold">{label}</p>
             <p className={`text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] ${tab === k ? "text-inherit" : "text-muted-foreground"}`}>{sub}</p>
@@ -142,8 +142,8 @@ function PendingForm({ accounts, day }: { accounts: MasterAccount[]; day: string
         </div>
         <p className="mt-2 text-xs text-muted-foreground">{editing ? `กำลังแก้ไขแถว ${editing.row}` : ""}</p>
         <div className="mt-3 flex gap-2">
-          <Button type="submit" disabled={busy || !Number.isFinite(Number(amount)) || Number(amount) === 0 || Math.abs(Number(amount)) > 100_000_000} className="h-11 flex-1">{busy && <Loader2 size={16} className="animate-spin" />}{editing ? `บันทึกการแก้ไขแถว ${editing.row}` : `บันทึก${label}`}</Button>
-          {editing && <Button variant="outline" type="button" onClick={() => { setEditing(null); setDetail(""); setAmount(""); setTime(""); }} className="h-11"><X size={14} />ยกเลิก</Button>}
+          <Button type="submit" disabled={busy || !Number.isFinite(Number(amount)) || Number(amount) === 0 || Math.abs(Number(amount)) > 100_000_000}size="lg" className="flex-1">{busy && <Loader2 size={16} className="animate-spin" />}{editing ? `บันทึกการแก้ไขแถว ${editing.row}` : `บันทึก${label}`}</Button>
+          {editing && <Button variant="outline" type="button" onClick={() => { setEditing(null); setDetail(""); setAmount(""); setTime(""); }} size="lg"><X size={14} />ยกเลิก</Button>}
         </div>
       </form>
       <section className="mt-4 rounded-2xl border border-border bg-card p-4">
@@ -219,8 +219,8 @@ function MoveForm({ kind, accounts, day }: { kind: "withdraw" | "transfer"; acco
         <Field label="ค่าธรรมเนียม (ถ้ามี)"><input type="number" min="0" step="0.01" value={fee} onChange={(e) => setFee(e.target.value)} className={`${inp} font-mono`} /></Field>
       </div>
       <div className="mt-4 flex gap-2">
-        <button disabled={busy} className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">{busy && <Loader2 size={16} className="animate-spin" />}{editing ? `บันทึกการแก้ไขแถว ${editing.row}` : kind === "withdraw" ? "บันทึกกดเงิน" : "บันทึกย้ายเงิน"}</button>
-        {editing && <button type="button" onClick={() => { setEditing(null); setAmount(""); setFee(""); setTime(""); }} className="flex h-11 items-center gap-1 rounded-xl border border-border px-4 text-sm"><X size={14} />ยกเลิก</button>}
+        <Button type="submit" size="lg" disabled={busy} className="flex-1">{busy && <Loader2 size={16} className="animate-spin" />}{editing ? `บันทึกการแก้ไขแถว ${editing.row}` : kind === "withdraw" ? "บันทึกกดเงิน" : "บันทึกย้ายเงิน"}</Button>
+        {editing && <Button type="button" onClick={() => { setEditing(null); setAmount(""); setFee(""); setTime(""); }} variant="outline" size="lg"><X size={14} />ยกเลิก</Button>}
       </div>
       {editing && <p className="mt-2 text-xs text-muted-foreground">กำลังแก้ไขแถว {editing.row} · เวลาว่างไว้ = เวลาเดิม</p>}
     </form>
@@ -259,8 +259,8 @@ const expectOf = (author: string, from: string, amount: string | number) => ({ a
 function RowActions({ onEdit, onDelete, disabled }: { onEdit: () => void; onDelete: () => void; disabled?: boolean }) {
   return (
     <span className="inline-flex gap-1">
-      <button type="button" disabled={disabled} onClick={onEdit} aria-label="แก้ไข" className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs hover:bg-secondary disabled:opacity-50"><Pencil size={12} />แก้ไข</button>
-      <button type="button" disabled={disabled} onClick={onDelete} aria-label="ลบ" className="inline-flex items-center gap-1.5 rounded-lg border border-destructive bg-destructive-surface font-medium text-destructive-foreground shadow-sm hover:opacity-90 disabled:opacity-50 px-3 py-1 text-xs"><Trash2 size={14} />ลบ</button>
+      <Button variant="outline" size="sm" disabled={disabled} onClick={onEdit} aria-label="แก้ไข"><Pencil size={12} />แก้ไข</Button>
+      <Button variant="destructive" size="sm" disabled={disabled} onClick={onDelete} aria-label="ลบ"><Trash2 size={14} />ลบ</Button>
     </span>
   );
 }

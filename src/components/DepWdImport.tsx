@@ -148,7 +148,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
 
   return (
     <>
-      <Button variant="outline" onClick={show} className="flex h-9 items-center gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent">
+      <Button variant="outline" onClick={show}>
         <Download size={14} />ดึงยอดรายการฝาก - ถอน
       </Button>
 
@@ -160,7 +160,7 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
                 <h3 className="font-display text-xl font-bold">ดึงยอดรายการฝาก - ถอน</h3>
                 <p className="mt-1 text-sm text-muted-foreground">จากเว็บหลังบ้าน → เลือกแท็บวันที่ตอนบันทึก</p>
               </div>
-              <button onClick={() => !running && setOpen(false)} className="rounded-lg border border-border px-3 py-1 text-sm text-muted-foreground hover:bg-accent disabled:opacity-50" disabled={running}>ปิด</button>
+              <Button variant="outline" size="sm" onClick={() => !running && setOpen(false)} disabled={running}>ปิด</Button>
             </div>
 
             <DirectInstall />
@@ -199,9 +199,9 @@ export function DepWdImport({ accounts, tabs, today, onDone }: { accounts: Maste
                   {(tabs.length ? tabs : [today]).map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
               </label>
-              <button onClick={runAll} disabled={!anyData || running} className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-medium text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground">
+              <Button size="lg" onClick={runAll} disabled={!anyData || running}>
                 {running ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}บันทึกฝาก+ถอนพร้อมกัน
-              </button>
+              </Button>
             </div>
             <p className="mt-2 text-xs text-muted-foreground">บันทึกอัตโนมัติจะแทนเฉพาะยอดของบัญชีที่จับคู่ได้ในแท็บ {tab}</p>
 

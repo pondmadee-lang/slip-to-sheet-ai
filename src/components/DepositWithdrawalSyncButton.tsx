@@ -84,7 +84,7 @@ export function DepositWithdrawalSyncButton({ tab, onDone }: { tab: string; onDo
 
   return <div className="max-w-xl space-y-2">
     <div className="flex items-center gap-2">
-      <Button variant="outline" disabled={busy || active.current} onClick={run} className="h-9 gap-1 rounded-lg border border-border bg-card px-3 text-sm hover:bg-accent disabled:bg-secondary disabled:text-muted-foreground">
+      <Button variant="outline" disabled={busy || active.current} onClick={run}>
         {busy ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}ซิงค์ฝาก-ถอน
       </Button>
       {busy && <Button variant="outline" size="sm" onClick={stop}>หยุดติดตาม</Button>}
