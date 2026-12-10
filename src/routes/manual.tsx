@@ -10,6 +10,7 @@ import type { MasterAccount } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
 import { PageSticker } from "@/components/PageSticker";
 import { Button } from "@/components/ui/button";
+import { GlassPick } from "@/components/GlassPick";
 
 const dashQuery = queryOptions({ queryKey: ["dashboard", ""], queryFn: () => getDashboard({ data: { tab: "" } }), staleTime: 60_000, retry: false });
 const manualQuery = (tab = "") => queryOptions({ queryKey: ["manual", tab], queryFn: () => listManual({ data: { tab } }), staleTime: 30_000, retry: false });
@@ -68,10 +69,8 @@ function ManualPage() {
       <div className="flex items-center justify-between gap-3"><h1 className="font-display text-3xl font-bold">ลงรายการทั้งหมด</h1><PageSticker name="cat" className="rotate-6" /></div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         ลงในแท็บ
-        <select aria-label="เลือกวัน" value={shown} onChange={(e) => setDay(e.target.value === data.realToday ? "" : e.target.value)} className="h-9 rounded-lg border border-input bg-card px-2 font-mono text-foreground">
-          {days.map((t) => <option key={t} value={t}>{t}{t === data.realToday ? " (วันนี้)" : ""}</option>)}
-        </select>
-        {day && <button type="button" onClick={() => setDay("")} className="rounded-full bg-primary/15 px-2 py-0.5 text-xs text-primary-soft">กลับวันนี้</button>}
+        <GlassPick label="เลือกวัน" value={shown} onChange={(v) => setDay(v === data.realToday ? "" : v)} className="!w-56" options={days.map((t) => ({ value: t, label: `${t}${t === data.realToday ? " (วันนี้)" : ""}` }))} />
+        {day && <Button variant="outline" size="sm" onClick={() => setDay("")} className="text-primary-soft">กลับวันนี้</Button>}
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-3">
         {TABS.map(({ k, label, sub, icon: I }) => (

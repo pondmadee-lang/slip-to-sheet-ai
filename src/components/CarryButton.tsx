@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Download } from "lucide-react";
+import { Loader2, Download, Trash2 } from "lucide-react";
 import { carryForward, clearCarry } from "@/lib/admin.functions";
 import { Button } from "@/components/ui/button";
 
-export function CarryButton({ tab, onDone }: { tab: string; onDone: () => void }) {
+/** `part` renders only the pull or the clear action, so the page can group deletes apart. */
+export function CarryButton({ tab, onDone, part }: { tab: string; onDone: () => void; part?: "pull" | "clear" }) {
   const run = useServerFn(carryForward);
   const [busy, setBusy] = useState(false);
   const go = async () => {
@@ -26,10 +27,12 @@ export function CarryButton({ tab, onDone }: { tab: string; onDone: () => void }
   };
   return (
     <>
-      <Button variant="outline" onClick={go} disabled={busy}>
+      {part !== "clear" && <Button variant="outline" onClick={go} disabled={busy}>
         {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}ดึงยอดยก
-      </Button>
-      <Button variant="destructive" onClick={wipe} disabled={busy}>ลบยอดยก</Button>
+      </Button>}
+      {part !== "pull" && <Button variant="outline" onClick={wipe} disabled={busy} className="text-destructive">
+        {busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}ลบยอดยก
+      </Button>}
     </>
   );
 }
