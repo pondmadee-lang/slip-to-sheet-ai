@@ -10,6 +10,7 @@ import { Nav } from "@/components/Nav";
 import { PageSticker } from "@/components/PageSticker";
 import { Button } from "@/components/ui/button";
 import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
+import { GlassPick } from "@/components/GlassPick";
 import { formatMonthlyAmount } from "@/lib/monthly-display";
 import { monthlyReport, totalReport, type ReportAmounts, type ReportDay } from "@/lib/monthly-report";
 
@@ -69,10 +70,7 @@ function MonthlyPage() {
         <p className="mt-1 text-sm text-muted-foreground">{data.month ? monthLabel(data.month) : "ยังไม่มีข้อมูลรายเดือน"} · {report.rows.length} วัน</p>
       </div>
       <div className="flex max-w-full flex-wrap items-center gap-2">
-        <select aria-label="เดือน" value={data.month} onChange={(e) => { setFrom(""); setTo(""); void navigate({ search: { m: e.target.value } }); }} className="min-w-0 max-w-full rounded-md border border-input bg-card px-3 py-2 text-sm">
-          {!data.months.length && <option value="">ไม่มีเดือน</option>}
-          {data.months.map((mm) => <option key={mm} value={mm}>{monthLabel(mm)}</option>)}
-        </select>
+        <GlassPick label="เดือน" value={data.month} onChange={(m) => { setFrom(""); setTo(""); void navigate({ search: { m } }); }} className="!w-48" options={data.months.length ? data.months.map((mm) => ({ value: mm, label: monthLabel(mm) })) : [{ value: "", label: "ไม่มีเดือน" }]} />
         <Button variant="outline" size="icon" aria-label="อัปเดตยอดจากชีต" title="อัปเดตยอดจากชีต" disabled={isFetching || !data.month} onClick={() => void refetch()}><RefreshCw className={isFetching ? "animate-spin" : ""} /></Button>
         <Button variant="outline" disabled={exporting || !data.month} onClick={exportData}>{exporting ? <Loader2 className="animate-spin" /> : <Download />}ดาวน์โหลด Excel</Button>
       </div>
@@ -82,13 +80,13 @@ function MonthlyPage() {
       <GlassTabs aria-label="มุมมอง" size="lg" className="mr-2" highlightClassName="bg-white/15" value={view} onValueChange={setView} options={[{ value: "month", label: "ทั้งเดือน" }, { value: "day", label: "รายวัน" }] as const} />
       {view === "month" ? <>
         <span className="text-sm text-muted-foreground">ช่วงวัน</span>
-        <select aria-label="ตั้งแต่วันที่" value={from} onChange={(e) => setFrom(e.target.value)} className="min-w-0 max-w-full rounded-md border border-input bg-card px-3 py-2 text-sm"><option value="">ตั้งแต่วันแรก</option>{dayKeys.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}</select>
+        <GlassPick label="ตั้งแต่วันที่" value={from} onChange={setFrom} className="!w-52" options={[{ value: "", label: "ตั้งแต่วันแรก" }, ...dayKeys.map((d) => ({ value: d, label: displayDay(d) }))]} />
         <span className="text-sm text-muted-foreground">ถึง</span>
-        <select aria-label="ถึงวันที่" value={to} onChange={(e) => setTo(e.target.value)} className="min-w-0 max-w-full rounded-md border border-input bg-card px-3 py-2 text-sm"><option value="">ถึงวันสุดท้าย</option>{dayKeys.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}</select>
+        <GlassPick label="ถึงวันที่" value={to} onChange={setTo} className="!w-52" options={[{ value: "", label: "ถึงวันสุดท้าย" }, ...dayKeys.map((d) => ({ value: d, label: displayDay(d) }))]} />
         {(from || to) && <Button variant="ghost" onClick={() => { setFrom(""); setTo(""); }}>ทั้งเดือน</Button>}
       </> : <>
         <Button variant="outline" size="icon" aria-label="วันก่อนหน้า" disabled={di <= 0} onClick={() => setDay(dayKeys[di - 1] ?? "")}>‹</Button>
-        <select aria-label="เลือกวัน" value={dayKeys[di] ?? ""} onChange={(e) => setDay(e.target.value)} className="min-w-0 max-w-full rounded-md border border-input bg-card px-3 py-2 text-sm">{dayKeys.map((d) => <option key={d} value={d}>{displayDay(d)}</option>)}</select>
+        <GlassPick label="เลือกวัน" value={dayKeys[di] ?? ""} onChange={setDay} className="!w-52" options={dayKeys.map((d) => ({ value: d, label: displayDay(d) }))} />
         <Button variant="outline" size="icon" aria-label="วันถัดไป" disabled={di >= dayKeys.length - 1} onClick={() => setDay(dayKeys[di + 1] ?? "")}>›</Button>
       </>}
     </div>

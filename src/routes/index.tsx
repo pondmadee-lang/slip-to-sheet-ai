@@ -18,6 +18,7 @@ import { CarryButton } from "@/components/CarryButton";
 import { DepWdImport } from "@/components/DepWdImport";
 import { bankClass } from "@/lib/bankStyle";
 import { Button } from "@/components/ui/button";
+import { GlassPick } from "@/components/GlassPick";
 import type { SlipHistory } from "@/lib/daily-review";
 import { getDashboard, getSlipReview, retryUnreadSlips } from "@/lib/slip.functions";
 import { amtOf, amtTone, fmtBaht, matchesSlipQuery, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
@@ -73,30 +74,36 @@ function Page() {
             </div>
             <PageSticker name="money" compact className="sticker-float -rotate-6" />
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            <span className="inline-flex items-center gap-1 align-middle">
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span className="inline-flex items-center gap-2">
               <Button variant="outline" aria-label="วันก่อนหน้า" disabled={data.tabs.indexOf(data.today) <= 0} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) - 1] ?? "")} size="icon"><ChevronsLeft size={16} /></Button>
-              <select value={data.today} onChange={(e) => setView(e.target.value)} className="h-7 rounded-md border border-input bg-card px-2 font-mono text-sm text-foreground">
-                {data.tabs.includes(data.today) ? null : <option value={data.today}>{data.today}</option>}
-                {data.tabs.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
+              <GlassPick label="แท็บวันที่" value={data.today} onChange={setView} className="!w-44" options={(data.tabs.includes(data.today) ? data.tabs : [data.today, ...data.tabs]).map((t) => ({ value: t, label: t }))} />
               <Button variant="outline" aria-label="วันถัดไป" disabled={data.tabs.indexOf(data.today) < 0 || data.tabs.indexOf(data.today) >= data.tabs.length - 1} onClick={() => setView(data.tabs[data.tabs.indexOf(data.today) + 1] ?? "")} size="icon"><ChevronsRight size={16} /></Button>
               <NextDayButton onOpen={setView} />
               {data.today !== data.realToday && <Button variant="outline" size="sm" onClick={() => setView("")} className="ml-1 text-primary-soft">กลับวันนี้</Button>}
             </span>
             {!data.hasToday && <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-xs">ยังไม่มีแท็บนี้ — กดเพิ่มหน้าได้เลยโดยไม่ต้องปิดยอดวันก่อน</span>}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="text-xs text-muted-foreground">ผู้ทำรายการ</label>
-          <input value={operator} onChange={(e) => setOperator(e.target.value)} className="h-9 w-28 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
-          {data.hasToday && <><CarryButton key={`carry:${data.today}`} tab={data.today} onDone={refresh} /><DepWdImport key={`import:${data.today}`} accounts={data.accounts} tabs={[data.today]} today={data.today} onDone={refresh} /></>}
-          <ClearDepWd tab={data.today} />
-          <CcpayCsvImport tab={data.today} onDone={refresh} />
-          <Suspense fallback={null}><DailyExport tab={data.today} /></Suspense>
-          <Button variant="outline" size="icon" onClick={refresh} aria-label="รีเฟรช"><RefreshCw size={16} /></Button>
+          </div>
         </div>
       </header>
+
+      <section aria-label="เครื่องมือแท็บนี้" className="mb-8 flex flex-wrap items-start gap-x-6 gap-y-4 rounded-3xl border border-border bg-card/70 p-4">
+        <ToolGroup label="ผู้ทำรายการ">
+          <input aria-label="ผู้ทำรายการ" value={operator} onChange={(e) => setOperator(e.target.value)} className="h-10 w-32 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
+        </ToolGroup>
+        <ToolGroup label="นำเข้ายอด">
+          {data.hasToday && <><CarryButton key={`carry:${data.today}`} part="pull" tab={data.today} onDone={refresh} /><DepWdImport key={`import:${data.today}`} accounts={data.accounts} tabs={[data.today]} today={data.today} onDone={refresh} /></>}
+          <CcpayCsvImport tab={data.today} onDone={refresh} />
+        </ToolGroup>
+        <ToolGroup label="ส่งออก">
+          <Suspense fallback={null}><DailyExport tab={data.today} /></Suspense>
+          <Button variant="outline" size="icon" onClick={refresh} aria-label="รีเฟรช"><RefreshCw size={16} /></Button>
+        </ToolGroup>
+        <ToolGroup label="ลบข้อมูลแท็บนี้" className="basis-full border-t border-destructive/20 pt-4">
+          {data.hasToday && <CarryButton key={`clear:${data.today}`} part="clear" tab={data.today} onDone={refresh} />}
+          <ClearDepWd tab={data.today} />
+        </ToolGroup>
+      </section>
 
       <Suspense fallback={null}><DaySummary tab={data.today} /></Suspense>
       <Suspense fallback={null}><Checks tab={data.today} accounts={data.accounts} items={data.transactions} /></Suspense>
@@ -104,6 +111,16 @@ function Page() {
       <Transactions key={data.today} tab={data.today} items={data.transactions} accounts={data.accounts} onDone={refresh} />
       <SlipFailures tab={data.today} />
       <div className="mt-8 flex justify-end py-2 pr-4"><PageSticker name="shark" compact className="sticker-float sticker-float-delayed rotate-6" /></div>
+    </div>
+  );
+}
+
+/** A labelled cluster of toolbar actions (import / export / delete) so related buttons sit together. */
+function ToolGroup({ label, className = "", children }: { label: string; className?: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className={`flex flex-col gap-2 ${className}`}>
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <div className="flex flex-wrap items-start gap-2">{children}</div>
     </div>
   );
 }
@@ -243,9 +260,9 @@ function ClearDepWd({ tab }: { tab: string }) {
     finally { setBusy(false); }
   };
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div className="flex flex-wrap items-center gap-2">
       {([["deposit", "ลบฝาก"], ["withdraw", "ลบถอน"]] as const).map(([k, l]) => (
-        <Button variant="outline" key={k} disabled={busy} onClick={() => go(k)} className="flex h-9 items-center gap-1 rounded-lg border border-destructive/50 bg-card px-3 text-sm text-destructive hover:bg-destructive/10 disabled:bg-secondary disabled:text-muted-foreground">
+        <Button variant="outline" key={k} disabled={busy} onClick={() => go(k)} className="text-destructive">
           {busy ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}{l}
         </Button>
       ))}
@@ -319,7 +336,7 @@ function DaySummary({ tab }: { tab: string }) {
 }
 function DailyExport({ tab }: { tab: string }) {
   const { data } = useSuspenseQuery(dailyQuery(tab));
-  return <Button variant="outline" size="sm" onClick={() => exportDay(data)}><Download size={14} />Excel</Button>;
+  return <Button variant="outline" onClick={() => exportDay(data)}><Download size={14} />Excel</Button>;
 }
 async function exportDay(d: Awaited<ReturnType<typeof getDaySummary>>) {
   const X = await import("xlsx");
