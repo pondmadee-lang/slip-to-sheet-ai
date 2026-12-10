@@ -2,7 +2,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ gate: vi.fn(), start: vi.fn(), read: vi.fn(), csv: vi.fn() }));
 vi.mock("./gate.functions", () => ({ requireUnlocked: mocks.gate }));
-vi.mock("./withdrawal.server", () => ({ startWithdrawal: mocks.start, readWithdrawal: mocks.read, startCcpayImport: mocks.csv }));
+vi.mock("./withdrawal.server", () => ({ startWithdrawal: mocks.start, readWithdrawal: mocks.read }));
+vi.mock("./ccpay-import.server", () => ({ importCcpayCsv: mocks.csv }));
 // Execute the attached middleware chain, rather than merely inspecting its source.
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -38,4 +39,8 @@ it("validates unlocked requests before invoking the proxy", async () => {
   expect(mocks.start).not.toHaveBeenCalled(); expect(mocks.read).not.toHaveBeenCalled();
   await startWithdrawalSync({ data: { tab: "29/02/67" } });
   expect(mocks.start).toHaveBeenCalledWith({ tab: "29/02/67" });
+});it("imports CCPay CSV directly for unlocked sessions", async () => {
+  mocks.csv.mockResolvedValue({ status: "rejected", reason: "x" });
+  await expect(startCcpayCsvImport({ data: { tab: "29/02/67", csv: "file" } })).resolves.toEqual({ status: "rejected", reason: "x" });
+  expect(mocks.csv).toHaveBeenCalledWith({ tab: "29/02/67", csv: "file" });
 });

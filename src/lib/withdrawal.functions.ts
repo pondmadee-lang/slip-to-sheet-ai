@@ -10,7 +10,7 @@ export const startWithdrawalSync = createServerFn({ method: "POST" })
 export const startCcpayCsvImport = createServerFn({ method: "POST" })
   .middleware([requireUnlocked])
   .inputValidator((input: unknown) => ccpayCsvImportInput.parse(input))
-  .handler(async ({ data }) => (await import("./withdrawal.server")).startCcpayImport(data));
+  .handler(async ({ data }) => (await import("./ccpay-import.server")).importCcpayCsv(data));
 
 export const getWithdrawalSync = createServerFn({ method: "GET" })
   .middleware([requireUnlocked])

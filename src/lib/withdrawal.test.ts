@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { withdrawalDay, WITHDRAWAL_UNCERTAIN, DEPOSIT_PENDING_MESSAGE, DEPOSIT_VERIFIED_MESSAGE } from "./withdrawal";
-import { readWithdrawal, startCcpayImport, startWithdrawal } from "./withdrawal.server";
+import { readWithdrawal, startWithdrawal } from "./withdrawal.server";
 
 const id = "a0f50b45-593b-43aa-b795-90952b83b233";
 const running = { id, day: "2024-02-29", kind: "both", status: "running" };
@@ -55,42 +55,15 @@ describe("withdrawal proxy", () => {
       signal: expect.any(AbortSignal),
     }));
   });
-  it("forwards a bounded CSV to the runner and handles rejection without echoing data", async () => {
+  it("names the cause when the runner never started", async () => {
     const fetcher = setup();
-    const csv = 'สรุปวัน,2024-02-29\n';
-    const json = vi.fn().mockResolvedValue({ private: csv });
-    fetcher.mockResolvedValue({ ok: false, status: 422, json });
-    await expect(startCcpayImport({ tab: "29/02/67", csv })).resolves.toEqual({ status: "invalid-csv" });
-    expect(fetcher).toHaveBeenCalledWith("https://runner.example.com/jobs", expect.objectContaining({ body: JSON.stringify({ day: "2024-02-29", kind: "withdraw", csv }) }));
-    expect(json).not.toHaveBeenCalled();
-    fetcher.mockClear();
-    await expect(startCcpayImport({ tab: "29/02/67", csv: "ก".repeat(50_000) })).rejects.toThrow();
-    expect(fetcher).not.toHaveBeenCalled();
-    fetcher.mockResolvedValue({ ok: true, json: async () => running });
-    await expect(startCcpayImport({ tab: "29/02/67", csv })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
-    const withdrawalOnly = { ...running, kind: "withdraw" };
-    fetcher.mockResolvedValue({ ok: true, json: async () => withdrawalOnly });
-    await expect(startCcpayImport({ tab: "29/02/67", csv })).resolves.toEqual(withdrawalOnly);
-  });
-  it("reports a runner that never started as a safe, specific CCPay retry", async () => {
-    const fetcher = setup();
-    const csv = 'สรุปวัน,2024-02-29\n';
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    for (const [status, text] of [[502, "npm.cmd run runner"], [530, "tunnel ปิดอยู่"], [401, "WITHDRAWAL_RUNNER_SECRET"], [409, "กำลังทำงานอื่น"], [400, "รุ่นเก่า"]] as const) {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const [status, text] of [[502, "npm.cmd run runner"], [530, "tunnel ปิดอยู่"], [401, "WITHDRAWAL_RUNNER_SECRET"], [409, "กำลังทำงานอื่น"]] as const) {
       fetcher.mockResolvedValueOnce({ ok: false, status, json: vi.fn() });
-      const out = await startCcpayImport({ tab: "29/02/67", csv });
-      expect(out).toMatchObject({ status: "not-started" });
-      expect((out as { reason: string }).reason).toContain(text);
+      await expect(startWithdrawal({ tab: "29/02/67" })).rejects.toThrow(text);
     }
-    fetcher.mockRejectedValueOnce(Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } }));
-    await expect(startCcpayImport({ tab: "29/02/67", csv })).resolves.toMatchObject({ status: "not-started", reason: expect.stringContaining("tunnel") });
     fetcher.mockRejectedValueOnce(Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } }));
-    await expect(startCcpayImport({ tab: "29/02/67", csv })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
-    fetcher.mockResolvedValueOnce({ ok: false, status: 524, json: vi.fn() });
-    await expect(startCcpayImport({ tab: "29/02/67", csv })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
-    vi.stubEnv("WITHDRAWAL_RUNNER_SECRET", "short");
-    await expect(startCcpayImport({ tab: "29/02/67", csv })).resolves.toMatchObject({ status: "not-started", reason: expect.stringContaining("ยังไม่ได้ตั้งค่า") });
-    expect(warn.mock.calls.flat().join(" ")).not.toMatch(/runner\.example|xxxx|สรุปวัน/);
+    await expect(startWithdrawal({ tab: "29/02/67" })).rejects.toThrow(WITHDRAWAL_UNCERTAIN);
   });
   it("keeps a lost job uncertain but explains it", async () => {
     const fetcher = setup();

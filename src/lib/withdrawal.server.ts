@@ -1,6 +1,4 @@
-import { ccpayCsvImportInput, withdrawalDay, withdrawalInput, withdrawalStatusInput, withdrawalJob, withdrawalStarted, WITHDRAWAL_UNCERTAIN } from "./withdrawal";
-
-const invalidCsv = Symbol("invalid CCPay CSV");
+import { withdrawalDay, withdrawalInput, withdrawalStatusInput, withdrawalJob, withdrawalStarted, WITHDRAWAL_UNCERTAIN } from "./withdrawal";
 
 function config() {
   try {
@@ -18,11 +16,10 @@ class NotStarted extends Error {}
 
 // Runner replies with these before creating a job; 5xx gateway codes mean the tunnel never reached it.
 const NOT_STARTED_STATUS: Record<number, string> = {
-  400: "runner ปฏิเสธคำขอ อาจเป็น runner รุ่นเก่าที่ยังไม่รองรับไฟล์ CSV — อัปเดตโฟลเดอร์ดึงรายการแล้วเปิด runner ใหม่",
+  400: "runner ปฏิเสธคำขอ — อัปเดตโฟลเดอร์ดึงรายการแล้วเปิด runner ใหม่",
   401: "รหัสลับของ runner ไม่ตรงกับเว็บ (WITHDRAWAL_RUNNER_SECRET) — ตั้งให้ตรงกันแล้วเปิด runner ใหม่",
   404: "ไม่พบ runner ที่ปลายทาง tunnel — ตรวจว่า tunnel ชี้ไปที่ runner (พอร์ต 4319)",
   409: "runner กำลังทำงานอื่นอยู่ — รอให้งานเดิมเสร็จ แล้วค่อยนำเข้าใหม่",
-  413: "ไฟล์ใหญ่เกินที่ runner รับได้",
   415: "runner ปฏิเสธรูปแบบคำขอ — อัปเดตโฟลเดอร์ดึงรายการแล้วเปิด runner ใหม่",
   502: "tunnel ติดต่อ runner ไม่ได้ — เปิด npm.cmd run runner ในโฟลเดอร์ดึงรายการ แล้วลองใหม่",
   503: "tunnel ติดต่อ runner ไม่ได้ — เปิด npm.cmd run runner ในโฟลเดอร์ดึงรายการ แล้วลองใหม่",
@@ -38,7 +35,7 @@ function errorCode(error: unknown): string {
   return "unknown";
 }
 
-async function request(path: string, start?: { day: string; kind: "both" } | { day: string; kind: "withdraw"; csv: string }): Promise<unknown> {
+async function request(path: string, start?: { day: string; kind: "both" }): Promise<unknown> {
   let target: ReturnType<typeof config>;
   try { target = config(); }
   catch (error) { throw new NotStarted((error as Error).message); }
@@ -61,7 +58,6 @@ async function request(path: string, start?: { day: string; kind: "both" } | { d
     if (start && UNREACHABLE.test(code)) throw new NotStarted("เชื่อมต่อ tunnel ของ runner ไม่ได้ — ตรวจว่าเครื่อง, runner และ tunnel เปิดอยู่ แล้วลองใหม่");
     throw new Error(start ? WITHDRAWAL_UNCERTAIN : `เชื่อมต่อ runner ไม่ได้ระหว่างรอผล — ${WITHDRAWAL_UNCERTAIN}`);
   } finally { clearTimeout(timeout); }
-  if (start?.kind === "withdraw" && response.status === 422) return invalidCsv;
   if (!response.ok) {
     console.warn(`[withdrawal] runner ${phase} returned HTTP ${response.status}`);
     const reason = NOT_STARTED_STATUS[response.status];
@@ -81,21 +77,6 @@ export async function startWithdrawal(input: unknown) {
   catch (error) { throw error instanceof NotStarted ? new Error(error.message) : error; }
   const parsed = withdrawalStarted.safeParse(raw);
   if (!parsed.success || parsed.data.day !== day || parsed.data.kind !== "both") throw new Error(WITHDRAWAL_UNCERTAIN);
-  return parsed.data;
-}
-
-export async function startCcpayImport(input: unknown) {
-  const { tab, csv } = ccpayCsvImportInput.parse(input);
-  const day = withdrawalDay(tab);
-  let raw: unknown;
-  try { raw = await request("/jobs", { day, kind: "withdraw", csv }); }
-  catch (error) {
-    if (error instanceof NotStarted) return { status: "not-started" as const, reason: `${error.message} · ยังไม่ได้เขียนชีต` };
-    throw error;
-  }
-  if (raw === invalidCsv) return { status: "invalid-csv" as const };
-  const parsed = withdrawalStarted.safeParse(raw);
-  if (!parsed.success || parsed.data.day !== day || parsed.data.kind !== "withdraw") throw new Error(WITHDRAWAL_UNCERTAIN);
   return parsed.data;
 }
 
