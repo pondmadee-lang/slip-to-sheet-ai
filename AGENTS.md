@@ -31,6 +31,7 @@
 - Daily account tables use daily-review.ts to project the sheet's formatted U:AF cells, preserving sheet calculations and row order rather than recomputing balances.
 - Home and monthly pages have no old comparison section; daily-comparison.ts remains the shared tab-range/ISO-date helper used by the received-transfer audit.
 - MasterAccounts is shared on the accounts page; daily-review.ts centralizes text-history deduplication by chat/message and status filtering for consistent review.
+- CCPay daily-close CSV import runs on the web server (`ccpay-import.server.ts` + pure `ccpay-csv.ts`): 28 withdrawal accounts matched to daily U by full number and name, matched-only negative AE writes with readback, no PC runner or tunnel.
 - Monthly outgoing signs are applied only by `monthly-display.ts` in the page and Excel export; leave stored magnitudes and net aggregation unchanged to prevent double-negation.
 
 - Telegram quick text commands were removed; manual entries are made, edited and deleted only on the web /manual page.
