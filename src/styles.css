@@ -64,8 +64,10 @@
   --color-ring: var(--ring);
   --color-success: var(--success);
   --font-sans: "Geist", "Noto Sans Thai", system-ui, sans-serif;
-  --font-display: "Cal Sans", "Geist", "Noto Sans Thai", system-ui, sans-serif;
-  --font-mono: "Geist Mono", "Noto Sans Thai", ui-monospace, monospace;
+  --font-display: "Geist", "Noto Sans Thai", system-ui, sans-serif;
+  /* Figures use Geist with tabular numerals (body sets "tnum"), so columns still align
+     without the typewriter look of a monospace face. */
+  --font-mono: "Geist", "Noto Sans Thai", system-ui, sans-serif;
   /* Add 5 pt to typography only; retain the existing spacing scale.
      --font-scale is the user-controlled text size multiplier (font-size control in Nav).
      --font-shift is the user-controlled point offset from the same control (e.g. -2pt);
@@ -232,7 +234,8 @@
 }
 
 @layer base {
-  h1, h2, h3 { font-family: var(--font-display); }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.01em; }
+  .font-mono { font-variant-numeric: tabular-nums; }
   table th { font-weight: 500; color: var(--color-muted-foreground); }
   table th, table td { padding-inline: 0.5rem; }
   table .font-mono { white-space: nowrap; }

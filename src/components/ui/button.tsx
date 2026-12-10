@@ -37,6 +37,9 @@ export interface ButtonProps
   asChild?: boolean;
 }
 
+// Label size from the theme tokens (not the kit's fixed px), so the Aa control scales buttons too.
+const glassText: Record<NonNullable<ButtonProps["size"]>, string> = { default: "!text-sm", sm: "!text-xs", lg: "!text-base", icon: "!text-sm" };
+
 const glassSize: Record<NonNullable<ButtonProps["size"]>, GlassButtonSize> = { default: "md", sm: "sm", lg: "lg", icon: "md" };
 
 // Project rule: disabled controls swap to bg-secondary + text-muted-foreground, never a faded opacity.
@@ -63,7 +66,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         material={tinted ? "tinted" : "clear"}
         size={glassSize[size ?? "default"]}
         pull={false}
-        className={cn("font-medium", fill, square, DISABLED, className)}
+        className={cn("font-medium", glassText[size ?? "default"], fill, square, DISABLED, className)}
         {...(props as object)}
       />
     );
