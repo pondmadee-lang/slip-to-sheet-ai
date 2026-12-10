@@ -75,7 +75,7 @@ function ManualPage() {
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2 lg:grid-cols-3">
         {TABS.map(({ k, label, sub, icon: I }) => (
-          <Button variant="ghost" key={k} onClick={() => setTab(k)} className={`h-auto flex-col items-start whitespace-normal rounded-xl border p-3 text-left transition ${tab === k ? "border-primary bg-primary text-primary-foreground shadow-md hover:bg-primary hover:text-primary-foreground" : "border-border bg-card hover:border-primary/50"}`}>
+          <Button variant="ghost" key={k} onClick={() => setTab(k)} className={`h-auto flex-col items-start whitespace-normal rounded-xl border p-3 text-left transition ${tab === k ? "border-primary bg-primary/15 text-foreground shadow-md ring-1 ring-primary/40 hover:bg-primary/20 [&_svg]:text-primary-soft" : "border-border bg-card hover:border-primary/50"}`}>
             <I size={18} />
             <p className="mt-2 text-sm font-semibold">{label}</p>
             <p className={`text-[calc((11px+5pt+var(--font-shift,0pt))*var(--font-scale,1))] ${tab === k ? "text-inherit" : "text-muted-foreground"}`}>{sub}</p>
