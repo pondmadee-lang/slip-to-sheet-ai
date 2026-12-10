@@ -3,7 +3,8 @@
 ## Project rules
 - Typography uses theme text-size tokens adjusted only by `--font-scale` and `--font-shift` (the Nav Aa control), never root-size changes, so text sizing does not enlarge layout spacing.
 - Page decorations use shared PageSticker and LedgerWordmark components in non-interactive, layout-reserved slots so stickers never cover ledger controls or amounts.
-- Desktop layout at every width (collapsed breakpoints in `styles.css`); no mobile nav. Logo, tabs and controls share one row; tabs fill remaining width and `.nav-plate` labels use a container clamp to avoid clipping.
+- Desktop layout at every width (collapsed breakpoints in `styles.css`); no mobile nav. Logo, tabs and controls share one row; tabs (GlassTabs `.nav-tabs`) fill remaining width and their labels use a container clamp to avoid clipping.
+- UI follows the Liquid Glass kit in `src/components/liquid-glass/` (shadcn registry, kept verbatim with `@ts-nocheck`; reinstall with `shadcn@4.24.1`). `ui/button` renders GlassButton (ghost/link stay flat); glass is for controls, panels stay plain surfaces over the `.lg-backdrop` gradients; native fields with `border-input` get the frosted pill style from `styles.css`.
 - Bank colours come from `bankClass()` (`src/lib/bankStyle.ts`) and `.bank-*` tokens in `styles.css`; tints are lifted to a readable minimum lightness.
 - Accent text and icons on dark surfaces use the `text-primary-soft` token; the deep `--primary` is reserved for fills, so small accent text never drops below readable contrast. Disabled controls swap to `bg-secondary` + `text-muted-foreground` instead of fading to 50% opacity.
 - Some directories (e.g. `src/lib`) have their own `AGENTS.md`; read it before editing files there.

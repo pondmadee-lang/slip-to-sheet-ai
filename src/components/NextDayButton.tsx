@@ -23,7 +23,7 @@ export function NextDayButton({ onOpen }: { onOpen: (tab: string) => void }) {
     } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
   return (
-    <Button variant="outline" onClick={go} disabled={busy} className="ml-1 flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2 text-xs hover:bg-accent disabled:bg-secondary disabled:text-muted-foreground">
+    <Button variant="outline" size="sm" onClick={go} disabled={busy} className="ml-1">
       {busy ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}เพิ่มหน้า
     </Button>
   );

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Upload, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { importAccountLimits } from "@/lib/admin.functions";
 import { accountLimitKey, parseAccountLimits } from "@/lib/account-limits";
@@ -54,13 +55,10 @@ export function AccountLimitsImport({
   };
   return (
     <>
-      <button
-        onClick={() => setOpen((v) => !v)}
-        className="flex h-10 items-center gap-1 rounded-xl border border-border bg-card px-4 text-sm font-medium"
-      >
+      <Button variant="outline" onClick={() => setOpen((v) => !v)}>
         <Upload size={16} />
         นำเข้าวงเงิน
-      </button>
+      </Button>
       {open && (
         <section
           className="basis-full rounded-2xl border border-border bg-card p-4"
@@ -90,12 +88,9 @@ export function AccountLimitsImport({
               e.target.value = "";
             }}
           />
-          <button
-            onClick={() => input.current?.click()}
-            className="mb-2 rounded-lg border border-input px-3 py-2 text-sm"
-          >
+          <Button variant="outline" size="sm" onClick={() => input.current?.click()} className="mb-2">
             เลือกไฟล์ JSON / TXT
-          </button>
+          </Button>
           <textarea
             aria-label="ข้อมูลวงเงิน JSON"
             value={text}
@@ -133,15 +128,15 @@ export function AccountLimitsImport({
               )}
             </div>
           )}
-          <button
+          <Button
             disabled={
               busy || !preview?.entries.length || !!preview.error || !!preview.unmatched.length
             }
             onClick={submit}
-            className="mt-3 flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-medium text-primary-foreground disabled:bg-secondary disabled:text-muted-foreground"
+            className="mt-3"
           >
             {busy && <Loader2 size={16} className="animate-spin" />}บันทึกวงเงิน
-          </button>
+          </Button>
         </section>
       )}
     </>

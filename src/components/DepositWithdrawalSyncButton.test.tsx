@@ -3,6 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DepositWithdrawalSyncButton } from "./DepositWithdrawalSyncButton";
 import { DEPOSIT_PENDING_MESSAGE, DEPOSIT_VERIFIED_MESSAGE } from "@/lib/withdrawal";
 
+/** The component's own status region (the glass button kit adds a shared screen-reader announcer). */
+const appStatus = () => screen.getAllByRole("status").find((el) => !el.hasAttribute("data-ui-sdk-announcer"))!;
+
 const api = vi.hoisted(() => ({ start: vi.fn(), read: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/withdrawal.functions", () => ({ startWithdrawalSync: api.start, getWithdrawalSync: api.read }));
@@ -42,7 +45,7 @@ it("confirms selected date/AE/AD, prevents duplicates, polls legacy success and 
   expect(api.start).toHaveBeenCalledTimes(1);
   expect(api.start).toHaveBeenCalledWith({ data: { tab: "29/02/67" } });
   await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
-  expect(screen.getByRole("status").textContent).toContain("คงยอดเดิม 3 บัญชี");
+  expect(appStatus().textContent).toContain("คงยอดเดิม 3 บัญชี");
   expect(done).toHaveBeenCalledTimes(1);
 });
 it("refreshes and unlocks after partial, showing withdrawal counts and the exact pending deposit warning", async () => {
@@ -51,7 +54,7 @@ it("refreshes and unlocks after partial, showing withdrawal counts and the exact
   render(<DepositWithdrawalSyncButton tab="29/02/67" onDone={done} />);
   await clickStart();
   await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
-  const status = screen.getByRole("status");
+  const status = appStatus();
   expect(status.textContent).toContain("ซิงค์ยอดถอนสำเร็จ แต่ตรวจสอบยอดฝากไม่สำเร็จ");
   expect(status.textContent).toContain("ตรงกัน 2 บัญชี · เปลี่ยนแปลง 1 บัญชี · รวม 500.00 ฿");
   expect(status.textContent).toContain(DEPOSIT_PENDING_MESSAGE);
@@ -64,7 +67,7 @@ it("shows verified WingClub deposit totals while making clear that AD was not wr
   render(<DepositWithdrawalSyncButton tab="29/02/67" onDone={vi.fn()} />);
   await clickStart();
   await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
-  const status = screen.getByRole("status").textContent ?? "";
+  const status = appStatus().textContent ?? "";
   expect(status).toContain("ตรวจสอบยอดฝากแล้ว แต่ยังไม่เขียน AD");
   expect(status).toContain("7 รายการ · ตรงชีต 2 บัญชี · ต่างจาก AD 1 บัญชี · รวม 1,234.50 ฿");
   expect(status).toContain("ยอดที่จับคู่ชีต 1,200.00 ฿");
@@ -89,8 +92,8 @@ it.each(["error", "network"])("retains safe failure without retry: %s", async (k
   render(<DepositWithdrawalSyncButton tab="29/02/67" onDone={done} />);
   await clickStart();
   await act(async () => { await vi.advanceTimersByTimeAsync(9000); });
-  expect(screen.getByRole("status").textContent).toContain("ไม่ลองซ้ำอัตโนมัติ");
-  expect(screen.getByRole("status").textContent).not.toContain("private");
+  expect(appStatus().textContent).toContain("ไม่ลองซ้ำอัตโนมัติ");
+  expect(appStatus().textContent).not.toContain("private");
   expect(api.read).toHaveBeenCalledTimes(1); expect(done).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "ซิงค์ฝาก-ถอน" })).toBeDisabled();
 });
@@ -99,14 +102,14 @@ it("bounds observation to ten minutes even if start never returns", async () => 
   render(<DepositWithdrawalSyncButton tab="29/02/67" onDone={vi.fn()} />);
   await clickStart();
   await act(async () => { await vi.advanceTimersByTimeAsync(600_000); });
-  expect(screen.getByRole("status").textContent).toContain("งานอาจยังทำงานอยู่");
+  expect(appStatus().textContent).toContain("งานอาจยังทำงานอยู่");
   expect(api.start).toHaveBeenCalledTimes(1); expect(api.read).not.toHaveBeenCalled();
 });
 it("cancels observation, not the job, and cleans up on unmount", async () => {
   const view = render(<DepositWithdrawalSyncButton tab="29/02/67" onDone={vi.fn()} />);
   await clickStart(); fireEvent.click(screen.getByRole("button", { name: "หยุดติดตาม" }));
   await act(async () => { await vi.advanceTimersByTimeAsync(9000); });
-  expect(screen.getByRole("status").textContent).toContain("ไม่ได้ยกเลิกงานที่ runner");
+  expect(appStatus().textContent).toContain("ไม่ได้ยกเลิกงานที่ runner");
   expect(api.read).not.toHaveBeenCalled();
   view.unmount(); expect(vi.getTimerCount()).toBe(0);
 });

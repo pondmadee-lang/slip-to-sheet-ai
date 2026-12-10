@@ -26,8 +26,7 @@
  * The @theme inline block maps CSS custom properties to Tailwind utility
  * classes (e.g. --color-primary -> bg-primary, text-primary).
  *
- * The :root and .dark blocks define the actual color values using oklch.
- * All colors MUST use oklch format.
+ * The :root block defines the actual color values (Liquid Glass dark palette).
  *
  * To add a new semantic color:
  * 1. Add the variable to :root (light value) and .dark (dark value)
@@ -64,9 +63,9 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-success: var(--success);
-  --font-sans: Arial, "Noto Sans Thai", sans-serif;
-  --font-display: Arial, "Noto Sans Thai", sans-serif;
-  --font-mono: Arial, "Noto Sans Thai", sans-serif;
+  --font-sans: "Geist", "Noto Sans Thai", system-ui, sans-serif;
+  --font-display: "Cal Sans", "Geist", "Noto Sans Thai", system-ui, sans-serif;
+  --font-mono: "Geist Mono", "Noto Sans Thai", ui-monospace, monospace;
   /* Add 5 pt to typography only; retain the existing spacing scale.
      --font-scale is the user-controlled text size multiplier (font-size control in Nav).
      --font-shift is the user-controlled point offset from the same control (e.g. -2pt);
@@ -106,46 +105,46 @@
 }
 
 :root {
-  --radius: 0.9rem;
-  /* Solid-black neutral scale (no navy tint). Brand mint, red and bank colors kept. */
-  --background: oklch(0 0 0);
-  --foreground: oklch(0.98 0 0);
-  --card: oklch(0.13 0 0);
-  --card-foreground: oklch(0.98 0 0);
-  --popover: oklch(0.15 0 0);
-  --popover-foreground: oklch(0.98 0 0);
-  --primary: oklch(0.55 0.25 24);
-  --primary-foreground: oklch(0.98 0.01 24);
-  /* Lighter red for accent text and icons on the black background (deep --primary is for fills). */
-  --primary-soft: oklch(0.76 0.16 24);
-  --secondary: oklch(0.18 0 0);
-  --secondary-foreground: oklch(0.95 0 0);
-  --muted: oklch(0.16 0 0);
-  --muted-foreground: oklch(0.86 0 0);
-  --accent: oklch(0.21 0 0);
-  --accent-foreground: oklch(0.98 0 0);
-  --destructive: oklch(0.66 0.22 25);
-  --destructive-foreground: oklch(0.98 0.01 24);
-  --destructive-surface: oklch(0.45 0.21 24);
-  --success: oklch(0.78 0.15 160);
-  --border: oklch(0.27 0 0);
-  --input: oklch(0.25 0 0);
-  --ring: oklch(0.60 0.24 24);
-  --chart-1: oklch(0.63 0.24 24);
-  --chart-2: oklch(0.72 0.14 230);
-  --chart-3: oklch(0.66 0.22 24);
-  --chart-4: oklch(0.80 0.15 24);
-  --chart-5: oklch(0.7 0.14 300);
-  --sidebar: oklch(0.11 0 0);
-  --sidebar-foreground: oklch(0.98 0 0);
-  --sidebar-primary: oklch(0.63 0.23 24);
-  --sidebar-primary-foreground: oklch(0.12 0 0);
-  --sidebar-accent: oklch(0.18 0 0);
-  --sidebar-accent-foreground: oklch(0.98 0 0);
-  --sidebar-border: oklch(0.27 0 0);
-  --sidebar-ring: oklch(0.60 0.24 24);
-  --gradient-gold: linear-gradient(135deg, oklch(0.86 0.13 175), oklch(0.72 0.14 220));
-  --glow: 0 20px 60px -25px color-mix(in oklab, var(--primary) 45%, transparent);
+  --radius: 0.75rem;
+  /* Liquid Glass dark palette (liquidglass.onemorethink.dev). Deep --primary is for fills;
+     --primary-soft is the readable accent for small text and icons on dark surfaces. */
+  --background: #08090a;
+  --foreground: #f4f4f5;
+  --card: #0f1012;
+  --card-foreground: #f4f4f5;
+  --popover: #131416;
+  --popover-foreground: #f4f4f5;
+  --primary: #0a84ff;
+  --primary-foreground: #ffffff;
+  --primary-soft: #7cb0ff;
+  --secondary: #1a1b1e;
+  --secondary-foreground: #e4e4e7;
+  --muted: #131416;
+  --muted-foreground: #a1a2aa;
+  --accent: #1c1d21;
+  --accent-foreground: #f4f4f5;
+  --destructive: #f58aa6;
+  --destructive-foreground: #ffffff;
+  --destructive-surface: #b4234a;
+  --success: #4fd6a0;
+  --border: #ffffff1a;
+  --input: #ffffff24;
+  --ring: #3291ff;
+  --chart-1: #0a84ff;
+  --chart-2: #30d158;
+  --chart-3: #f2c27b;
+  --chart-4: #f58aa6;
+  --chart-5: #bf8bff;
+  --sidebar: #0d0e10;
+  --sidebar-foreground: #f4f4f5;
+  --sidebar-primary: #0a84ff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1a1b1e;
+  --sidebar-accent-foreground: #f4f4f5;
+  --sidebar-border: #ffffff13;
+  --sidebar-ring: #3291ff;
+  --gradient-gold: linear-gradient(135deg, #30d158, #0a84ff);
+  --glow: 0 24px 60px -30px rgb(0 0 0 / 0.8);
 }
 
 @layer base {
@@ -238,21 +237,20 @@
   table th, table td { padding-inline: 0.5rem; }
   table .font-mono { white-space: nowrap; }
   table tbody tr { transition: background-color .15s; }
-  table tbody tr:hover { background: color-mix(in oklab, var(--primary) 6%, transparent); }
+  table tbody tr:hover { background: rgb(255 255 255 / 0.035); }
   ::selection { background: color-mix(in oklab, var(--primary) 35%, transparent); }
 }
-.glass { background: color-mix(in oklab, var(--card) 75%, transparent); backdrop-filter: blur(14px); }
+.glass { background: color-mix(in oklab, var(--card) 72%, transparent); backdrop-filter: blur(20px) saturate(1.6); }
 @font-face { font-family: "ArunSer"; src: url("/fonts/ArunSer.ttf") format("truetype"); font-display: swap; }
 /* Base type bumped +2pt (16px -> 18.67px) so every rem-based size scales up */
 html { font-size: 18.67px; }
-/* Original red banner with its white background removed; preserve transparent edges. */
-.nav-plate { position: relative; background-image: var(--nav-plate-image); background-size: 100% 100%; background-position: center; background-repeat: no-repeat; color: var(--foreground); text-shadow: 0 1px 2px var(--background); padding: 0.5rem 0.15rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: calc((clamp(13px, 1.7cqw, 21px) + var(--font-shift, 0pt)) * var(--font-scale, 1)); opacity: .82; transition: transform .18s ease, opacity .18s ease, filter .18s ease; }
-.nav-plate:hover { transform: scale(1.12); z-index: 1; opacity: 1; }
-.nav-plate-on { opacity: 1; filter: drop-shadow(0 0 7px color-mix(in oklab, var(--neon-1) 85%, transparent)) brightness(1.12); }
-.nav-plate-on::after { content: ""; position: absolute; left: 16%; right: 16%; bottom: 2px; height: 3px; border-radius: 999px; background: var(--neon-1); box-shadow: 0 0 10px var(--neon-1); }
-/* Brand logo: bigger and ringed in the theme red so it reads first on the black header. */
+/* Nav tabs (GlassTabs): every tab shares the remaining row width and its label
+   size follows a container clamp, so long Thai labels never clip. */
 .brand-row { container-type: inline-size; }
-.brand-logo { filter: drop-shadow(0 0 22px color-mix(in oklab, var(--brand-pink) 75%, transparent)) drop-shadow(0 0 6px color-mix(in oklab, var(--brand-pink) 55%, transparent)); }
+.nav-tabs { display: flex; min-width: 0; }
+.nav-tabs > [role="radio"], .nav-tabs > button { flex: 1 1 0; min-width: 0; padding-inline: 0.25rem; font-size: calc((clamp(12px, 1.45cqw, 18px) + var(--font-shift, 0pt)) * var(--font-scale, 1)); }
+.nav-tabs > [role="radio"] > span, .nav-tabs > button > span { overflow: hidden; text-overflow: ellipsis; }
+.brand-logo { filter: drop-shadow(0 6px 18px rgb(0 0 0 / 0.55)); }
 
 @layer utilities {
   .bg-destructive { background-color: var(--destructive-surface); }
@@ -271,54 +269,33 @@ html { font-size: 18.67px; }
 .sticker-float-delayed { animation-delay: -1.6s; animation-duration: 3.8s; }
 @media (prefers-reduced-motion: reduce) {
   .sticker-float { animation: none; }
-  .nav-plate { transition: none; }
-  .nav-plate:hover { transform: none; }
 }
 
-/* ===== Cyber Neon theme (site-wide, decorative only) ===== */
-:root {
-  --neon-1: oklch(0.63 0.25 24);
-  --neon-2: oklch(0.48 0.23 24);
-  /* Pink used only for the brand mark, so the logo reads apart from the red UI. */
-  --brand-pink: oklch(0.70 0.26 350);
-  --neon-glow: 0 0 35px -5px color-mix(in oklab, var(--neon-1) 25%, transparent), 0 0 20px -5px color-mix(in oklab, var(--neon-2) 25%, transparent);
-}
-@property --angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
-@keyframes beam-spin { to { --angle: 360deg; } }
-@keyframes btn-shimmer { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
+/* ===== Liquid Glass backdrop ===== */
+/* Clear glass bends what lies behind it, so the page carries soft colour fields
+   (radial gradients, which the glass engine can see) under a near-black base. */
+.lg-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(60rem 40rem at 8% -10%, rgb(10 132 255 / 0.22), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 0%, rgb(48 209 88 / 0.14), transparent 60%),
+    radial-gradient(56rem 40rem at 50% 110%, rgb(191 139 255 / 0.12), transparent 60%),
+    var(--background); }
+.lg-backdrop + * { position: relative; z-index: 1; }
 
-/* Site-wide backdrop: pure black, the colour of the reference image the user
-   sent. No photo and no grid — the deep red accents and card glows carry the
-   look, and nothing has to be decoded or painted behind the text. */
-.cyber-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; background: var(--background); }
-.cyber-bg + * { position: relative; z-index: 1; }
-
-/* Border beam on every main card (only the thin masked ring repaints) */
-.rounded-2xl.bg-card, .rounded-2xl.glass, .rounded-3xl.bg-card { position: relative; isolation: isolate; box-shadow: var(--neon-glow); }
-.rounded-2xl.bg-card::before, .rounded-2xl.glass::before, .rounded-3xl.bg-card::before {
-  content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1.5px; pointer-events: none; z-index: 2;
-  background: conic-gradient(from var(--angle), transparent 70%, var(--neon-1), var(--neon-2), var(--neon-1));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
-  animation: beam-spin 4s linear infinite; will-change: transform; transform: translateZ(0); contain: strict; }
-
+/* Content panels: plain surfaces with a hairline (glass is reserved for controls). */
+.rounded-2xl.bg-card, .rounded-3xl.bg-card { background-color: color-mix(in oklab, var(--card) 82%, transparent); border-color: var(--border); box-shadow: var(--glow), inset 0 1px 0 rgb(255 255 255 / 0.04); }
 
 /* Sticker aura */
-.sticker-aura { filter: drop-shadow(0 10px 20px color-mix(in oklab, var(--neon-1) 45%, transparent)); transition: filter .5s, scale .5s; }
-.sticker-aura:hover { filter: drop-shadow(0 15px 30px color-mix(in oklab, var(--neon-2) 60%, transparent)); }
+.sticker-aura { filter: drop-shadow(0 10px 20px rgb(0 0 0 / 0.5)); transition: filter .5s, scale .5s; }
 .sticker-float { will-change: transform; backface-visibility: hidden; }
-
-/* Neon buttons */
-button:not(:disabled) { position: relative; overflow: hidden; transition: box-shadow .3s, transform .15s, background-color .2s; }
-button:not(:disabled):hover { box-shadow: 0 0 20px color-mix(in oklab, var(--neon-1) 50%, transparent); }
-button:not(:disabled):active { transform: scale(.95); }
-button:not(:disabled)::after { content: ""; position: absolute; inset: 0; width: 40%; pointer-events: none;
-  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--foreground) 22%, transparent), transparent); transform: translateX(-120%) skewX(-20deg); }
-button:not(:disabled):hover::after { animation: btn-shimmer .8s ease-out; will-change: transform; }
 
 /* Pause every animation while the tab is in the background */
 .tab-hidden *, .tab-hidden *::before, .tab-hidden *::after { animation-play-state: paused !important; }
 
-@media (prefers-reduced-motion: reduce) {
-  .rounded-2xl.bg-card::before, .rounded-2xl.glass::before, .rounded-3xl.bg-card::before, button::after { animation: none !important; }
-}
-
+/* Form fields: frosted pills in the Liquid Glass style. Unlayered, so they win over the
+   per-field Tailwind fills (bg-card / bg-background); bank-tinted fields keep their bank fill. */
+:where(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), select, textarea).border-input { border-radius: 9999px; padding-inline: 1rem; }
+:where(textarea).border-input { border-radius: 1.25rem; padding: 0.75rem 1rem; }
+:where(input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]), select, textarea).border-input:not(.bank-field) { background-color: rgb(255 255 255 / 0.05); border-color: rgb(255 255 255 / 0.14); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); backdrop-filter: blur(12px) saturate(1.4); }
+:where(input, select, textarea).border-input:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+select.border-input option { background: var(--popover); color: var(--foreground); }

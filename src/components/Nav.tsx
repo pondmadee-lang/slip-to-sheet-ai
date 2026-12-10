@@ -1,47 +1,42 @@
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { LayoutDashboard, Wallet, BarChart3, PenLine, Link2, Check, Activity } from "lucide-react";
+import { Check } from "lucide-react";
 import winkLogo from "@/assets/wing-club-logo-pink.png";
 import { lockSite } from "@/lib/gate.functions";
-import navPlate from "@/assets/nav-plate-flat.png";
 import { Button } from "@/components/ui/button";
-import { useEffect, useState, type CSSProperties } from "react";
+import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
+import { useEffect, useState } from "react";
 
 
 const items = [
-  { to: "/", label: "หน้าหลัก", icon: LayoutDashboard },
-  { to: "/accounts", label: "บัญชี", icon: Wallet },
-  { to: "/monitor-bank", label: "Monitor Bank", icon: Activity },
-  { to: "/monthly", label: "สรุปรายเดือน", icon: BarChart3 },
-  { to: "/manual", label: "ลงรายการทั้งหมด", icon: PenLine },
-  { to: "/mapping", label: "Slip Mapping", icon: Link2 },
+  { value: "/", label: "หน้าหลัก" },
+  { value: "/accounts", label: "บัญชี" },
+  { value: "/monitor-bank", label: "Monitor Bank" },
+  { value: "/monthly", label: "สรุปรายเดือน" },
+  { value: "/manual", label: "ลงรายการทั้งหมด" },
+  { value: "/mapping", label: "Slip Mapping" },
 ] as const;
+type NavPath = (typeof items)[number]["value"];
 
 export function Nav() {
   const lock = useServerFn(lockSite);
   const router = useRouter();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const current = items.find((i) => i.value === pathname)?.value ?? null;
   const out = async () => { await lock(); await router.invalidate(); await router.navigate({ to: "/unlock" }); };
   return (
-    <header className="glass sticky top-2 z-30 mb-6 rounded-2xl border border-border shadow-[var(--glow)]">
-      <div className="brand-row flex min-w-0 items-center gap-1 px-3 py-1.5">
+    <header className="glass sticky top-2 z-30 mb-6 rounded-[28px] border border-border shadow-[var(--glow)]">
+      <div className="brand-row flex min-w-0 items-center gap-2 px-3 py-1.5">
         <a href="https://docs.google.com/spreadsheets/d/1ZmPRwVJA_G_XgIYHXZkO86mWIrjcsTNc0v2nX60qAKI/edit" target="_blank" rel="noreferrer" aria-label="เปิด Google Sheet ตารางเทพ" className="shrink-0">
           <img src={winkLogo} alt="Wink Club" className="brand-logo h-[88px] w-auto transition hover:scale-105" loading="eager" />
         </a>
-        <nav className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden px-1">
-          {items.map((i) => <NavLink key={i.to} {...i} />)}
+        <nav aria-label="เมนูหลัก" className="flex min-w-0 flex-1 px-1">
+          <GlassTabs<NavPath> aria-label="เมนูหลัก" size="lg" options={items} value={current} onValueChange={(to) => void router.navigate({ to })} className="nav-tabs w-full" highlightClassName="bg-white/15" />
         </nav>
         <FontSizeControl />
-        <Button variant="outline" onClick={out} aria-label="ล็อกเว็บ" className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-sm">ล็อก</Button>
+        <Button variant="outline" onClick={out} aria-label="ล็อกเว็บ" className="shrink-0">ล็อก</Button>
       </div>
     </header>
-  );
-}
-
-function NavLink({ to, label }: (typeof items)[number]) {
-  return (
-    <Link to={to} activeOptions={{ exact: true }} style={{ "--nav-plate-image": `url(${navPlate})` } as CSSProperties} className="nav-plate flex flex-1 items-center justify-center whitespace-nowrap font-medium" activeProps={{ className: "nav-plate-on" }}>
-      {label}
-    </Link>
   );
 }
 
@@ -86,29 +81,29 @@ function FontSizeControl() {
   };
   return (
     <div className="relative ml-auto shrink-0">
-      <Button variant="outline" aria-label="ปรับขนาดตัวอักษร" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex items-center gap-1 rounded-lg px-1.5 py-1.5 text-sm">
+      <Button variant="outline" size="icon" aria-label="ปรับขนาดตัวอักษร" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         Aa
       </Button>
       {open && (
         <>
           <button aria-hidden tabIndex={-1} className="fixed inset-0 z-30 cursor-default" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full z-40 mt-2 w-52 rounded-xl border border-border bg-card p-1.5 shadow-xl">
+          <div className="glass absolute right-0 top-full z-40 mt-2 w-56 rounded-3xl border border-border p-1.5 shadow-xl">
             <p className="px-2 py-1 text-xs text-muted-foreground">ขนาดตัวอักษร</p>
             {FONT_SIZES.map((f) => (
-              <button key={f.v} onClick={() => apply(f.v)} className={`flex w-full items-center justify-between rounded-lg px-1.5 py-1.5 text-sm hover:bg-accent ${scale === f.v ? "text-primary-soft" : ""}`}>
+              <button key={f.v} onClick={() => apply(f.v)} className={`flex w-full items-center justify-between rounded-2xl px-2.5 py-1.5 text-sm hover:bg-white/10 ${scale === f.v ? "text-primary-soft" : ""}`}>
                 <span className="font-semibold" style={{ fontSize: `calc((0.875rem + 5pt + ${shift}pt) * ${f.v})` }}>Aa</span>
                 <span className="flex items-center gap-1">{f.label}{scale === f.v && <Check size={13} />}</span>
               </button>
             ))}
             <div className="mt-1.5 border-t border-border pt-1.5">
-              <p className="px-2 pb-1 text-xs text-muted-foreground">เพิ่ມ/ลดทีละ {FONT_SHIFT_STEP} pt</p>
-              <div className="flex items-center gap-1 px-1">
-                <Button variant="outline" size="sm" onClick={() => applyShift(shift - FONT_SHIFT_STEP)} className="h-7 flex-1 px-1 text-xs">-{FONT_SHIFT_STEP} pt</Button>
+              <p className="px-2 pb-1 text-xs text-muted-foreground">เพิ่ม/ลดทีละ {FONT_SHIFT_STEP} pt</p>
+              <div className="flex items-center gap-2 px-1">
+                <Button variant="outline" size="sm" onClick={() => applyShift(shift - FONT_SHIFT_STEP)} className="flex-1 px-1">-{FONT_SHIFT_STEP} pt</Button>
                 <span className="w-14 shrink-0 text-center font-mono text-xs">{shift > 0 ? `+${shift}` : shift} pt</span>
-                <Button variant="outline" size="sm" onClick={() => applyShift(shift + FONT_SHIFT_STEP)} className="h-7 flex-1 px-1 text-xs">+{FONT_SHIFT_STEP} pt</Button>
+                <Button variant="outline" size="sm" onClick={() => applyShift(shift + FONT_SHIFT_STEP)} className="flex-1 px-1">+{FONT_SHIFT_STEP} pt</Button>
               </div>
               {shift !== 0 && (
-                <button onClick={() => applyShift(0)} className="mt-1 w-full rounded-lg px-2 py-1 text-xs text-muted-foreground hover:bg-accent">กลับเป็น 0 pt</button>
+                <button onClick={() => applyShift(0)} className="mt-1 w-full rounded-2xl px-2 py-1 text-xs text-muted-foreground hover:bg-white/10">กลับเป็น 0 pt</button>
               )}
             </div>
           </div>
