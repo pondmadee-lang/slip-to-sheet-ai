@@ -285,6 +285,15 @@ html { font-size: 18.67px; }
     var(--background); }
 .lg-backdrop + * { position: relative; z-index: 1; }
 
+/* Bank colour boost: tinted row wash, stronger card glow, softly lit chips. */
+.bank-row { background-image: linear-gradient(90deg, color-mix(in oklab, var(--bank) 18%, transparent), transparent 45%); }
+.bank-row td:first-child { box-shadow: inset 4px 0 0 var(--bank); }
+.bank-card { background-image: linear-gradient(135deg, color-mix(in oklab, var(--bank) 22%, transparent), transparent 60%); box-shadow: 0 0 28px color-mix(in oklab, var(--bank) 16%, transparent); }
+.bank-chip { box-shadow: 0 0 14px color-mix(in oklab, var(--bank) 28%, transparent); }
+@supports (color: oklch(from red max(0.7, l) c h)) {
+  .bank-row td:first-child { box-shadow: inset 4px 0 0 oklch(from var(--bank) max(0.7, l) calc(c * 0.85) h); }
+}
+
 /* Aurora: two slow-drifting colour fields over the static gradients. Compositor-only
    (translate/scale), paused with the hidden tab, off for reduced motion. */
 .lg-backdrop::before, .lg-backdrop::after { content: ""; position: absolute; border-radius: 50%; filter: blur(70px); will-change: transform; }
