@@ -67,7 +67,7 @@ function AccountsPage() {
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <div className="flex flex-1 items-center gap-2 rounded-lg border border-input px-3"><Search size={14} className="text-muted-foreground" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ค้นหาชื่อหรือเลขบัญชี" className="h-9 flex-1 bg-transparent text-sm outline-none" /></div>
           {["ทั้งหมด", ...BANKS].map((b) => (
-            <button key={b} onClick={() => setBank(b)} className={`rounded-full border px-3 py-1 text-xs ${b === "ทั้ งหมด" ? (bank === b ? "border-primary bg-primary text-primary-foreground" : "border-border") : `${bankClass(b)} ${bank === b ? "bank-chip-on" : "bank-chip"}`}`}>{b}</button>
+            <button key={b} onClick={() => setBank(b)} className={`rounded-full border px-3 py-1 text-xs ${b === "ทั้งหมด" ? (bank === b ? "border-primary bg-primary text-primary-foreground" : "border-border") : `${bankClass(b)} ${bank === b ? "bank-chip-on" : "bank-chip"}`}`}>{b}</button>
           ))}
         </div>
         <div className="overflow-x-auto">

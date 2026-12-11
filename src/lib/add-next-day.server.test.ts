@@ -71,7 +71,7 @@ describe("carry forward onto a tab created with empty opening balances", () => {
     expect(mocks.batchGet).toHaveBeenCalledWith(["14/11/69!U2:AF534", "15/11/69!U2:U534"]);
     expect(JSON.parse(mocks.sheetsFetch.mock.calls[0]?.[1].body)).toEqual({
       valueInputOption: "USER_ENTERED",
-      data: [{ range: "'15/11/69'!W2:W4", values: [["1500.50"], [""], [""]] }],
+      data: [{ range: "'15/11/69'!W2:W3", values: [["1500.50"], [""]] }],
     });
   });
 });
