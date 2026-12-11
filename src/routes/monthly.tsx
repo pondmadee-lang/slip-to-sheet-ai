@@ -68,7 +68,7 @@ function MonthlyPage() {
     <Nav />
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <div className="flex items-center gap-3"><h1 className="font-display text-3xl font-bold">สรุปรายเดือน</h1><PageSticker name="money" className="-rotate-6" /></div>
+        <div className="flex items-center gap-3"><h1 className="font-display text-3xl font-bold fx-laser" data-text="สรุปรายเดือน">สรุปรายเดือน</h1><PageSticker name="money" className="-rotate-6" /></div>
         <p className="mt-1 text-sm text-muted-foreground">{data.month ? monthLabel(data.month) : "ยังไม่มีข้อมูลรายเดือน"} · {report.rows.length} วัน</p>
       </div>
       <div className="flex max-w-full flex-wrap items-center gap-2">
