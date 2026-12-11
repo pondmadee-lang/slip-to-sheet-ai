@@ -285,6 +285,37 @@ html { font-size: 18.67px; }
     var(--background); }
 .lg-backdrop + * { position: relative; z-index: 1; }
 
+/* Aurora: two slow-drifting colour fields over the static gradients. Compositor-only
+   (translate/scale), paused with the hidden tab, off for reduced motion. */
+.lg-backdrop::before, .lg-backdrop::after { content: ""; position: absolute; border-radius: 50%; filter: blur(70px); will-change: transform; }
+.lg-backdrop::before { width: 46rem; height: 34rem; left: -8rem; top: 8%;
+  background: radial-gradient(closest-side, rgb(10 132 255 / 0.20), transparent);
+  animation: aurora-a 28s ease-in-out infinite alternate; }
+.lg-backdrop::after { width: 44rem; height: 32rem; right: -10rem; bottom: 4%;
+  background: radial-gradient(closest-side, rgb(255 94 170 / 0.15), rgb(191 139 255 / 0.10) 55%, transparent);
+  animation: aurora-b 34s ease-in-out infinite alternate; }
+@keyframes aurora-a { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(14vw, 10vh, 0) scale(1.18); } }
+@keyframes aurora-b { from { transform: translate3d(0, 0, 0) scale(1.1); } to { transform: translate3d(-12vw, -12vh, 0) scale(0.92); } }
+
+/* Page entrance: content fades in (opacity only, so sticky/fixed children are unaffected). */
+@keyframes page-in { from { opacity: 0; } to { opacity: 1; } }
+.lg-backdrop + * { animation: page-in .45s ease-out both; }
+
+/* Panels: a faint accent sheen along the top edge. */
+.rounded-2xl.bg-card, .rounded-3xl.bg-card { background-image: linear-gradient(180deg, rgb(255 255 255 / 0.035), transparent 38%); }
+
+/* Money figures glow softly in their tone; zero stays plain. */
+.font-mono.font-bold.text-success { text-shadow: 0 0 28px rgb(79 214 160 / 0.35); }
+.font-mono.font-bold.text-destructive { text-shadow: 0 0 28px rgb(245 138 166 / 0.30); }
+
+/* Selected nav tab: accent edge light. */
+.nav-tabs > [role="radio"][aria-checked="true"] { text-shadow: 0 0 14px rgb(124 176 255 / 0.55); }
+.nav-tabs > [role="radio"] { transition: color .2s, text-shadow .2s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-backdrop::before, .lg-backdrop::after, .lg-backdrop + * { animation: none; }
+}
+
 /* Content panels: plain surfaces with a hairline (glass is reserved for controls). */
 .rounded-2xl.bg-card, .rounded-3xl.bg-card { background-color: color-mix(in oklab, var(--card) 82%, transparent); border-color: var(--border); box-shadow: var(--glow), inset 0 1px 0 rgb(255 255 255 / 0.04); }
 
