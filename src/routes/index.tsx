@@ -22,6 +22,7 @@ import { GlassPick } from "@/components/GlassPick";
 import type { SlipHistory } from "@/lib/daily-review";
 import { getDashboard, getSlipReview, retryUnreadSlips } from "@/lib/slip.functions";
 import { amtOf, amtTone, fmtBaht, matchesSlipQuery, toNum, type LedgerTx, type MasterAccount } from "@/lib/ledger";
+import { CountUp } from "@/components/CountUp";
 
 const dashQuery = (tab = "") => queryOptions({ queryKey: ["dashboard", tab], queryFn: () => getDashboard({ data: { tab } }), staleTime: Infinity, retry: false });
 
@@ -291,19 +292,19 @@ function DaySummary({ tab }: { tab: string }) {
     <section className="mb-6">
       <h2 className="mb-3 font-display text-lg font-semibold">สรุปรายบัญชีรายวัน · {data.tab}</h2>
       <section aria-label="สรุปเงินฝากถอน" className="mb-4 grid gap-4 border-y border-border py-4 sm:grid-cols-2">
-        <div><h3 className="text-sm text-muted-foreground">ฝากรวมฝากลอย</h3><p className={`font-mono text-xl ${amtTone(combined.deposit)}`}>+{fmtBaht(combined.deposit)} ฿</p><p className="text-xs text-muted-foreground">รายการฝาก {fmtBaht(baseDeposit)} + ฝากลอย {fmtBaht(data.floating.total)} = {fmtBaht(combined.deposit)} ฿</p><ExtraEdit key={`floating:${data.tab}`} tab={data.tab} kind="floating" label="ยอดลอย" total={data.floating.total} count={data.floating.count} /></div>
-        <div><h3 className="text-sm text-muted-foreground">ถอนรวมตัดเครดิต</h3><p className={`font-mono text-xl ${amtTone(combined.withdraw)}`}>{fmtBaht(combined.withdraw)} ฿</p><p className="text-xs text-muted-foreground">รายการถอน {fmtBaht(Math.abs(baseWithdraw))} + ตัดเครดิต {fmtBaht(Math.abs(data.creditCut.total))} = {fmtBaht(Math.abs(combined.withdraw))} ฿</p><ExtraEdit key={`creditCut:${data.tab}`} tab={data.tab} kind="creditCut" label="ตัดเครดิต" total={Math.abs(data.creditCut.total)} count={data.creditCut.count} /></div>
+        <div><h3 className="text-sm text-muted-foreground">ฝากรวมฝากลอย</h3><p className={`font-mono text-xl ${amtTone(combined.deposit)}`}>+<CountUp value={combined.deposit} format={fmtBaht} /> ฿</p><p className="text-xs text-muted-foreground">รายการฝาก {fmtBaht(baseDeposit)} + ฝากลอย {fmtBaht(data.floating.total)} = {fmtBaht(combined.deposit)} ฿</p><ExtraEdit key={`floating:${data.tab}`} tab={data.tab} kind="floating" label="ยอดลอย" total={data.floating.total} count={data.floating.count} /></div>
+        <div><h3 className="text-sm text-muted-foreground">ถอนรวมตัดเครดิต</h3><p className={`font-mono text-xl ${amtTone(combined.withdraw)}`}><CountUp value={combined.withdraw} format={fmtBaht} /> ฿</p><p className="text-xs text-muted-foreground">รายการถอน {fmtBaht(Math.abs(baseWithdraw))} + ตัดเครดิต {fmtBaht(Math.abs(data.creditCut.total))} = {fmtBaht(Math.abs(combined.withdraw))} ฿</p><ExtraEdit key={`creditCut:${data.tab}`} tab={data.tab} kind="creditCut" label="ตัดเครดิต" total={Math.abs(data.creditCut.total)} count={data.creditCut.count} /></div>
         <div className="min-w-0 border-t border-border pt-5 sm:col-span-2">
           <h3 className="font-display text-2xl font-bold">ผลกำไร</h3>
-          <p aria-label="ยอดผลกำไร" className={`mt-2 break-words font-mono text-4xl font-bold sm:text-5xl ${amtTone(combined.profit)}`}>{combined.profit > 0 ? "+" : ""}{fmtBaht(combined.profit)} <span className="text-xl">฿</span></p>
+          <p aria-label="ยอดผลกำไร" className={`mt-2 break-words font-mono text-4xl font-bold sm:text-5xl ${amtTone(combined.profit)}`}>{combined.profit > 0 ? "+" : ""}<CountUp value={combined.profit} format={fmtBaht} /> <span className="text-xl">฿</span></p>
           <p className="mt-2 text-sm text-muted-foreground">ฝากรวม {fmtBaht(combined.deposit)} − ถอนรวม {fmtBaht(Math.abs(combined.withdraw))} = {fmtBaht(combined.profit)} ฿</p>
         </div>
         <div className="min-w-0 border-t border-border pt-5 sm:col-span-2">
           <div className="grid gap-5 sm:grid-cols-2">
-            <div><h3 className="font-display text-xl font-bold">ยอดสุทธิรายวัน · บัญชีหลัก</h3><p aria-label="ยอดสุทธิรวม AF" className={`mt-2 break-words font-mono text-3xl font-bold ${amtTone(data.activeNet)}`}>{fmtBaht(data.activeNet)} <span className="text-lg">฿</span></p><p className="mt-2 text-sm text-muted-foreground">AF ของ {data.activeRows.length} บัญชี · แยกบัญชีปิดแล้ว</p></div>
-            <div><h3 className="font-display text-xl font-bold">สุทธิบัญชีปิดใช้งาน</h3><p aria-label="สุทธิบัญชีปิดใช้งาน" className={`mt-2 break-words font-mono text-3xl font-bold ${amtTone(data.closedNet)}`}>{fmtBaht(data.closedNet)} <span className="text-lg">฿</span></p><p className="mt-2 text-sm text-muted-foreground">{data.closed.length} บัญชี · ใช้ยอดสุทธิเมื่อปิด</p></div>
+            <div><h3 className="font-display text-xl font-bold">ยอดสุทธิรายวัน · บัญชีหลัก</h3><p aria-label="ยอดสุทธิรวม AF" className={`mt-2 break-words font-mono text-3xl font-bold ${amtTone(data.activeNet)}`}><CountUp value={data.activeNet} format={fmtBaht} /> <span className="text-lg">฿</span></p><p className="mt-2 text-sm text-muted-foreground">AF ของ {data.activeRows.length} บัญชี · แยกบัญชีปิดแล้ว</p></div>
+            <div><h3 className="font-display text-xl font-bold">สุทธิบัญชีปิดใช้งาน</h3><p aria-label="สุทธิบัญชีปิดใช้งาน" className={`mt-2 break-words font-mono text-3xl font-bold ${amtTone(data.closedNet)}`}><CountUp value={data.closedNet} format={fmtBaht} /> <span className="text-lg">฿</span></p><p className="mt-2 text-sm text-muted-foreground">{data.closed.length} บัญชี · ใช้ยอดสุทธิเมื่อปิด</p></div>
           </div>
-          <div className="mt-5 border-t border-border pt-4"><h3 className="font-display text-xl font-bold">ยอดสุทธิรวมบัญชีหลักและบัญชีปิด</h3><p aria-label="ยอดสุทธิรวมทุกบัญชี" className={`mt-2 font-mono text-3xl font-bold ${amtTone(data.totalNet)}`}>{fmtBaht(data.totalNet)} ฿</p><p className="mt-2 text-sm text-muted-foreground">{fmtBaht(data.activeNet)} + {fmtBaht(data.closedNet)} = {fmtBaht(data.totalNet)} ฿ · นับแต่ละบัญชีครั้งเดียว</p></div>
+          <div className="mt-5 border-t border-border pt-4"><h3 className="font-display text-xl font-bold">ยอดสุทธิรวมบัญชีหลักและบัญชีปิด</h3><p aria-label="ยอดสุทธิรวมทุกบัญชี" className={`mt-2 font-mono text-3xl font-bold ${amtTone(data.totalNet)}`}><CountUp value={data.totalNet} format={fmtBaht} /> ฿</p><p className="mt-2 text-sm text-muted-foreground">{fmtBaht(data.activeNet)} + {fmtBaht(data.closedNet)} = {fmtBaht(data.totalNet)} ฿ · นับแต่ละบัญชีครั้งเดียว</p></div>
         </div>
       </section>
 

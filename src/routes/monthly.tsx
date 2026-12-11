@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { z } from "zod";
 import { Download, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -8,12 +8,14 @@ import { getMonthly } from "@/lib/admin.functions";
 import { amtTone, fmtBaht, dg } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
 import { PageSticker } from "@/components/PageSticker";
+import { CountUp } from "@/components/CountUp";
 import { Button } from "@/components/ui/button";
 import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 import { GlassPick } from "@/components/GlassPick";
 import { formatMonthlyAmount } from "@/lib/monthly-display";
 import { monthlyReport, totalReport, type ReportAmounts, type ReportDay } from "@/lib/monthly-report";
 
+const MonthlyChart = lazy(() => import("@/components/MonthlyChart"));
 const monthQuery = (month: string) => queryOptions({ queryKey: ["monthly", month], queryFn: () => getMonthly({ data: { month } }), staleTime: Infinity, retry: false });
 const MONTHS = ["", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 const monthLabel = (mm: string) => `${MONTHS[Number(mm.slice(0, 2))] ?? mm} 25${mm.slice(2)}`;
@@ -98,6 +100,7 @@ function MonthlyPage() {
         <Metric label="ถอนรวมตัดเครดิต" value={report.total.withdraw} note={`รายการถอน ${fmtBaht(Math.abs(report.total.withdraw) - report.total.creditCut)} + ตัดเครดิต ${fmtBaht(report.total.creditCut)} ฿`} />
         <Metric label="ผลกำไร" value={report.total.profit} prominent note="ฝากรวม − ถอนรวม" />
       </div>
+      {rows.length > 0 && <ChartSlot rows={rows} />}
       <ReportTable rows={rows} total={selectedTotal} columns={moneyColumns} ranged={ranged} label="ฝากถอนและผลกำไรรายวัน" />
     </section>
 
@@ -121,11 +124,16 @@ function MonthlyPage() {
   </div>;
 }
 
+function ChartSlot({ rows }: { rows: ReportDay[] }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  return ready ? <Suspense fallback={<div className="mt-5 h-64" />}><MonthlyChart rows={rows} /></Suspense> : <div className="mt-5 h-64" />;
+}
 function SectionTitle({ number, title }: { number: string; title: string }) {
   return <h2 className="mb-4 flex items-start gap-3 font-display text-xl font-bold"><span className="font-mono text-sm text-primary-soft">{number}</span><span className="min-w-0">{title}</span></h2>;
 }
 function Metric({ label, value, note, prominent = false }: { label: string; value: number; note?: string; prominent?: boolean }) {
-  return <div className="min-w-0"><p className="text-sm text-muted-foreground">{label} · รวมทั้งเดือน</p><p className={`mt-2 break-all font-mono font-semibold ${prominent ? "text-3xl" : "text-2xl"} ${amtTone(value)}`}>{formatMonthlyAmount(value)}<span className="ml-2 text-sm text-muted-foreground">฿</span></p>{note && <p className="mt-2 break-words text-xs text-muted-foreground">{note}</p>}</div>;
+  return <div className="min-w-0"><p className="text-sm text-muted-foreground">{label} · รวมทั้งเดือน</p><p className={`mt-2 break-all font-mono font-semibold ${prominent ? "text-3xl" : "text-2xl"} ${amtTone(value)}`}><CountUp value={value} format={formatMonthlyAmount} /><span className="ml-2 text-sm text-muted-foreground">฿</span></p>{note && <p className="mt-2 break-words text-xs text-muted-foreground">{note}</p>}</div>;
 }
 function ReportTable({ rows, total, columns, ranged, label }: { rows: ReportDay[]; total: ReportAmounts; columns: readonly ReportColumn[]; ranged: boolean; label: string }) {
   return <div className="mt-4 overflow-x-auto"><table aria-label={label} className={`w-full text-sm ${columns.length > 1 ? "min-w-[780px]" : "min-w-[380px]"}`}>
