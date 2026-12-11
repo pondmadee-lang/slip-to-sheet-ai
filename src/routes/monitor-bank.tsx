@@ -23,7 +23,7 @@ function MonitorBankPage() {
   return (
     <div className="w-full px-4 pb-16 pt-6 sm:px-6">
       <Nav />
-      <h1 className="font-display text-3xl font-bold">Monitor Bank</h1>
+      <h1 className="font-display text-3xl font-bold fx-laser" data-text="Monitor Bank">Monitor Bank</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         {data.today} · {data.accounts.length} บัญชี · เรียงเปอร์เซ็นต์ใช้วงเงินมากไปน้อย
         บัญชีเต็มหรือเกินวงเงินขึ้นก่อน · ยังไม่กำหนดวงเงินอยู่ท้าย · อัปเดตทุก 1 นาที

@@ -54,7 +54,7 @@ function AccountsPage() {
       <Nav />
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="flex items-center gap-3"><h1 className="font-display text-3xl font-bold">จัดการบัญชี</h1><PageSticker name="sheikh" className="rotate-6" /></div>
+          <div className="flex items-center gap-3"><h1 className="font-display text-3xl font-bold fx-laser" data-text="จัดการบัญชี">จัดการบัญชี</h1><PageSticker name="sheikh" className="rotate-6" /></div>
           <p className="mt-1 text-sm text-muted-foreground">แก้ในแท็บ ต้นฉบับ{data.hasToday ? ` และ ${data.today}` : ""} พร้อมกัน · {data.accounts.length} บัญชี</p>
         </div>
         <Button onClick={() => { setAdding(true); setEditing(null); }}><Plus size={16} />เพิ่มบัญชี</Button>

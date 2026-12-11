@@ -294,6 +294,22 @@ html { font-size: 18.67px; }
   .bank-row td:first-child { box-shadow: inset 4px 0 0 oklch(from var(--bank) max(0.7, l) calc(c * 0.85) h); }
 }
 
+/* Laser cut: a blade crosses the title once and a bright slice of it shifts apart, then settles.
+   Pure CSS, plays on mount only; .fx-laser-hot is the faster, whiter pass used on a successful unlock. */
+.fx-laser { position: relative; --laser: #a99bff; }
+.fx-laser::before { content: attr(data-text); position: absolute; inset: 0; color: var(--laser); clip-path: inset(44% 0 42% 0); text-shadow: 0 0 10px var(--laser); pointer-events: none; opacity: 0; animation: fx-laser-slice 1.6s ease-in-out .3s 1 both; }
+.fx-laser::after { content: ""; position: absolute; left: -8%; top: 49%; width: 116%; height: 2px; pointer-events: none; opacity: 0; background: linear-gradient(90deg, transparent, #fff, var(--laser), transparent); box-shadow: 0 0 13px var(--laser); animation: fx-laser-blade 1.6s ease-in-out .3s 1 both; }
+.fx-laser-img::before { content: none; }
+.fx-laser-img > img { animation: fx-laser-glow 1.6s ease-in-out .3s 1; }
+.fx-laser-hot { --laser: #fff; }
+.fx-laser-hot::after, .fx-laser-hot > img { animation-duration: .85s; animation-delay: 0s; }
+@keyframes fx-laser-blade { 0%, 100% { transform: translateY(-14px) scaleX(.35); opacity: 0; } 44%, 58% { transform: translateY(0) scaleX(1); opacity: 1; } }
+@keyframes fx-laser-slice { 0%, 100% { transform: translateX(0); opacity: 0; } 50% { transform: translateX(4px); opacity: 1; } }
+@keyframes fx-laser-glow { 0%, 100% { filter: none; } 50% { filter: brightness(1.25) drop-shadow(0 0 14px rgb(169 155 255 / .6)); } }
+@media (prefers-reduced-motion: reduce) {
+  .fx-laser::before, .fx-laser::after, .fx-laser-img > img { animation: none; }
+}
+
 /* Aurora: two slow-drifting colour fields over the static gradients. Compositor-only
    (translate/scale), paused with the hidden tab, off for reduced motion. */
 .lg-backdrop::before, .lg-backdrop::after { content: ""; position: absolute; border-radius: 50%; filter: blur(70px); will-change: transform; }

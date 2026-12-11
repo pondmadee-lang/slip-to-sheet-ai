@@ -66,7 +66,7 @@ function ManualPage() {
   return (
     <div className="w-full px-4 pb-16 pt-6 sm:px-6">
       <Nav />
-      <div className="flex items-center justify-between gap-3"><h1 className="font-display text-3xl font-bold">ลงรายการทั้งหมด</h1><PageSticker name="cat" className="rotate-6" /></div>
+      <div className="flex items-center justify-between gap-3"><h1 className="font-display text-3xl font-bold fx-laser" data-text="ลงรายการทั้งหมด">ลงรายการทั้งหมด</h1><PageSticker name="cat" className="rotate-6" /></div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         ลงในแท็บ
         <GlassPick label="เลือกวัน" value={shown} onChange={(v) => setDay(v === data.realToday ? "" : v)} className="!w-56" options={days.map((t) => ({ value: t, label: `${t}${t === data.realToday ? " (วันนี้)" : ""}` }))} />
