@@ -29,10 +29,11 @@ function Unlock() {
   const { next } = Route.useSearch();
   const unlock = useServerFn(unlockSite);
   const [error, setError] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setBusy(true);
+    setBusy(true); setError(false); setFailed(false);
     const password = String(new FormData(e.currentTarget).get("password") ?? "");
     try {
       const r = await unlock({ data: { password } });
@@ -42,7 +43,8 @@ function Unlock() {
         else await router.navigate({ to: "/" });
       }
       else setError(true);
-    } finally { setBusy(false); }
+    } catch { setFailed(true); }
+    finally { setBusy(false); }
   };
   return (
     <div className="login-theme grid min-h-screen place-items-center px-4">
@@ -54,6 +56,7 @@ function Unlock() {
         <p className="mb-4 mt-1 text-sm text-muted-foreground">รหัสอะไร ไปถามคนหล่อ ๆเอานะ</p>
         <GlassInput name="password" type="password" autoFocus autoComplete="current-password" aria-label="รหัสผ่าน" size="lg" shake={error} className="w-full" inputClassName="text-center" />
         {error && <p className="mt-2 text-sm text-destructive">รหัสผ่านไม่ถูกต้อง</p>}
+        {failed && <p role="alert" className="mt-2 text-sm text-destructive">เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาลองใหม่</p>}
         <Button type="submit" size="lg" disabled={busy} className="mt-4 w-full">{busy && <Loader2 size={16} className="animate-spin" />}เข้าใช้งาน</Button>
       </form>
       </div>

@@ -92,7 +92,8 @@ function ManualPage() {
 function useAuthor() {
   const [author, set] = useState("");
   useEffect(() => { set(localStorage.getItem("manual-author") ?? ""); }, []);
-  return [author, (v: string) => { set(v); localStorage.setItem("manual-author", v); }] as const;
+  // The second setter only fills the form (editing another person's row); only typing saves the default.
+  return [author, (v: string) => { set(v); localStorage.setItem("manual-author", v); }, set] as const;
 }
 
 function PendingForm({ accounts, day }: { accounts: MasterAccount[]; day: string }) {
@@ -102,7 +103,7 @@ function PendingForm({ accounts, day }: { accounts: MasterAccount[]; day: string
   const edit = useServerFn(editPendingRow);
   const del = useServerFn(deletePendingRow);
   const [editing, setEditing] = useState<(typeof data.items)[number] | null>(null);
-  const [author, setAuthor] = useAuthor();
+  const [author, setAuthor, fillAuthor] = useAuthor();
   const [time, setTime] = useState("");
   const [account, setAccount] = useState("");
   const [type, setType] = useState("อื่นๆ");
@@ -155,7 +156,7 @@ function PendingForm({ accounts, day }: { accounts: MasterAccount[]; day: string
                 <tr key={r.row} className="border-t border-border">
                   <td className="py-1.5 font-mono text-muted-foreground">{r.row}</td><td>{r.author}</td><td className="font-mono">{r.time}</td><td>{r.account}</td><td>{r.type}</td><td>{r.detail}</td><td className={`text-right font-mono ${amtTone(amtOf(r.amount) ?? 0)}`}>{r.amount}</td>
                   <td className="whitespace-nowrap pl-2 text-right">
-                    <RowActions disabled={busy} onEdit={() => { setEditing(r); setAuthor(r.author); setTime(r.time); setAccount(r.account); setType(r.type || "อื่นๆ"); setDetail(r.detail); setAmount(String(toNum(r.amount))); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                    <RowActions disabled={busy} onEdit={() => { setEditing(r); fillAuthor(r.author); setTime(r.time); setAccount(r.account); setType(r.type || "อื่นๆ"); setDetail(r.detail); setAmount(String(toNum(r.amount))); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                       onDelete={async () => {
                         if (!confirm(`ลบ${label}แถว ${r.row} (${r.account} ${r.amount})?`)) return;
                         setBusy(true);
@@ -183,7 +184,7 @@ function MoveForm({ kind, accounts, day }: { kind: "withdraw" | "transfer"; acco
   const edit = useServerFn(editManual);
   const del = useServerFn(deleteManual);
   const [editing, setEditing] = useState<ManualItem | null>(null);
-  const [author, setAuthor] = useAuthor();
+  const [author, setAuthor, fillAuthor] = useAuthor();
   const [time, setTime] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -202,7 +203,7 @@ function MoveForm({ kind, accounts, day }: { kind: "withdraw" | "transfer"; acco
         : await save({ data: { ...payload, time: time || undefined, tab: day || undefined } });
       toast.success(editing ? "แก้ไขแล้ว" : kind === "withdraw" ? "บันทึกกดเงินแล้ว" : "บันทึกย้ายเงินแล้ว", { description: `${r.tab} แถว ${r.row}` });
       setAmount(""); setFee(""); setTime(""); setEditing(null);
-      qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["manual"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["manual"] }); qc.invalidateQueries({ queryKey: ["daySummary"] }); qc.invalidateQueries({ queryKey: ["monthly"] });
     } catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
   };
   const rows = list.items.filter((r) => r.type === (kind === "withdraw" ? "กดเงิน" : "ย้ายเงิน"));
@@ -234,11 +235,11 @@ function MoveForm({ kind, accounts, day }: { kind: "withdraw" | "transfer"; acco
                 <td className="py-1.5 font-mono text-muted-foreground">{r.row}</td><td>{r.author}</td><td className="font-mono">{r.time}</td><td>{r.from}</td>{kind === "transfer" && <td>{r.to}</td>}
                 <td className={`text-right font-mono ${amtTone(amtOf(r.out) ?? 0)}`}>{r.out}</td><td className={`text-right font-mono ${amtTone(amtOf(r.fee) ?? 0)}`}>{r.fee}</td><td>{r.status}</td>
                 <td className="whitespace-nowrap pl-2 text-right">
-                  <RowActions disabled={busy} onEdit={() => { setEditing(r); setAuthor(r.author); setTime(r.time); setFrom(r.from); setTo(r.to); setAmount(String(Math.abs(toNum(r.out)))); setFee(toNum(r.fee) ? String(Math.abs(toNum(r.fee))) : ""); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+                  <RowActions disabled={busy} onEdit={() => { setEditing(r); fillAuthor(r.author); setTime(r.time); setFrom(r.from); setTo(r.to); setAmount(String(Math.abs(toNum(r.out)))); setFee(toNum(r.fee) ? String(Math.abs(toNum(r.fee))) : ""); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                     onDelete={async () => {
-                      if (!confirm(`ลบรายการแถว ${r.row} (${r.from} ${r.out})? แถวด้านล่างจะเลื่อนขึ้นมาแทน`)) return;
+                      if (!confirm(`ลบรายการแถว ${r.row} (${r.from} ${r.out})? ระบบจะล้างข้อมูลแถวนี้ แถวอื่นไม่เลื่อน`)) return;
                       setBusy(true);
-                      try { await del({ data: { tab: list.tab, row: r.row, expect: r.snapshot } }); toast.success("ลบแล้ว"); qc.invalidateQueries({ queryKey: ["manual"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); }
+                      try { await del({ data: { tab: list.tab, row: r.row, expect: r.snapshot } }); toast.success("ลบแล้ว"); qc.invalidateQueries({ queryKey: ["manual"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["daySummary"] }); qc.invalidateQueries({ queryKey: ["monthly"] }); }
                       catch (err: any) { toast.error(err.message); } finally { setBusy(false); }
                     }} />
                 </td>

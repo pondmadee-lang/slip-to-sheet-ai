@@ -236,15 +236,22 @@ export async function carryForward(view?: string) {
   for (const r of p) if ((r[0] ?? "").trim()) net.set(String(r[0]).trim(), String(r[11] ?? "").replace(/,/g, ""));
   let matched = 0;
   const missing: string[] = [];
-  const values = t.map((r) => {
+  // Names absent from the previous tab (renamed or restored today) keep their typed W; only known names are written.
+  const data: { range: string; values: string[][] }[] = [];
+  t.forEach((r, i) => {
     const n = (r[0] ?? "").trim();
-    if (!n) return [""];
+    if (!n) return;
     const v = net.get(n);
-    if (v === undefined || v === "") { missing.push(n); return [""]; }
-    matched++;
-    return [v];
+    if (v === undefined) { missing.push(n); return; }
+    if (v === "") missing.push(n); else matched++;
+    const last = data[data.length - 1];
+    const row = i + 2;
+    if (last && last.range === a1(today, `W${row - last.values.length}:W${row - 1}`) ) {
+      last.range = a1(today, `W${row - last.values.length}:W${row}`);
+      last.values.push([v]);
+    } else data.push({ range: a1(today, `W${row}:W${row}`), values: [[v]] });
   });
-  if (values.length) await batchWrite([{ range: a1(today, `W2:W${values.length + 1}`), values }]);
+  await batchWrite(data);
   return { from: prev, to: today, matched, missing };
 }
 

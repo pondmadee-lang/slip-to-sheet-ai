@@ -47,21 +47,11 @@ export const Route = createFileRoute("/")({
   ),
 });
 
-function useOperator() {
-  const [name, setName] = useState("บอท");
-  useEffect(() => {
-    const v = localStorage.getItem("operator");
-    if (v) setName(v);
-  }, []);
-  return [name, (v: string) => { setName(v); localStorage.setItem("operator", v); }] as const;
-}
-
 function Page() {
   const [view, setView] = useState("");
   const { data } = useSuspenseQuery(dashQuery(view));
   const qc = useQueryClient();
-  const [operator, setOperator] = useOperator();
-  const refresh = () => (qc.invalidateQueries({ queryKey: ["dashboard"] }), qc.invalidateQueries({ queryKey: ["daySummary"] }));
+  const refresh = () => (qc.invalidateQueries({ queryKey: ["dashboard"] }), qc.invalidateQueries({ queryKey: ["daySummary"] }), qc.invalidateQueries({ queryKey: ["monthly"] }));
 
   return (
     <div className="mx-auto w-full px-4 pb-16 pt-6 sm:px-6">
@@ -88,9 +78,6 @@ function Page() {
       </header>
 
       <section aria-label="เครื่องมือแท็บนี้" className="mb-8 flex flex-wrap items-start gap-x-6 gap-y-4 rounded-3xl border border-border bg-card/70 p-4">
-        <ToolGroup label="ผู้ทำรายการ">
-          <input aria-label="ผู้ทำรายการ" value={operator} onChange={(e) => setOperator(e.target.value)} className="h-10 w-32 rounded-lg border border-input bg-card px-3 text-sm outline-none focus:ring-2 focus:ring-ring" />
-        </ToolGroup>
         <ToolGroup label="นำเข้ายอด">
           {data.hasToday && <><CarryButton key={`carry:${data.today}`} part="pull" tab={data.today} onDone={refresh} /><DepWdImport key={`import:${data.today}`} accounts={data.accounts} tabs={[data.today]} today={data.today} onDone={refresh} /></>}
           <CcpayCsvImport tab={data.today} onDone={refresh} />
@@ -255,7 +242,7 @@ function ClearDepWd({ tab }: { tab: string }) {
     const label = kind === "deposit" ? "ยอดฝาก" : kind === "withdraw" ? "ยอดถอน" : "ยอดฝากและถอน";
     if (!confirm(`ลบ${label}ของทุกบัญชีในแท็บ ${tab}?`)) return;
     setBusy(true);
-    try { await run({ data: { kind, tab } }); alert(`ลบ${label}ของ ${tab} แล้ว`); qc.invalidateQueries({ queryKey: ["daySummary"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); }
+    try { await run({ data: { kind, tab } }); alert(`ลบ${label}ของ ${tab} แล้ว`); qc.invalidateQueries({ queryKey: ["daySummary"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); qc.invalidateQueries({ queryKey: ["monthly"] }); }
     catch (e) { alert(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(false); }
   };
@@ -282,7 +269,7 @@ function ExtraEdit({ tab, kind, label, total, count }: { tab: string; kind: "flo
   const save = async (t: number, c: number) => {
     if (!Number.isFinite(t) || t < 0 || !Number.isInteger(c) || c < 0) { toast.error("ยอดหรือจำนวนไม่ถูกต้อง"); return; }
     setBusy(true);
-    try { await run({ data: { tab, kind, total: Math.round(t * 100) / 100, count: c } }); toast.success(`แก้ไข${label} ${tab} แล้ว`); setOpen(false); qc.invalidateQueries({ queryKey: ["daySummary"] }); }
+    try { await run({ data: { tab, kind, total: Math.round(t * 100) / 100, count: c } }); toast.success(`แก้ไข${label} ${tab} แล้ว`); setOpen(false); qc.invalidateQueries({ queryKey: ["daySummary"] }); qc.invalidateQueries({ queryKey: ["monthly"] }); }
     catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   };
   if (!open) return <Button variant="outline" size="sm" onClick={start} className="mt-2 h-7 gap-1 px-2 text-xs"><Pencil size={12} />แก้ไข{label}</Button>;
@@ -304,8 +291,8 @@ function DaySummary({ tab }: { tab: string }) {
     <section className="mb-6">
       <h2 className="mb-3 font-display text-lg font-semibold">สรุปรายบัญชีรายวัน · {data.tab}</h2>
       <section aria-label="สรุปเงินฝากถอน" className="mb-4 grid gap-4 border-y border-border py-4 sm:grid-cols-2">
-        <div><h3 className="text-sm text-muted-foreground">ฝากรวมฝากลอย</h3><p className={`font-mono text-xl ${amtTone(combined.deposit)}`}>+{fmtBaht(combined.deposit)} ฿</p><p className="text-xs text-muted-foreground">รายการฝาก {fmtBaht(baseDeposit)} + ฝากลอย {fmtBaht(data.floating.total)} = {fmtBaht(combined.deposit)} ฿</p><ExtraEdit tab={data.tab} kind="floating" label="ยอดลอย" total={data.floating.total} count={data.floating.count} /></div>
-        <div><h3 className="text-sm text-muted-foreground">ถอนรวมตัดเครดิต</h3><p className={`font-mono text-xl ${amtTone(combined.withdraw)}`}>{fmtBaht(combined.withdraw)} ฿</p><p className="text-xs text-muted-foreground">รายการถอน {fmtBaht(Math.abs(baseWithdraw))} + ตัดเครดิต {fmtBaht(Math.abs(data.creditCut.total))} = {fmtBaht(Math.abs(combined.withdraw))} ฿</p><ExtraEdit tab={data.tab} kind="creditCut" label="ตัดเครดิต" total={Math.abs(data.creditCut.total)} count={data.creditCut.count} /></div>
+        <div><h3 className="text-sm text-muted-foreground">ฝากรวมฝากลอย</h3><p className={`font-mono text-xl ${amtTone(combined.deposit)}`}>+{fmtBaht(combined.deposit)} ฿</p><p className="text-xs text-muted-foreground">รายการฝาก {fmtBaht(baseDeposit)} + ฝากลอย {fmtBaht(data.floating.total)} = {fmtBaht(combined.deposit)} ฿</p><ExtraEdit key={`floating:${data.tab}`} tab={data.tab} kind="floating" label="ยอดลอย" total={data.floating.total} count={data.floating.count} /></div>
+        <div><h3 className="text-sm text-muted-foreground">ถอนรวมตัดเครดิต</h3><p className={`font-mono text-xl ${amtTone(combined.withdraw)}`}>{fmtBaht(combined.withdraw)} ฿</p><p className="text-xs text-muted-foreground">รายการถอน {fmtBaht(Math.abs(baseWithdraw))} + ตัดเครดิต {fmtBaht(Math.abs(data.creditCut.total))} = {fmtBaht(Math.abs(combined.withdraw))} ฿</p><ExtraEdit key={`creditCut:${data.tab}`} tab={data.tab} kind="creditCut" label="ตัดเครดิต" total={Math.abs(data.creditCut.total)} count={data.creditCut.count} /></div>
         <div className="min-w-0 border-t border-border pt-5 sm:col-span-2">
           <h3 className="font-display text-2xl font-bold">ผลกำไร</h3>
           <p aria-label="ยอดผลกำไร" className={`mt-2 break-words font-mono text-4xl font-bold sm:text-5xl ${amtTone(combined.profit)}`}>{combined.profit > 0 ? "+" : ""}{fmtBaht(combined.profit)} <span className="text-xl">฿</span></p>
