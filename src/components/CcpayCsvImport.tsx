@@ -39,7 +39,7 @@ export function CcpayCsvImport({ tab, onDone }: { tab: string; onDone: () => voi
       try { csv = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()); }
       catch { setStatus({ tone: "warn", text: "เปิดไฟล์ไม่ได้ กรุณาเลือกไฟล์ CSV (UTF-8) ใหม่" }); return; }
       if (tabRef.current !== tab) { setStatus({ tone: "warn", text: "เปลี่ยนแท็บแล้ว กรุณาเลือกไฟล์ใหม่" }); return; }
-      const header = /^﻿?(?:"สรุปวัน"|สรุปวัน),(?:"(\d{4}-\d{2}-\d{2})"|(\d{4}-\d{2}-\d{2}))(?:\r?\n|$)/.exec(csv);
+      const header = /^\uFEFF?(?:"สรุปวัน"|สรุปวัน),(?:"(\d{4}-\d{2}-\d{2})"|(\d{4}-\d{2}-\d{2}))(?:\r?\n|$)/.exec(csv);
       if (!header || (header[1] ?? header[2]) !== day) {
         setStatus({ tone: "warn", text: `วันที่ใน CSV ไม่ตรงกับแท็บ ${tab} (${day}) หรือไม่ใช่ไฟล์สรุปปิดรอบ CCPay` });
         return;

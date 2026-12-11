@@ -60,7 +60,7 @@ const BAD_CSV = "ไฟล์ไม่ใช่สรุปปิดรอบ CC
 /** Parse only the dated daily-close account table (column บอทโอน of withdrawal accounts). */
 export function parseCcpayDailyCloseCsv(csv: string, day: string): CcpayAccount[] {
   if (!csv.trim() || new TextEncoder().encode(csv).length > MAX_CCPAY_CSV_BYTES || /[\u0000-\u0008\u000b\u000c\u000e-\u001f�]/u.test(csv)) throw new CcpayRejected(`${BAD_CSV} (ไฟล์ว่าง ใหญ่เกิน 128 KB หรือไม่ใช่ UTF-8)`);
-  const rows = parseCsv(csv.replace(/^﻿/, ""));
+  const rows = parseCsv(csv.replace(/^\uFEFF/, ""));
   if (rows[0]?.length !== 2 || rows[0][0] !== "สรุปวัน" || rows[0][1] !== day) throw new CcpayRejected(`วันที่ในไฟล์ไม่ตรงกับแท็บที่เลือก (${day})`);
   const sections = rows.flatMap((row, i) => row.length === 1 && row[0] === "ยอดรายบัญชีของเรา" ? [i] : []);
   if (sections.length !== 1) throw new CcpayRejected(`${BAD_CSV}: ไม่พบตาราง "ยอดรายบัญชีของเรา"`);
