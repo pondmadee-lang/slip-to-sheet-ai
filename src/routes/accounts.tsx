@@ -14,6 +14,7 @@ import { ACCOUNT_BANKS as BANKS } from "@/lib/account-input";
 import { AccountLimitsImport } from "@/components/AccountLimitsImport";
 import { accountLimitUsage } from "@/lib/account-limits";
 import { Nav } from "@/components/Nav";
+import { PageHeader } from "@/components/PageHeader";
 import { PageSticker } from "@/components/PageSticker";
 import { DeactivateAccountButton } from "@/components/DeactivateAccountButton";
 
@@ -52,14 +53,10 @@ function AccountsPage() {
   return (
     <div className="w-full px-4 pb-16 pt-6 sm:px-6">
       <Nav />
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-3"><h1 className="font-display text-3xl font-bold fx-laser" data-text="จัดการบัญชี">จัดการบัญชี</h1><PageSticker name="sheikh" className="rotate-6" /></div>
-          <p className="mt-1 text-sm text-muted-foreground">แก้ในแท็บ ต้นฉบับ{data.hasToday ? ` และ ${data.today}` : ""} พร้อมกัน · {data.accounts.length} บัญชี</p>
-        </div>
+      <PageHeader title="จัดการบัญชี" sticker="sheikh" subtitle={`แก้ในแท็บ ต้นฉบับ${data.hasToday ? ` และ ${data.today}` : ""} พร้อมกัน · ${data.accounts.length} บัญชี`} actions={<>
         <Button onClick={() => { setAdding(true); setEditing(null); }}><Plus size={16} />เพิ่มบัญชี</Button>
         <AccountLimitsImport accounts={data.accounts} onDone={refresh} />
-      </div>
+      </>} />
 
       {(adding || editing) && <AccountForm key={editing?.name ?? "new"} account={editing} onClose={() => { setAdding(false); setEditing(null); }} onDone={refresh} />}
 

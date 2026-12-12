@@ -1,5 +1,7 @@
 import { Suspense, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/PageHeader";
+import { SearchX } from "lucide-react";
 import { bankClass } from "@/lib/bankStyle";
 import { amtTone, fmtBaht, type MasterAccount } from "@/lib/ledger";
 import { accountLimitUsage, compareAccountLimitUsage } from "@/lib/account-limits";
@@ -51,7 +53,7 @@ export function MasterAccounts({ accounts }: { accounts: MasterAccount[] }) {
             </div>
           ); })}
         </div>
-        {list.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">ไม่พบบัญชีตามตัวกรอง</p>}
+        {list.length === 0 && <EmptyState icon={<SearchX size={22} />}>ไม่พบบัญชีตามตัวกรอง</EmptyState>}
       </Suspense>
     </section>
   );

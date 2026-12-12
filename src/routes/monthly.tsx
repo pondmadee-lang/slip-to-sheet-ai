@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { getMonthly } from "@/lib/admin.functions";
 import { amtTone, fmtBaht, dg } from "@/lib/ledger";
 import { Nav } from "@/components/Nav";
+import { PageHeader } from "@/components/PageHeader";
 import { PageSticker } from "@/components/PageSticker";
 import { CountUp } from "@/components/CountUp";
 import { Button } from "@/components/ui/button";
@@ -66,17 +67,11 @@ function MonthlyPage() {
 
   return <div className="w-full px-4 pb-16 pt-6 sm:px-6">
     <Nav />
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="min-w-0">
-        <div className="flex items-center gap-3"><h1 className="font-display text-3xl font-bold fx-laser" data-text="สรุปรายเดือน">สรุปรายเดือน</h1><PageSticker name="money" className="-rotate-6" /></div>
-        <p className="mt-1 text-sm text-muted-foreground">{data.month ? monthLabel(data.month) : "ยังไม่มีข้อมูลรายเดือน"} · {report.rows.length} วัน</p>
-      </div>
-      <div className="flex max-w-full flex-wrap items-center gap-2">
+    <PageHeader title="สรุปรายเดือน" sticker="money" tilt="-rotate-6" subtitle={`${data.month ? monthLabel(data.month) : "ยังไม่มีข้อมูลรายเดือน"} · ${report.rows.length} วัน`} actions={<>
         <GlassPick label="เดือน" value={data.month} onChange={(m) => { setFrom(""); setTo(""); void navigate({ search: { m } }); }} className="!w-48" options={data.months.length ? data.months.map((mm) => ({ value: mm, label: monthLabel(mm) })) : [{ value: "", label: "ไม่มีเดือน" }]} />
         <Button variant="outline" size="icon" aria-label="อัปเดตยอดจากชีต" title="อัปเดตยอดจากชีต" disabled={isFetching || !data.month} onClick={() => void refetch()}><RefreshCw className={isFetching ? "animate-spin" : ""} /></Button>
         <Button variant="outline" disabled={exporting || !data.month} onClick={exportData}>{exporting ? <Loader2 className="animate-spin" /> : <Download />}ดาวน์โหลด Excel</Button>
-      </div>
-    </header>
+    </>} />
 
     <div className="mb-7 flex flex-wrap items-center gap-2 border-b border-border pb-5">
       <GlassTabs aria-label="มุมมอง" size="lg" className="mr-2" highlightClassName="bg-white/15" value={view} onValueChange={setView} options={[{ value: "month", label: "ทั้งเดือน" }, { value: "day", label: "รายวัน" }] as const} />
