@@ -12,29 +12,26 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
+import { Button } from "@/components/ui/button";
+import { PageSticker } from "@/components/PageSticker";
 import { isUnlocked } from "@/lib/gate.functions";
 import { boPushNext } from "@/lib/bo-push-route";
 import appCss from "../styles.css?url";
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
-        </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Go home
-          </Link>
+    <>
+      <div className="lg-backdrop" aria-hidden="true" />
+      <div className="flex min-h-screen items-center justify-center px-4">
+        <div className="max-w-md text-center">
+          <PageSticker name="shark" className="sticker-float mx-auto -rotate-6" />
+          <h1 className="mt-2 font-display text-7xl font-bold fx-laser" data-text="404">404</h1>
+          <h2 className="mt-3 text-xl font-semibold text-foreground">ไม่พบหน้านี้</h2>
+          <p className="mt-2 text-sm text-muted-foreground">หน้าที่ค้นหาไม่มีอยู่ หรือถูกย้ายไปแล้ว</p>
+          <div className="mt-6"><Button asChild size="lg"><Link to="/">กลับหน้าหลัก</Link></Button></div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -43,33 +40,20 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Try again
-          </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            Go home
-          </a>
+    <>
+      <div className="lg-backdrop" aria-hidden="true" />
+      <div className="flex min-h-screen items-center justify-center px-4">
+        <div className="max-w-md text-center">
+          <PageSticker name="cat" className="sticker-float mx-auto rotate-6" />
+          <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-foreground">หน้านี้โหลดไม่สำเร็จ</h1>
+          <p className="mt-2 text-sm text-muted-foreground">เกิดข้อผิดพลาดฝั่งระบบ ลองโหลดใหม่ หรือกลับไปหน้าหลัก ข้อมูลในชีตไม่ได้รับผลกระทบ</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <Button size="lg" onClick={() => { router.invalidate(); reset(); }}>ลองอีกครั้ง</Button>
+            <Button asChild size="lg" variant="outline"><a href="/">กลับหน้าหลัก</a></Button>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
